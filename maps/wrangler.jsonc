@@ -1,0 +1,28 @@
+{
+  "name": "sparefixer-maps",
+  "main": "worker.js",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+  },
+  "ratelimits": [
+    {
+      "name": "LIMITER",
+      "namespace_id": "1409",
+      "simple": { "limit": 30, "period": 60 },
+    },
+  ],
+  "vars": {
+    "SITE": "https://maps.sparefixer.com",
+    "SUPABASE_URL": "",
+    "PUBLIC_KEY": "",
+    "OVERPASS": "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "DRIVE": "https://router.project-osrm.org/{action}/v1/driving",
+    "GEOCODER": "https://photon.komoot.io/api/",
+    "WALK": "https://routing.openstreetmap.de/routed-foot/{action}/v1/driving",
+    "MOTORCYCLE": "",
+    "TILES": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  },
+}

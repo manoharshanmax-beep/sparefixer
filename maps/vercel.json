@@ -1,0 +1,12 @@
+{
+ "framework":"vite",
+ "buildCommand":"npm run build","outputDirectory":"dist",
+ "functions":{"api/gateway.js":{"maxDuration":30}},
+ "rewrites":[
+ {"source":"/admin","destination":"/index.html"},
+ {"source":"/owner","destination":"/index.html"},
+ {"source":"/api/:action(config|place|shops|event|table|route)","destination":"/api/gateway?path=api/:action"},
+ {"source":"/:category(shops|mechanics|bike-repair|spare-parts)/:slug","destination":"/api/gateway?path=:category/:slug"},
+ {"source":"/sitemap.xml","destination":"/api/gateway?path=sitemap.xml"}
+ ]
+}
