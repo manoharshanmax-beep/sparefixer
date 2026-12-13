@@ -1,18 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-IN">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>SpareFixer — Find the Right Part. Fix It Right.</title>
-<meta name="description" content="Search genuine and trusted aftermarket spare parts for your exact car, SUV, bike or scooter. Honest fitment, verified sellers, and fast delivery across India.">
+<title>Car & Bike Spare Parts Online in India | SpareFixer</title>
+<meta name="description" content="Find spare parts that fit your exact car, SUV, bike or scooter. Check fitment by model and year and locate parts shops and mechanics near you in Tamil Nadu.">
 <meta name="theme-color" content="#0e1114">
 <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="style.css?v=nearby-search-4">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght,wdth@0,100..900,62..125;1,100..900,62..125&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="mechanics.css">
 </head>
 <body>
+<aside style="padding:8px 12px;background:#17232b;color:white;font:500 14px/1.5 system-ui;text-align:center">Store preview · Products, sellers, reviews, orders and bookings are examples. For real enquiries, <a style="color:#ffb589;text-decoration:underline" href="mailto:manohar@sparefixer.com">email SpareFixer</a>.</aside>
 <a href="#main" class="skip-link">Skip to content</a>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
@@ -136,8 +138,6 @@
 </svg>
 
 <div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
-<div class="cursor-dot" id="cursorDot" aria-hidden="true"></div>
-<div class="cursor-ring" id="cursorRing" aria-hidden="true"></div>
 
 <!-- ============================== HEADER ============================== -->
 <header class="site-header" id="siteHeader">
@@ -148,8 +148,7 @@
     <nav class="nav-links" aria-label="Primary">
       <a href="#/shop" data-nav>Shop</a>
       <a href="#/sellers" data-nav>Sellers</a>
-      <a href="#/live-map" data-nav>Live map</a>
-      <a href="#/workshops" data-nav>Workshops</a>
+      <a href="#/workshops" data-nav>Live map</a>
       <a href="#/blog" data-nav>Garage Blog</a>
       <a href="#/sell" data-nav>Sell on SpareFixer</a>
     </nav>
@@ -197,11 +196,10 @@
       </button>
     </div>
     <a href="#/" data-nav data-close-mobilenav>Home</a>
-    <a href="#/live-map" data-nav data-close-mobilenav>Live map / Nearby shops</a>
     <a href="#/shop" data-nav data-close-mobilenav>Shop parts</a>
     <a href="#/wishlist" data-nav data-close-mobilenav>Wishlist</a>
     <a href="#/sellers" data-nav data-close-mobilenav>Sellers</a>
-    <a href="#/workshops" data-nav data-close-mobilenav>Workshops</a>
+    <a href="#/workshops" data-nav data-close-mobilenav>Live map</a>
     <a href="#/blog" data-nav data-close-mobilenav>Garage Blog</a>
     <a href="#/sell" data-nav data-close-mobilenav>Sell on SpareFixer</a>
     <a href="#/about" data-nav data-close-mobilenav>About</a>
@@ -219,7 +217,7 @@
       <div class="hero-copy reveal">
         <span class="eyebrow"><svg class="icon icon-sm"><use href="#i-sparkle"/></svg> India's part-fitment marketplace</span>
         <h1>Find the right part.<br>Fix it <em>right</em>.</h1>
-        <p class="lede">Tell us your car, SUV, bike or scooter and we'll show you parts that actually fit — with honest compatibility badges, verified sellers, and prices you can compare before you buy.</p>
+        <p class="lede">Choose your car, bike, SUV or scooter to explore sample parts and check fitment by model and year.</p>
         <div class="hero-cta">
           <a href="#/shop" class="btn btn-primary btn-lg magnetic" data-nav>
             <svg class="icon"><use href="#i-search"/></svg> Browse parts
@@ -230,9 +228,8 @@
         </div>
         <div class="hero-trust">
           <div class="t-item"><span class="t-num num" data-count="30">0</span><span class="t-label">Parts listed</span></div>
-          <div class="t-item"><span class="t-num num" data-count="10">0</span><span class="t-label">Verified sellers</span></div>
+          <div class="t-item"><span class="t-num num" data-count="10">0</span><span class="t-label">Sample sellers</span></div>
           <div class="t-item"><span class="t-num num" data-count="60">0</span><span class="t-label">Vehicle models covered</span></div>
-          <div class="t-item"><span class="t-num num" data-count="98">0</span><span class="t-label suffix-pct">Fitment accuracy</span></div>
         </div>
       </div>
       <div class="hero-art reveal">
@@ -324,7 +321,7 @@
 </svg>        </div>
         <div class="hero-float f1"><span class="icon-wrap"><svg class="icon icon-sm"><use href="#i-check-circle"/></svg></span><div><b>Compatible</b><span class="sub">Verified for your Creta</span></div></div>
         <div class="hero-float f2"><span class="icon-wrap"><svg class="icon icon-sm"><use href="#i-truck"/></svg></span><div><b>Ships today</b><span class="sub">Before 4 PM cutoff</span></div></div>
-        <div class="hero-float f3"><span class="icon-wrap"><svg class="icon icon-sm"><use href="#i-shield-check"/></svg></span><div><b>Verified seller</b><span class="sub">1,860 reviews</span></div></div>
+        <div class="hero-float f3"><span class="icon-wrap"><svg class="icon icon-sm"><use href="#i-shield-check"/></svg></span><div><b>Example seller</b><span class="sub">1,860 reviews</span></div></div>
       </div>
     </div>
 
@@ -366,14 +363,6 @@
     </div>
   </section>
 
-  <section class="stats-strip tight">
-    <div class="container stats-grid" id="statsGrid">
-      <div class="stat-item reveal"><div class="stat-num"><span class="num" data-count="30">0</span><span class="suffix">+</span></div><div class="stat-label">Parts across 16 categories</div></div>
-      <div class="stat-item reveal"><div class="stat-num"><span class="num" data-count="10">0</span><span class="suffix">+</span></div><div class="stat-label">Verified sellers nationwide</div></div>
-      <div class="stat-item reveal"><div class="stat-num"><span class="num" data-count="12">0</span><span class="suffix">k+</span></div><div class="stat-label">Orders delivered</div></div>
-      <div class="stat-item reveal"><div class="stat-num"><span class="num" data-count="4.7">0</span><span class="suffix">★</span></div><div class="stat-label">Average seller rating</div></div>
-    </div>
-  </section>
 
   <section class="tight">
     <div class="container">
@@ -409,10 +398,7 @@
           <a href="#/sell" class="btn btn-primary btn-lg magnetic" data-nav>Start selling <svg class="icon icon-sm"><use href="#i-arrow-right"/></svg></a>
         </div>
         <div class="seller-stats-card">
-          <div class="row"><span class="muted">Average new-seller setup time</span><b>1 day</b></div>
-          <div class="row"><span class="muted">Commission</span><b>Flat, no listing fees</b></div>
-          <div class="row"><span class="muted">Payout cycle</span><b>Weekly</b></div>
-          <div class="row"><span class="muted">Active sellers</span><b>10 stores, 8 cities</b></div>
+<h3>Explore the seller demo</h3><p>Try adding a part, checking inventory and reviewing sample orders.</p>
         </div>
       </div>
     </div>
@@ -421,7 +407,7 @@
   <section class="tight">
     <div class="container">
       <div class="section-head reveal">
-        <div><span class="eyebrow">Service network</span><h2>Book a trusted workshop</h2></div>
+        <div><span class="eyebrow">Service network</span><h2>Explore sample bookings</h2></div>
         <a href="#/workshops" class="link-arrow" data-nav>View all workshops <svg class="icon icon-sm"><use href="#i-arrow-right"/></svg></a>
       </div>
       <div class="workshop-grid reveal-stagger" id="homeWorkshopGrid"></div>
@@ -431,7 +417,7 @@
   <section class="tight">
     <div class="container">
       <div class="section-head reveal">
-        <div><span class="eyebrow">Customer stories</span><h2>What buyers say about their fit</h2></div>
+        <div><span class="eyebrow">Sample reviews</span><h2>How fitment reviews work</h2></div>
         <div class="reviews-nav">
           <button class="btn-icon sm" id="reviewPrev" aria-label="Previous reviews"><svg class="icon icon-sm"><use href="#i-chevron-left"/></svg></button>
           <button class="btn-icon sm" id="reviewNext" aria-label="Next reviews"><svg class="icon icon-sm"><use href="#i-chevron-right"/></svg></button>
@@ -560,7 +546,7 @@
   <div class="page-hero">
     <div class="container">
       <span class="eyebrow">Marketplace sellers</span>
-      <h1 class="h2">10 verified spare-parts sellers</h1>
+      <h1 class="h2">Sample spare-parts sellers</h1>
       <p class="lede">Every seller is checked before their first listing goes live. Response times are measured from real chats on the platform.</p>
     </div>
   </div>
@@ -605,13 +591,61 @@
 <section class="page" data-page="workshops">
   <div class="page-hero">
     <div class="container">
-      <span class="eyebrow">Service network</span>
-      <h1 class="h2">Book a workshop near you</h1>
-      <p class="lede">Illustrative workshop cards. For real mapped local businesses, open the <a href="#/live-map" data-nav>live map and nearby search</a>.</p>
+      <h1 class="h2">Mechanic &amp; parts locator</h1>
+      <p class="lede">Find nearby workshops, parts counters and roadside repair services.</p>
     </div>
   </div>
   <section class="tight" style="padding-top:0">
     <div class="container">
+      <div class="mechanic-finder" id="gps-finder">
+        <div class="mechanic-map-wrap">
+          <div id="mechanic-map" role="region" aria-label="Local business map"></div>
+          <div class="locator-search">
+            <form id="gps-search" role="search">
+              <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+              <input id="gps-query" aria-label="City, area or PIN code" placeholder="City, area or PIN code" minlength="2" maxlength="120" required autocomplete="off">
+              <button type="submit">Search</button>
+            </form>
+            <div id="gps-places" aria-label="Area search results" hidden></div>
+          </div>
+          <div class="locator-tools">
+            <button id="gps-recenter" type="button"><svg class="icon"><use href="#i-map-pin"/></svg> Locate me</button>
+            <button id="gps-theme" type="button" aria-label="Dark map" aria-pressed="false"><svg class="icon"><use href="#i-moon"/></svg></button>
+            <button id="gps-full" type="button" aria-label="Full screen" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
+          </div>
+          <button id="gps-area" class="btn btn-primary" type="button" hidden>Search this area</button>
+          <div id="gps-tile-error" role="status" hidden><span id="gps-street-status"></span> <button type="button" id="gps-tiles-retry">Retry tiles</button></div>
+        </div>
+        <aside class="mechanic-panel" aria-label="Nearby businesses">
+          <div class="locator-heading"><h2>Nearby shops</h2><span id="gps-count" aria-label="Result count">—</span>
+            <button type="button" id="gps-sheet" aria-expanded="true" aria-controls="gps-body">Collapse</button></div>
+          <div id="gps-body">
+            <div class="locator-options"><label for="gps-radius">Search radius</label>
+              <select id="gps-radius"><option value="1000">1 km</option><option value="5000" selected>5 km</option><option value="10000">10 km</option><option value="25000">25 km</option><option value="50000">50 km</option></select>
+            </div>
+            <div id="gps-filters" aria-label="Filter by business category"></div>
+            <p id="gps-signal" role="status"></p>
+            <button id="gps-stop" type="button" class="locator-link" hidden>Stop using GPS</button>
+            <a id="gps-full-page" class="locator-link" target="_blank" rel="noopener" hidden>Open map in a new tab ↗</a>
+            <p id="gps-status" role="status"></p>
+            <p id="gps-source" class="small" role="status" hidden></p>
+            <button id="gps-retry" class="locator-link" type="button" hidden>Retry shop search</button>
+            <div id="gps-skeleton" aria-hidden="true" hidden><i></i><i></i><i></i></div>
+            <div id="gps-detail" hidden></div>
+            <ul id="gps-results" aria-label="Shops ordered by straight-line distance"></ul>
+            <button id="gps-more" class="locator-link" type="button" hidden>Show more shops</button>
+            <button type="button" id="gps-places-open" class="locator-link" hidden>More listings from Google Maps</button>
+            <a id="gps-external" class="locator-link" target="_blank" rel="noopener noreferrer" hidden>Search this area on Google Maps ↗</a>
+            <p class="locator-note">Listings and area search © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Coverage varies. Search areas and driving routes are sent to map providers. GPS stops when you leave the locator.</p>
+          </div>
+        </aside>
+      </div>
+      <dialog id="gps-google" aria-labelledby="gps-google-title">
+        <div class="places-header"><h2 id="gps-google-title">Additional nearby shops</h2><button type="button" id="gps-google-close">Close</button></div>
+        <img src="assets/icons/google-maps-attribution.svg" alt="Google Maps" width="100" height="18">
+        <div id="gps-google-list" role="status"></div>
+      </dialog>
+      <h2 class="mechanic-booking-title">Workshop booking demo</h2>
       <div class="workshop-grid" id="workshopGrid"></div>
     </div>
   </section>
@@ -665,18 +699,11 @@
         <span class="eyebrow">About SpareFixer</span>
         <h1 class="h2">Built so the part you order is the part that fits</h1>
         <p class="lede" style="margin-top:16px">SpareFixer started with a simple frustration: it's hard to know if a spare part will actually fit your vehicle until it shows up at your door. So every listing here is built around your exact make, model, year and variant — and we're upfront the moment we're not sure.</p>
-        <div class="hero-trust" style="margin-top:32px">
-          <div class="t-item"><span class="t-num">2021</span><span class="t-label">Founded</span></div>
-          <div class="t-item"><span class="t-num">8</span><span class="t-label">Cities served</span></div>
-          <div class="t-item"><span class="t-num">10</span><span class="t-label">Verified sellers</span></div>
-        </div>
       </div>
       <div class="card card-pad">
-        <h3 style="margin-bottom:16px">What we promise</h3>
+        <h3 style="margin-bottom:16px">How fitment works</h3>
         <div class="stack" style="gap:16px">
           <div class="flex gap-12"><svg class="icon accent-text"><use href="#i-check-circle"/></svg><div><b>Honest fitment</b><p class="small">We show "not confirmed" rather than guess a fit.</p></div></div>
-          <div class="flex gap-12"><svg class="icon accent-text"><use href="#i-shield-check"/></svg><div><b>Checked sellers</b><p class="small">Documents verified before a store goes live.</p></div></div>
-          <div class="flex gap-12"><svg class="icon accent-text"><use href="#i-truck"/></svg><div><b>Fast, tracked delivery</b><p class="small">Same-day dispatch on orders before 4 PM.</p></div></div>
         </div>
       </div>
     </div>
@@ -689,7 +716,7 @@
     <div class="container" style="text-align:center;max-width:720px;margin-inline:auto">
       <span class="eyebrow">For sellers</span>
       <h1 class="h2">Sell spare parts to buyers who already know their vehicle</h1>
-      <p class="lede" style="margin:16px auto 0">Join 10 stores already selling on SpareFixer. Free to list, flat commission, weekly payouts.</p>
+      <p class="lede" style="margin:16px auto 0">Try the seller dashboard with sample listings and orders.</p>
       <div class="hero-cta" style="justify-content:center;margin-top:28px">
         <button class="btn btn-primary btn-lg" id="sellStartBtn">Create seller account</button>
         <a href="#/seller-dashboard" class="btn btn-secondary btn-lg" data-nav>View dashboard demo</a>
@@ -699,9 +726,9 @@
   <section class="tight">
     <div class="container">
       <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:22px" id="sellPoints">
-        <div class="card card-pad reveal"><span class="icon-wrap" style="width:44px;height:44px;border-radius:10px;background:var(--accent-wash);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:16px"><svg class="icon"><use href="#i-percent"/></svg></span><h4>Flat commission</h4><p class="small" style="margin-top:8px">No listing fees, no hidden slabs — one flat rate on every sale.</p></div>
+        <div class="card card-pad reveal"><span class="icon-wrap" style="width:44px;height:44px;border-radius:10px;background:var(--accent-wash);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:16px"><svg class="icon"><use href="#i-percent"/></svg></span><h4>Commission preview</h4><p class="small" style="margin-top:8px">Explore how fees would appear on sample orders.</p></div>
         <div class="card card-pad reveal"><span class="icon-wrap" style="width:44px;height:44px;border-radius:10px;background:var(--accent-wash);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:16px"><svg class="icon"><use href="#i-dashboard"/></svg></span><h4>Real dashboard</h4><p class="small" style="margin-top:8px">Revenue, inventory and customer data built for spare parts, not generic retail.</p></div>
-        <div class="card card-pad reveal"><span class="icon-wrap" style="width:44px;height:44px;border-radius:10px;background:var(--accent-wash);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:16px"><svg class="icon"><use href="#i-banknote"/></svg></span><h4>Weekly payouts</h4><p class="small" style="margin-top:8px">Money in your account every week, with a clear statement per order.</p></div>
+        <div class="card card-pad reveal"><span class="icon-wrap" style="width:44px;height:44px;border-radius:10px;background:var(--accent-wash);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:16px"><svg class="icon"><use href="#i-banknote"/></svg></span><h4>Payout preview</h4><p class="small" style="margin-top:8px">Review sample payout statements for each order.</p></div>
       </div>
     </div>
   </section>
@@ -775,7 +802,7 @@
           <div class="card card-pad" data-panel="review" hidden>
             <h3 style="margin-bottom:16px">Review your order</h3>
             <div id="reviewItems" class="stack" style="gap:0"></div>
-            <button class="btn btn-primary btn-lg btn-block" id="placeOrderBtn" style="margin-top:24px">Place order</button>
+            <button class="btn btn-primary btn-lg btn-block" id="placeOrderBtn" style="margin-top:24px">Place demo order</button>
           </div>
         </div>
         <div class="card card-pad" style="position:sticky;top:calc(var(--nav-h) + 20px)">
@@ -1015,63 +1042,6 @@
   </div>
 </section>
 
-
-<!-- Real location and OSM listings: independent of the demo catalogue. -->
-<section class="page" data-page="live-map" hidden>
-  <div class="page-hero"><div class="container">
-    <span class="eyebrow">On the road · SpareFixer</span>
-    <h1 class="h2">Your location. Your local garage.</h1>
-    <p class="lede">Find mapped mechanics, workshops, vehicle showrooms and parts shops within 5 or 10 km of your location.</p>
-  </div></div>
-  <div class="container gps-layout">
-    <div class="gps-main">
-      <div class="gps-toolbar">
-        <button type="button" class="btn btn-primary" id="gpsEnable">Enable Live Location</button>
-        <button type="button" class="btn btn-secondary" id="gpsStop" disabled>Stop tracking</button>
-        <button type="button" class="btn btn-secondary" id="gpsFollow" aria-pressed="true" disabled>Following you</button>
-      </div>
-      <div class="gps-search-box">
-        <form id="mapSearchForm" role="search">
-          <label for="mapSearchQuery">Search mechanics, workshops or showrooms</label>
-          <div class="gps-search-row"><input id="mapSearchQuery" type="search" maxlength="200" placeholder="e.g. bike repair in your town" autocomplete="off"><button type="submit" class="btn btn-primary">Search Google Maps ↗</button></div>
-        </form>
-        <div class="gps-search-row"><button type="button" id="gpsSearchArea" class="btn btn-secondary">Search this area</button><span class="small">Search vehicle-service pins within your selected 5 or 10 km radius of the map centre.</span></div>
-        <p class="small">Type a business or town to search Google Maps in a new tab. Leave the field blank to search near the map location. Google Maps sets its own search area.</p>
-        <p id="mapSearchStatus" class="gps-map-search-status" role="status" aria-live="polite">Pan or zoom the map, then press Search this area.</p>
-      </div>
-      <p id="gpsStatus" class="gps-status" role="status" aria-live="polite" data-state="idle">Location is off. Enable it when you are ready.</p>
-      <div class="gps-map-wrap">
-        <div id="liveMap" role="region" aria-label="Interactive live location map" tabindex="0"></div>
-        <button type="button" id="gpsRecenter" class="gps-recenter" aria-label="Recenter map on my location" title="Recenter on my location" disabled><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg></button>
-      </div>
-      <p id="gpsResultCount" class="gps-result-count" role="status">No shop results loaded</p>
-      <p class="small">Look for coloured M, S and P pins. Hospital and other labels are part of the background map, not your search results.</p>
-      <button type="button" class="btn btn-secondary" id="gpsShowAll" disabled>Show all shop pins</button>
-      <p id="tileStatus" class="small" role="status"></p>
-      <dl class="gps-stats">
-        <div><dt>Coordinates</dt><dd id="gpsCoords">—</dd></div>
-        <div><dt>Reported accuracy</dt><dd id="gpsAccuracy">—</dd></div>
-        <div><dt>Last successful fix</dt><dd><time id="gpsUpdated">—</time></dd></div>
-      </dl>
-      <p class="small gps-note">The blue circle shows reported uncertainty. Location may use GPS, Wi-Fi or mobile networks. Accuracy and update frequency depend on your device; indoor and desktop fixes may be approximate. Drag the map to explore, or tap the GPS button to follow again.</p>
-    </div>
-    <aside id="gpsNearbyPanel" class="gps-sidebar" aria-label="Nearby vehicle services">
-      <h2 class="h3">Nearby vehicle services</h2>
-      <label class="gps-radius-label" for="gpsRadius">Search radius</label>
-      <select id="gpsRadius"><option value="5000">5 km</option><option value="10000" selected>10 km</option></select>
-      <p class="gps-legend"><span class="gps-key mechanic">M · Mechanic / workshop</span><span class="gps-key showroom">S · Showroom</span><span class="gps-key parts">P · Parts &amp; tyres</span></p>
-      <label class="gps-consent"><input type="checkbox" id="gpsNearby" checked> Automatically find nearby vehicle services</label>
-      <p class="small">When you open this page and allow location, nearby search sends your approximate area to the shop search service. Map tiles reveal the viewed area to OpenStreetMap. SpareFixer keeps your GPS location only in this page’s memory. Turn automatic search off to stop shop requests.</p>
-      <button type="button" class="btn btn-secondary" id="gpsSearch" disabled>Refresh nearby shops</button>
-      <p id="nearbyStatus" class="small gps-search-status" role="status" aria-live="polite">Waiting for location to find nearby vehicle services…</p>
-      <details class="gps-more"><summary>Missing a shop? Search another directory</summary><p class="small">These buttons open Google Maps separately using your approximate location. They do not add Google listings to this map or enforce the radius selected above.</p><button type="button" class="btn btn-secondary" id="gpsMoreMechanics" disabled>Find mechanics on Google Maps</button><button type="button" class="btn btn-secondary" id="gpsMoreShowrooms" disabled>Find showrooms on Google Maps</button></details>
-      <ul id="nearbyList" class="gps-shop-list"></ul>
-      <p class="small">Listings can be incomplete or outdated; check details before travelling. Distances are geographical, not driving routes. No shop availability or stock is assumed.</p>
-    </aside>
-  </div>
-  <div class="container"><p class="small gps-note">Tracking runs while this map is open. Leaving this page or pressing Stop clears your position and ends tracking. Browsers may pause updates when the screen locks or the tab is in the background.</p></div>
-</section>
-
 </main>
 
 <!-- ============================== FOOTER ============================== -->
@@ -1085,22 +1055,22 @@
         </a>
         <p>Find the right part. Fix it right. A frontend demo marketplace for genuine and trusted aftermarket spare parts across India.</p>
         <div class="footer-social">
-          <a href="https://www.instagram.com/sparefixer/" class="btn-icon sm" aria-label="Instagram"><svg class="icon icon-sm"><use href="#i-globe"/></svg></a>
-          <a href="https://www.linkedin.com/in/manohar-sharma-8681ba324/" class="btn-icon sm" aria-label="LinkedIn"><svg class="icon icon-sm"><use href="#i-share"/></svg></a>
-          <a href="https://www.youtube.com/@SpareFixer" class="btn-icon sm" aria-label="YouTube"><svg class="icon icon-sm"><use href="#i-image"/></svg></a>
+          <a href="#" class="btn-icon sm" aria-label="Instagram"><svg class="icon icon-sm"><use href="#i-globe"/></svg></a>
+          <a href="#" class="btn-icon sm" aria-label="X"><svg class="icon icon-sm"><use href="#i-share"/></svg></a>
+          <a href="#" class="btn-icon sm" aria-label="YouTube"><svg class="icon icon-sm"><use href="#i-image"/></svg></a>
         </div>
       </div>
       <div><h5>Shop</h5><ul>
         <li><a href="#/shop" data-nav>All parts</a></li>
         <li><a href="#/shop" data-nav>Categories</a></li>
         <li><a href="#/sellers" data-nav>Sellers</a></li>
-        <li><a href="#/workshops" data-nav>Workshops</a></li>
+        <li><a href="#/workshops" data-nav>Live map</a></li>
       </ul></div>
       <div><h5>Company</h5><ul>
         <li><a href="#/about" data-nav>About us</a></li>
         <li><a href="#/blog" data-nav>Garage blog</a></li>
         <li><a href="#/sell" data-nav>Sell on SpareFixer</a></li>
-        <li><a href="https://www.sparefixer.com/contact" id="footerContactLink" target="_blank" rel="noopener noreferrer">Contact us</a></li>
+        <li><a href="#" id="footerContactLink">Contact us</a></li>
       </ul></div>
       <div><h5>Help</h5><ul>
         <li><a href="#/track" data-nav>Track an order</a></li>
@@ -1126,7 +1096,7 @@
   </div>
 </footer>
 
-<a class="wa-float" id="waFloat" href="https://wa.me/919626750414" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp">
+<a class="wa-float" id="waFloat" href="#" target="_blank" rel="noopener" aria-label="Chat with us on WhatsApp">
   <svg class="icon" style="stroke:none;fill:currentColor"><use href="#i-message"/></svg>
 </a>
 <button class="back-to-top" id="backToTop" aria-label="Back to top"><svg class="icon icon-sm"><use href="#i-arrow-up-right"/></svg></button>
@@ -1305,7 +1275,7 @@
         <div class="field"><label>Phone number</label><input class="input" id="bookPhone" type="tel" placeholder="10-digit mobile number"></div>
       </div>
     </div>
-    <div class="modal-foot"><button class="btn btn-secondary" data-close="bookingOverlay">Cancel</button><button class="btn btn-primary" id="bookConfirmBtn">Confirm booking</button></div>
+    <div class="modal-foot"><button class="btn btn-secondary" data-close="bookingOverlay">Cancel</button><button class="btn btn-primary" id="bookConfirmBtn">Confirm demo booking</button></div>
   </div>
 </div>
 
@@ -1411,8 +1381,13 @@
   </div>
 </div>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
-<script src="live-location.js?v=nearby-search-4" defer></script>
+<script src="assets/locator-osm.js" defer></script>
+<script src="assets/locator-standalone.js" defer></script>
+<script src="assets/region/index.js" defer></script>
+<script src="assets/locator-basemap.js" defer></script>
+<script src="mechanics.js" defer></script>
+<script src="data.js" defer></script>
+<script src="seo-shared.js" defer></script>
 <script src="script.js" defer></script>
 </body>
 </html>

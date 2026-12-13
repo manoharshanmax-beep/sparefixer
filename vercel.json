@@ -1,0 +1,9 @@
+{
+  "framework": null,
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "redirects": [{"source":"/live-map","destination":"/workshops","permanent":true}],
+  "rewrites": [{"source":"/track/:id","destination":"/track"}]
+}

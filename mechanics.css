@@ -1,0 +1,442 @@
+.mechanic-finder {
+  display: grid;
+  grid-template-columns: minmax(285px, 340px) minmax(0, 1fr);
+  grid-template-areas: 'panel map';
+  height: clamp(570px, 74vh, 760px);
+  border: 1px solid var(--line-2);
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--bg-1);
+  color: var(--ink);
+  isolation: isolate;
+}
+.mechanic-map-wrap {
+  grid-area: map;
+  position: relative;
+  min-height: 0;
+  background: #d9e3e3;
+  isolation: isolate;
+}
+#mechanic-map {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #d6e5e9;
+  color: #18242b;
+}
+.mechanic-panel {
+  grid-area: panel;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line-2);
+  background: var(--bg-1);
+}
+.locator-heading,
+.locator-options,
+.locator-tools,
+.locator-search form {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.locator-heading {
+  padding: 20px 18px 12px;
+  border-top: 3px solid var(--accent);
+}
+.locator-heading h2 {
+  font-size: 1.4rem;
+}
+#gps-count {
+  border-radius: 24px;
+  padding: 2px 9px;
+  background: var(--accent-wash);
+  color: var(--accent-2);
+  font-weight: 750;
+}
+#gps-body {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 18px 16px;
+  min-height: 0;
+  scrollbar-width: thin;
+}
+.locator-options {
+  justify-content: space-between;
+  font-size: 0.87rem;
+  margin: 8px 0 12px;
+}
+#gps-radius,
+.locator-tools button,
+.locator-search form,
+#gps-places,
+#gps-tile-error {
+  background: var(--bg-1);
+  color: var(--ink);
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+}
+#gps-radius {
+  padding: 5px 8px;
+}
+#gps-filters,
+.locator-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#gps-filters button,
+.locator-actions :is(button, a) {
+  font-size: 0.8rem;
+  font-weight: 650;
+  padding: 6px 10px;
+  border-radius: 18px;
+  border: 1px solid var(--line-2);
+}
+#gps-filters button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--bg);
+}
+#gps-status,
+#gps-signal,
+.locator-note {
+  font-size: 0.82rem;
+  color: var(--ink-dim);
+  margin: 10px 0 6px;
+}
+.locator-note {
+  border-top: 1px solid var(--line-2);
+  padding-top: 12px;
+  font-size: 0.74rem;
+}
+.locator-note a,
+.locator-link {
+  color: var(--accent-2);
+  text-decoration: underline;
+}
+.locator-link {
+  padding: 3px 0;
+  font-size: 0.82rem;
+  margin-right: 6px;
+}
+.locator-search {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  max-width: 430px;
+}
+.locator-search form {
+  padding: 5px 5px 5px 12px;
+  box-shadow: var(--shadow-sm);
+  gap: 8px;
+}
+.locator-search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  font-size: 16px;
+  padding: 4px 0;
+}
+.locator-search form button {
+  background: var(--accent);
+  color: var(--accent-ink);
+  padding: 6px 12px;
+  border-radius: 7px;
+  font-weight: 700;
+}
+#gps-places {
+  margin-top: 5px;
+  box-shadow: var(--shadow-sm);
+  overflow: auto;
+  max-height: 180px;
+}
+#gps-places > * {
+  display: block;
+  text-align: left;
+  width: 100%;
+  font-size: 0.86rem;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+}
+.locator-tools {
+  position: absolute;
+  right: 12px;
+  bottom: 30px;
+  gap: 4px;
+}
+.locator-tools button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 38px;
+  padding: 4px 9px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-shadow: var(--shadow-sm);
+}
+.locator-tools button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+}
+#gps-area {
+  position: absolute;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 7px 14px;
+  min-height: 32px;
+}
+#gps-tile-error {
+  position: absolute;
+  bottom: 76px;
+  right: 12px;
+  max-width: 80%;
+  padding: 5px 8px;
+  font-size: 0.73rem;
+}
+#gps-tile-error button {
+  text-decoration: underline;
+}
+#gps-results li {
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+}
+.locator-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 11px 0;
+}
+.locator-row > span:last-child {
+  min-width: 0;
+}
+.locator-row strong,
+.locator-row small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.locator-row small {
+  font-size: 0.76rem;
+  color: var(--ink-dim);
+}
+.locator-badge,
+.locator-pin .dot,
+.locator-cluster .dot {
+  display: grid;
+  place-items: center;
+  color: white;
+  background: var(--pin);
+  border-radius: 50%;
+}
+.locator-badge {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.locator-pin .dot,
+.locator-cluster .dot {
+  width: 100%;
+  height: 100%;
+  border: 2px solid white;
+  box-shadow: 0 2px 4px #0005;
+}
+.locator-pin .icon,
+.locator-badge .icon {
+  width: 16px;
+  height: 16px;
+}
+.locator-cluster .dot {
+  background: #203c4c;
+  font: bold 14px system-ui;
+  outline: 3px solid #ffffff70;
+}
+.locator-pin:focus-visible,
+.locator-cluster:focus-visible {
+  outline: 3px solid #111;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .locator-pin .dot {
+    animation: pin-appear 0.14s ease-out;
+  }
+  @keyframes pin-appear {
+    from {
+      opacity: 0.35;
+      scale: 0.88;
+    }
+    to {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+}
+#gps-detail {
+  background: var(--bg-2);
+  border: 1px solid var(--line-2);
+  border-left: 3px solid var(--accent);
+  border-radius: 10px;
+  padding: 12px;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+#gps-detail h3 {
+  font-size: 1.08rem;
+  margin: 0 0 5px;
+}
+#gps-detail p {
+  font-size: 0.83rem;
+  margin-bottom: 5px;
+}
+#gps-detail > a {
+  font-size: 0.75rem;
+  text-decoration: underline;
+}
+#gps-detail .locator-actions {
+  margin: 9px 0;
+}
+.locator-actions a,
+.locator-actions button {
+  background: var(--bg-1);
+}
+.locator-actions .primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+#gps-skeleton i {
+  display: block;
+  height: 28px;
+  border-radius: 5px;
+  margin: 7px 0;
+  background: linear-gradient(95deg, var(--bg-2), var(--bg-3), var(--bg-2));
+}
+#gps-sheet {
+  display: none;
+}
+.mechanic-booking-title {
+  margin: 44px 0 20px;
+}
+.mechanic-finder.expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  height: 100%;
+  height: 100dvh;
+  width: 100%;
+  border: 0;
+  border-radius: 0;
+}
+body:has(.mechanic-finder.expanded) {
+  overflow: hidden;
+}
+#mechanic-map.map-dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.83) saturate(0.72);
+}
+#mechanic-map.map-night {
+  background: #21343c;
+}
+#mechanic-map.map-night .leaflet-overview-pane {
+  filter: brightness(0.4);
+}
+#mechanic-map .leaflet-attribution-flag {
+  display: none;
+}
+#mechanic-map .leaflet-control-attribution {
+  max-width: 100%;
+  font-size: 10px;
+  line-height: 1.3;
+  white-space: normal;
+}
+@media (max-width: 760px) {
+  .mechanic-finder {
+    height: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .mechanic-map-wrap {
+    height: clamp(290px, 48svh, 490px);
+    flex: none;
+  }
+  .mechanic-panel {
+    border-right: 0;
+    border-radius: 14px 14px 0 0;
+    z-index: 1;
+    margin-top: -3px;
+  }
+  #gps-body {
+    max-height: 48svh;
+  }
+  #gps-sheet {
+    display: block;
+    margin-left: auto;
+    color: var(--accent-2);
+    font-size: 0.82rem;
+    min-height: 36px;
+  }
+  .locator-heading {
+    padding: 7px 14px 3px;
+  }
+  .mechanic-finder.expanded .mechanic-map-wrap {
+    height: auto;
+    flex: 1;
+    min-height: 160px;
+  }
+  .mechanic-finder.expanded .mechanic-panel {
+    max-height: 53dvh;
+  }
+}
+#gps-google {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(540px, 94vw);
+  max-height: 85dvh;
+  padding: 20px;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  color: #21272a;
+}
+#gps-google::backdrop {
+  background: #192024;
+}
+.places-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.places-header h2 {
+  font-size: 1.45rem;
+}
+#gps-google > img {
+  object-fit: contain;
+  object-position: left;
+  height: 18px;
+  width: auto;
+  margin: 12px 10px 8px;
+}
+#gps-google article {
+  padding: 14px 0;
+  border-top: 1px solid #cbd0d2;
+}
+#gps-google article p,
+#gps-google summary {
+  font-size: 0.86rem;
+}
+#gps-google a {
+  display: inline-block;
+  margin: 5px 10px 0 0;
+  text-decoration: underline;
+  color: #17558b;
+}
+#gps-source{font-size:.79rem;color:var(--ink-dim);margin:8px 0}
+.saved-road-label span{font:bold 12px/1.2 system-ui;color:#29323a;text-shadow:0 1px 2px white,0 -1px 2px white;white-space:nowrap;pointer-events:none}
+.map-night .saved-road-label span{color:#f1eade;text-shadow:0 1px 2px #17222d,0 -1px 2px #17222d}
+#mechanic-map.has-road-backup{background-color:#e9e7dd}
+#mechanic-map.map-night.has-road-backup{background-color:#242e35}

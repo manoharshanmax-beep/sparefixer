@@ -1,0 +1,13 @@
+Tamil Nadu regional fallback
+Database and map data © OpenStreetMap contributors, available under the Open Data Commons Open Database License (ODbL) 1.0.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Derived from the OSM France Tamil Nadu regional extract:
+https://download.openstreetmap.fr/extracts/asia/india/tamil_nadu-latest.osm.pbf
+OSM replication timestamp 2026-11-29T00:32:10Z
+Source SHA-256: 45d868570bb7238d597656622d10617807f9480c2357ed5f3949e777c13e9405
+
+The distributed derivative database in this directory is offered under ODbL 1.0.
+It contains simplified main roads, place labels, approximate search points for tagged PIN codes, and mapped automotive POIs. Local coverage varies.
+Rebuild using tools/region.py with a regional OSM PBF, Python, osmium and shapely. Road cell coordinates are latitude/longitude multiplied by 10,000. Browser classification is in assets/locator-osm.js. Live results remain independent of this snapshot.
