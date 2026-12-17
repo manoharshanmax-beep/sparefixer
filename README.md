@@ -2,7 +2,7 @@
 
 Run `npm run build` with Node 24 and tar installed. This restores the vehicle, brand and part images from the grouped media files in `media/` and builds the static storefront in `dist/`. Vercel serves this directory using the existing clean URLs. The static catalogue is read-only. The inherited SEO settings stay in demo mode.
 
-Run `npm start` for the Node API and SQLite admin tools. The start, build and test commands automatically restore the original image paths. For direct use of index.html, run `npm run media` first. Edit the corresponding tar bundle to make permanent changes to generated images.
+Run `npm start` for the Node API and SQLite admin tools. The start, build and test commands automatically restore the original image paths. For direct use of index.html, run `npm run media` first. After changing a tar bundle, run `python3 tools/index-media.py` to refresh the image index used by GitHub Pages.
 
 For the parts upgrade, start with [CATALOGUE.md](CATALOGUE.md). It supersedes the original catalogue and setup notes below.
 
