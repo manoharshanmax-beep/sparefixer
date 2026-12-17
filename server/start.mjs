@@ -1,3 +1,5 @@
+import { catalogue } from './catalogue.mjs';
+const parts = catalogue();
 import http from 'node:http';
 import https from 'node:https';
 import { readFile, stat } from 'node:fs/promises';
@@ -70,6 +72,7 @@ async function handler(req, res) {
   };
   try {
     const path = new URL(req.url, 'http://localhost').pathname;
+    if (path === '/api/parts') return await parts(req, send);
     if (path === '/api/locator/config' && req.method === 'GET') return send(200, api.config);
     if (path.startsWith('/api/locator/')) {
       if (req.method !== 'POST') throw new Failure(405, 'Use POST.');

@@ -1,0 +1,1624 @@
+﻿vehicle,first selectable year,last selectable year,unique references,products with exact applications,categories,next step
+car|Maruti Suzuki|Swift,2011,2026,71,7,body / brakes / engine / filters / lighting / steering / suspension,Check stock and remaining applications
+car|Maruti Suzuki|Baleno,2015,2025,29,0,body / brakes / engine / filters / steering / suspension,Verify applications
+car|Maruti Suzuki|Dzire,2012,2025,57,0,body / brakes / engine / filters / steering / suspension,Verify applications
+car|Maruti Suzuki|Alto K10,2010,2025,5,0,brakes / engine,Verify applications
+car|Maruti Suzuki|Ertiga,2012,2025,33,0,body / brakes / engine / filters / steering / suspension,Verify applications
+car|Maruti Suzuki|Alto 800,2019,2026,26,0,brakes / engine / filters,Verify applications
+car|Maruti Suzuki|Baleno [2019-2022],2019,2026,0,0,,Supplier data required
+car|Maruti Suzuki|Baleno [2022-2026],2022,2026,0,0,,Supplier data required
+car|Maruti Suzuki|Celerio,2021,2026,24,0,body / brakes / engine / filters / steering,Verify applications
+car|Maruti Suzuki|Celerio X,2017,2026,4,0,brakes / engine,Verify applications
+car|Maruti Suzuki|Celerio [2017-2021],2017,2026,0,0,,Supplier data required
+car|Maruti Suzuki|Ciaz,2018,2026,22,0,body / brakes / engine / filters / suspension,Verify applications
+car|Maruti Suzuki|Ciaz [2017-2018],2017,2026,0,0,,Supplier data required
+car|Maruti Suzuki|Dzire [2017-2020],2017,2026,0,0,,Supplier data required
+car|Maruti Suzuki|Dzire [2020-2024],2020,2026,0,0,,Supplier data required
+car|Maruti Suzuki|Eeco,2022,2026,18,0,brakes / engine / filters / steering / suspension,Verify applications
+car|Maruti Suzuki|Ertiga [2018-2022],2018,2026,0,0,,Supplier data required
+car|Maruti Suzuki|Ignis,2023,2026,16,0,body / brakes / engine / filters,Verify applications
+car|Maruti Suzuki|Ignis [2017-2019],2017,2026,0,0,,Supplier data required
+car|Maruti Suzuki|Ignis [2019-2020],2019,2026,0,0,,Supplier data required
+car|Maruti Suzuki|Ignis [2020-2023],2020,2026,0,0,,Supplier data required
+car|Maruti Suzuki|Invicto,2023,2026,0,0,,Supplier data required
+car|Maruti Suzuki|S-Presso,2022,2026,4,0,brakes / engine,Verify applications
+car|Maruti Suzuki|S-Presso [2019-2022],2019,2026,0,0,,Supplier data required
+car|Maruti Suzuki|Swift [2018-2021],2018,2026,0,0,,Supplier data required
+car|Maruti Suzuki|Swift [2021-2024],2021,2026,0,0,,Supplier data required
+car|Maruti Suzuki|Vitara Brezza [2020-2022],2020,2026,0,0,,Supplier data required
+car|Maruti Suzuki|Wagon R,2022,2026,56,0,body / brakes / engine / filters / steering / suspension / transmission,Verify applications
+car|Maruti Suzuki|Wagon R [2019-2022],2019,2026,0,0,,Supplier data required
+car|Maruti Suzuki|XL6,2022,2026,6,0,brakes / engine,Verify applications
+car|Maruti Suzuki|XL6 [2019-2022],2019,2026,0,0,,Supplier data required
+car|Hyundai|i20,2014,2025,39,0,body / brakes / engine / filters,Verify applications
+car|Hyundai|Grand i10 Nios,2019,2025,10,0,brakes / engine,Verify applications
+car|Hyundai|Verna,2011,2025,48,0,body / brakes / engine / filters,Verify applications
+car|Hyundai|Aura,2023,2026,7,0,brakes / engine,Verify applications
+car|Hyundai|Aura [2020-2023],2020,2026,0,0,,Supplier data required
+car|Hyundai|Elantra,2019,2026,16,0,body / brakes / engine / filters,Verify applications
+car|Hyundai|Elite i20 [2017-2018],2017,2026,0,0,,Supplier data required
+car|Hyundai|Elite i20 [2018-2019],2018,2026,0,0,,Supplier data required
+car|Hyundai|Elite i20 [2019-2020],2019,2026,0,0,,Supplier data required
+car|Hyundai|Grand i10,2017,2026,22,0,body / brakes / engine / filters,Verify applications
+car|Hyundai|Grand i10 Nios [2019-2023],2019,2026,0,0,,Supplier data required
+car|Hyundai|Santro,2018,2026,28,0,body / brakes / engine / filters / suspension,Verify applications
+car|Hyundai|Verna [2017-2020],2017,2026,0,0,,Supplier data required
+car|Hyundai|Verna [2020-2023],2020,2026,0,0,,Supplier data required
+car|Hyundai|Verna [2023-2026],2023,2026,0,0,,Supplier data required
+car|Hyundai|Xcent,2017,2026,17,0,body / brakes / engine / filters,Verify applications
+car|Hyundai|i20 Active,2018,2026,8,0,brakes / engine / filters,Verify applications
+car|Hyundai|i20 N Line,2023,2026,4,0,brakes / engine,Verify applications
+car|Hyundai|i20 N Line [2021-2023],2021,2026,0,0,,Supplier data required
+car|Hyundai|i20 [2020-2023],2020,2026,0,0,,Supplier data required
+car|Tata|Tiago,2016,2025,16,0,body / brakes / engine / filters / suspension,Verify applications
+car|Tata|Altroz,2020,2025,3,0,brakes / engine,Verify applications
+car|Tata|Aeris,2026,2026,0,0,,Supplier data required
+car|Tata|Altroz [2020-2025],2020,2026,0,0,,Supplier data required
+car|Tata|Nexon EV Prime,2022,2026,0,0,,Supplier data required
+car|Tata|Old Generation Tiago 2020,2020,2026,0,0,,Supplier data required
+car|Tata|Old Generation Tigor 2020,2020,2026,0,0,,Supplier data required
+car|Tata|Tiago EV,2026,2026,0,0,,Supplier data required
+car|Tata|Tiago EV [2022-2026],2022,2026,0,0,,Supplier data required
+car|Tata|Tiago JTP,2018,2026,0,0,,Supplier data required
+car|Tata|Tiago NRG,2021,2026,0,0,,Supplier data required
+car|Tata|Tiago NRG [2018-2020],2018,2026,0,0,,Supplier data required
+car|Tata|Tigor EV,2022,2026,3,0,brakes,Verify applications
+car|Tata|Tigor EV [2019-2021],2019,2026,0,0,,Supplier data required
+car|Tata|Tigor EV [2021-2022],2021,2026,0,0,,Supplier data required
+car|Tata|Tigor JTP,2018,2026,0,0,,Supplier data required
+car|Tata|Tigor [2017-2018],2017,2026,0,0,,Supplier data required
+car|Tata|Tigor [2018-2020],2018,2026,0,0,,Supplier data required
+car|Honda|City,2012,2025,35,0,body / brakes / engine / filters,Verify applications
+car|Honda|Amaze,2013,2025,18,0,body / brakes / engine / filters,Verify applications
+car|Honda|All New City [2020-2023],2020,2026,0,0,,Supplier data required
+car|Honda|Amaze 2nd Gen,2021,2026,0,0,,Supplier data required
+car|Honda|Amaze [2018-2021],2018,2026,0,0,,Supplier data required
+car|Honda|City Hybrid eHEV,2026,2026,0,0,,Supplier data required
+car|Honda|City Hybrid eHEV [2022-2023],2022,2026,0,0,,Supplier data required
+car|Honda|City Hybrid eHEV [2023-2026],2023,2026,0,0,,Supplier data required
+car|Honda|City [2023-2026],2023,2026,0,0,,Supplier data required
+car|Honda|Civic,2019,2026,7,0,brakes / engine,Verify applications
+car|Honda|Jazz,2020,2026,18,0,body / brakes / engine / filters,Verify applications
+car|Honda|Jazz [2018-2020],2018,2026,0,0,,Supplier data required
+car|Toyota|Glanza,2019,2025,4,0,brakes / engine,Verify applications
+car|Toyota|Innova Crysta,2016,2025,10,0,body / brakes / engine,Verify applications
+car|Toyota|Camry,2024,2026,7,0,engine / filters,Verify applications
+car|Toyota|Camry [2019-2022],2019,2026,0,0,,Supplier data required
+car|Toyota|Camry [2022-2024],2022,2026,0,0,,Supplier data required
+car|Toyota|Corolla Altis,2017,2026,19,0,body / brakes / engine / filters,Verify applications
+car|Toyota|Glanza [2019-2022],2019,2026,0,0,,Supplier data required
+car|Toyota|Glanza [2022-2026],2022,2026,0,0,,Supplier data required
+car|Toyota|Hilux,2026,2026,3,0,engine,Verify applications
+car|Toyota|Innova Crysta [2020-2023],2020,2026,0,0,,Supplier data required
+car|Toyota|Innova Crysta [2023-2026],2023,2026,0,0,,Supplier data required
+car|Toyota|Innova Hycross,2026,2026,0,0,,Supplier data required
+car|Toyota|Innova Hycross [2022-2025],2022,2026,0,0,,Supplier data required
+car|Toyota|Old Generation Hilux 2022,2022,2026,0,0,,Supplier data required
+car|Toyota|Prius,2017,2026,5,0,body / engine,Verify applications
+car|Toyota|Rumion,2023,2026,0,0,,Supplier data required
+car|Toyota|Urban Cruiser,2020,2026,2,0,brakes,Verify applications
+car|Toyota|Vellfire,2023,2026,0,0,,Supplier data required
+car|Toyota|Vellfire [2020-2023],2020,2026,0,0,,Supplier data required
+car|Toyota|Yaris,2018,2026,7,0,body / brakes / engine,Verify applications
+car|Volkswagen|Polo,2010,2022,23,0,body / brakes / engine / filters,Verify applications
+car|Volkswagen|Virtus,2022,2025,0,0,,Supplier data required
+car|Volkswagen|Golf GTI,2025,2026,0,0,,Supplier data required
+car|Volkswagen|Passat,2017,2026,10,0,body / brakes / filters,Verify applications
+car|Volkswagen|Vento,2019,2026,18,0,body / brakes / engine / filters,Verify applications
+car|Volkswagen|Virtus [2022-2023],2022,2026,0,0,,Supplier data required
+car|Skoda|Rapid,2011,2020,17,0,body / brakes / engine / filters,Verify applications
+car|Skoda|Slavia,2022,2025,0,0,,Supplier data required
+car|Skoda|Octavia,2021,2026,26,0,brakes / engine / filters,Verify applications
+car|Skoda|Octavia RS,2025,2026,0,0,,Supplier data required
+car|Skoda|Octavia [2017-2021],2017,2026,0,0,,Supplier data required
+car|Skoda|Rapid TSI,2020,2026,0,0,,Supplier data required
+car|Skoda|Slavia [2022-2023],2022,2026,0,0,,Supplier data required
+car|Skoda|Slavia [2023-2024],2023,2026,0,0,,Supplier data required
+car|Skoda|Slavia [2024-2026],2024,2026,0,0,,Supplier data required
+car|Skoda|Superb [2020-2023],2020,2026,0,0,,Supplier data required
+car|Skoda|Superb [2024],2024,2026,0,0,,Supplier data required
+car|Ford|Figo,2010,2021,19,0,body / brakes / engine / filters,Verify applications
+car|Ford|Aspire,2015,2021,0,0,,Supplier data required
+car|Ford|EcoSport,2019,2026,0,0,,Supplier data required
+car|Ford|Freestyle,2018,2026,2,0,brakes / engine,Verify applications
+car|Ford|Mondeo [2017-2018],2017,2026,0,0,,Supplier data required
+car|Nissan|Micra,2010,2019,15,0,body / brakes / engine / filters,Verify applications
+car|Nissan|Micra Active,2018,2026,0,0,,Supplier data required
+car|Renault|Kwid,2015,2025,14,0,body / brakes / engine / filters,Verify applications
+car|Renault|Triber,2019,2025,1,0,brakes,Verify applications
+car|Renault|Kwid [2019-2022],2019,2026,0,0,,Supplier data required
+car|Renault|Kwid [2019] [2019-2019],2019,2026,0,0,,Supplier data required
+car|Renault|Kwid [2022-2023],2022,2026,0,0,,Supplier data required
+car|Renault|Kwid [2023-2026],2023,2026,0,0,,Supplier data required
+car|Renault|Triber [2019-2023],2019,2026,0,0,,Supplier data required
+car|Renault|Triber [2023-2025],2023,2026,0,0,,Supplier data required
+car|Kia|Carens,2022,2025,1,0,brakes,Verify applications
+car|Kia|Carens Clavis,2025,2026,0,0,,Supplier data required
+car|Kia|Carens Clavis EV,2025,2026,0,0,,Supplier data required
+car|Kia|Carens [2022-2023],2022,2026,0,0,,Supplier data required
+car|Kia|Carens [2023-2024],2023,2026,0,0,,Supplier data required
+car|Kia|Carnival,2024,2026,0,0,,Supplier data required
+car|Kia|Carnival [2020-2023],2020,2026,0,0,,Supplier data required
+car|BMW|3 Series,2012,2025,0,0,,Supplier data required
+car|BMW|2 Series Gran Coupe,2025,2026,0,0,,Supplier data required
+car|BMW|2 Series Gran Coupe [2020-2025],2020,2026,0,0,,Supplier data required
+car|BMW|3 Series Gran Limousine,2023,2026,0,0,,Supplier data required
+car|BMW|3 Series Gran Limousine [2021-2023],2021,2026,0,0,,Supplier data required
+car|BMW|3 Series LWB,2025,2026,0,0,,Supplier data required
+car|BMW|5 Series [2017-2021],2017,2026,0,0,,Supplier data required
+car|BMW|5 Series [2021-2024],2021,2026,0,0,,Supplier data required
+car|BMW|5-Series LWB,2024,2026,0,0,,Supplier data required
+car|BMW|6 Series GT,2021,2026,0,0,,Supplier data required
+car|BMW|6 Series GT [2018-2021],2018,2026,0,0,,Supplier data required
+car|BMW|7 Series,2026,2026,0,0,,Supplier data required
+car|BMW|7 Series [2019-2023],2019,2026,0,0,,Supplier data required
+car|BMW|7 Series [2023-2026],2023,2026,0,0,,Supplier data required
+car|BMW|8 Series,2020,2026,0,0,,Supplier data required
+car|BMW|M2,2023,2026,1,0,engine,Verify applications
+car|BMW|M2 [2018-2022],2018,2026,0,0,,Supplier data required
+car|BMW|M3 [2018-2019],2018,2026,0,0,,Supplier data required
+car|BMW|M340i,2022,2026,0,0,,Supplier data required
+car|BMW|M340i [2021-2022],2021,2026,0,0,,Supplier data required
+car|BMW|M4,2024,2026,1,0,engine,Verify applications
+car|BMW|M4 CS,2024,2026,0,0,,Supplier data required
+car|BMW|M4 Competition [2022-2024],2022,2026,0,0,,Supplier data required
+car|BMW|M440i,2026,2026,0,0,,Supplier data required
+car|BMW|M5,2024,2026,0,0,,Supplier data required
+car|BMW|M5 [2018-2021],2018,2026,0,0,,Supplier data required
+car|BMW|M5 [2021-2023],2021,2026,0,0,,Supplier data required
+car|BMW|M8,2020,2026,0,0,,Supplier data required
+car|BMW|Z4,2023,2026,3,0,brakes / engine,Verify applications
+car|BMW|i4,2022,2026,0,0,,Supplier data required
+car|BMW|i5,2024,2026,0,0,,Supplier data required
+car|BMW|i5 LWB,2026,2026,0,0,,Supplier data required
+car|BMW|i7,2026,2026,0,0,,Supplier data required
+car|BMW|i7 [2023-2026],2023,2026,0,0,,Supplier data required
+car|Mercedes-Benz|C-Class,2012,2025,0,0,,Supplier data required
+car|Mercedes-Benz|A-Class Limousine,2023,2026,0,0,,Supplier data required
+car|Mercedes-Benz|A-Class Limousine [2021-2023],2021,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG A35,2021,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG A45 S,2023,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG A45 S [2021-2023],2021,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG C 43,2023,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG C 63 S E Performance,2024,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG CLE,2025,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG E53,2021,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG E53 Cabriolet,2023,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG E53 PHEV,2026,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG EQS,2022,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG GLC43 Coupe,2024,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG GLC43 Coupe [2020-2024],2020,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG GLE Coupe,2024,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG GLE Coupe [2020-2024],2020,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG GT 63,2025,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG GT 63 S 4Matic Plus,2020,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG GT 63 S E Performance,2023,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG S 63 E Performance,2024,2026,0,0,,Supplier data required
+car|Mercedes-Benz|AMG SL55 Roadster,2023,2026,0,0,,Supplier data required
+car|Mercedes-Benz|C-Class Cabriolet,2018,2026,0,0,,Supplier data required
+car|Mercedes-Benz|C-Class [2018-2022],2018,2026,0,0,,Supplier data required
+car|Mercedes-Benz|C-Class [2022-2024],2022,2026,0,0,,Supplier data required
+car|Mercedes-Benz|C-Coupe,2019,2026,0,0,,Supplier data required
+car|Mercedes-Benz|CLA EV,2026,2026,0,0,,Supplier data required
+car|Mercedes-Benz|CLE Cabriolet,2024,2026,0,0,,Supplier data required
+car|Mercedes-Benz|CLS,2018,2026,11,0,brakes / engine / filters,Verify applications
+car|Mercedes-Benz|E-Class,2024,2026,0,0,,Supplier data required
+car|Mercedes-Benz|E-Class All Terrain,2018,2026,0,0,,Supplier data required
+car|Mercedes-Benz|EQS,2022,2026,0,0,,Supplier data required
+car|Mercedes-Benz|GLC Coupe [2017-2020],2017,2026,0,0,,Supplier data required
+car|Mercedes-Benz|Maybach S-Class,2026,2026,0,0,,Supplier data required
+car|Mercedes-Benz|Maybach S-Class [2022-2026],2022,2026,0,0,,Supplier data required
+car|Mercedes-Benz|Maybach SL 680,2025,2026,0,0,,Supplier data required
+car|Mercedes-Benz|S-Class,2026,2026,0,0,,Supplier data required
+car|Mercedes-Benz|S-Class (W222) [2017-2022],2017,2026,0,0,,Supplier data required
+car|Mercedes-Benz|S-Class [2021-2026],2021,2026,0,0,,Supplier data required
+car|Mercedes-Benz|V-Class,2026,2026,0,0,,Supplier data required
+car|Audi|A4,2012,2025,10,0,brakes / engine / filters,Verify applications
+car|Audi|A3 [2017-2020],2017,2026,0,0,,Supplier data required
+car|Audi|A5,2017,2026,3,0,brakes / filters,Verify applications
+car|Audi|A5 Cabriolet,2017,2026,0,0,,Supplier data required
+car|Audi|A6,2019,2026,8,0,brakes / engine / filters,Verify applications
+car|Audi|A8 L,2022,2026,0,0,,Supplier data required
+car|Audi|A8 L [2020-2022],2020,2026,0,0,,Supplier data required
+car|Audi|New A3,2023,2026,0,0,,Supplier data required
+car|Audi|Q8 Sportback e-tron,2023,2026,0,0,,Supplier data required
+car|Audi|RS5,2021,2026,1,0,filters,Verify applications
+car|Audi|RS5 [2018-2020],2018,2026,0,0,,Supplier data required
+car|Audi|RS7 Sportback,2020,2026,0,0,,Supplier data required
+car|Audi|S5 Sportback,2021,2026,0,0,,Supplier data required
+car|Audi|S5 Sportback [2018],2018,2026,0,0,,Supplier data required
+car|Audi|e-tron GT,2021,2026,0,0,,Supplier data required
+car|MG|Comet EV,2023,2025,0,0,,Supplier data required
+car|MG|Cyberster,2025,2026,0,0,,Supplier data required
+car|MG|M9,2025,2026,0,0,,Supplier data required
+car|MG|Windsor EV,2024,2026,0,0,,Supplier data required
+car|BYD|e6,2021,2025,0,0,,Supplier data required
+car|BYD|Seal,2024,2026,0,0,,Supplier data required
+car|BYD|eMax 7,2024,2026,0,0,,Supplier data required
+car|Aston Martin|DB12,2023,2026,0,0,,Supplier data required
+car|Aston Martin|Vanquish,2025,2026,0,0,,Supplier data required
+car|Aston Martin|Vantage,2024,2026,0,0,,Supplier data required
+car|Aston Martin|Vantage [2018-2024],2018,2026,0,0,,Supplier data required
+car|Aston Martin|Vantage [2024-2024],2024,2026,0,0,,Supplier data required
+car|Citroen|C3 X,2022,2026,0,0,,Supplier data required
+car|Citroen|eC3 X,2026,2026,0,0,,Supplier data required
+car|Citroen|eC3 [2023-2026],2023,2026,0,0,,Supplier data required
+car|Datsun|GO,2018,2026,5,0,body / brakes / engine,Verify applications
+car|Datsun|redi-GO,2020,2026,10,0,body / brakes,Verify applications
+car|Denza|D9,2026,2026,0,0,,Supplier data required
+car|Denza|Z9 GT,2026,2026,0,0,,Supplier data required
+car|Ferrari|296 GTB,2022,2026,0,0,,Supplier data required
+car|Ferrari|296 GTS,2023,2026,0,0,,Supplier data required
+car|Ferrari|812,2018,2026,0,0,,Supplier data required
+car|Ferrari|849 Testarossa,2026,2026,0,0,,Supplier data required
+car|Ferrari|Amalfi Spider,2026,2026,0,0,,Supplier data required
+car|Ferrari|F8 Tributo,2020,2026,0,0,,Supplier data required
+car|Ferrari|GTC4 Lusso,2017,2026,0,0,,Supplier data required
+car|Ferrari|Portofino,2018,2026,0,0,,Supplier data required
+car|Ferrari|Roma,2021,2026,0,0,,Supplier data required
+car|Force Motors|Trax Cruiser,2020,2026,0,0,,Supplier data required
+car|Isuzu|D-MAX V-Cross [2018-2019],2018,2026,0,0,,Supplier data required
+car|Isuzu|D-MAX V-Cross [2019-2020],2019,2026,0,0,,Supplier data required
+car|Isuzu|D-Max [2021-2024],2021,2026,0,0,,Supplier data required
+car|Isuzu|Hi-Lander,2026,2026,0,0,,Supplier data required
+car|Isuzu|V-Cross,2024,2026,0,0,,Supplier data required
+car|Jaguar|F-Type,2020,2026,0,0,,Supplier data required
+car|Jaguar|XE,2019,2026,0,0,,Supplier data required
+car|Jaguar|XJ50,2018,2026,0,0,,Supplier data required
+car|Lamborghini|Aventador Ultimae,2022,2026,0,0,,Supplier data required
+car|Lamborghini|Huracan Evo Spyder,2020,2026,0,0,,Supplier data required
+car|Lamborghini|Huracan STO,2021,2026,0,0,,Supplier data required
+car|Lamborghini|Huracan Sterrato,2022,2026,0,0,,Supplier data required
+car|Lamborghini|Huracan Tecnica,2022,2026,0,0,,Supplier data required
+car|Lamborghini|Revuelto,2023,2026,0,0,,Supplier data required
+car|Lamborghini|Temerario,2025,2026,0,0,,Supplier data required
+car|Lexus|ES 350h,2026,2026,0,0,,Supplier data required
+car|Lexus|ES 500e,2026,2026,0,0,,Supplier data required
+car|Lexus|ES [2017-2018],2017,2026,0,0,,Supplier data required
+car|Lexus|LC 500h,2020,2026,0,0,,Supplier data required
+car|Lexus|LM,2024,2026,0,0,,Supplier data required
+car|Lexus|LS,2018,2026,0,0,,Supplier data required
+car|Lexus|Old Generation ES 2018,2018,2026,0,0,,Supplier data required
+car|Lotus|Emira,2025,2026,0,0,,Supplier data required
+car|Mahindra|KUV100 NXT,2017,2026,0,0,,Supplier data required
+car|Mahindra|Marazzo,2020,2026,8,0,brakes / engine / filters,Verify applications
+car|Mahindra|XUV300 TurboSport,2022,2026,0,0,,Supplier data required
+car|Maserati|GT2 Stradale,2026,2026,0,0,,Supplier data required
+car|Maserati|Ghibli,2018,2026,0,0,,Supplier data required
+car|Maserati|GranCabrio,2026,2026,0,0,,Supplier data required
+car|Maserati|GranCabrio Folgore EV,2026,2026,0,0,,Supplier data required
+car|Maserati|GranTurismo,2026,2026,0,0,,Supplier data required
+car|Maserati|GranTurismo Folgore EV,2026,2026,0,0,,Supplier data required
+car|Maserati|GranTurismo [2018-2021],2018,2026,0,0,,Supplier data required
+car|Maserati|GranTurismo [2024-2026],2024,2026,0,0,,Supplier data required
+car|Maserati|MC20,2021,2026,0,0,,Supplier data required
+car|Maserati|MCPura,2026,2026,0,0,,Supplier data required
+car|Maserati|MCPura [2025-2026],2025,2026,0,0,,Supplier data required
+car|McLaren|720S,2021,2026,0,0,,Supplier data required
+car|McLaren|750S,2024,2026,0,0,,Supplier data required
+car|McLaren|Artura,2023,2026,0,0,,Supplier data required
+car|McLaren|GT,2021,2026,0,0,,Supplier data required
+car|Mini|Clubman,2020,2026,0,0,,Supplier data required
+car|Mini|Cooper,2024,2026,0,0,,Supplier data required
+car|Mini|Cooper Convertible,2018,2026,0,0,,Supplier data required
+car|Mini|Cooper Electric,2026,2026,0,0,,Supplier data required
+car|Mini|Cooper JCW,2021,2026,0,0,,Supplier data required
+car|Mini|Cooper S Convertible,2025,2026,0,0,,Supplier data required
+car|Mini|Cooper SE [2022-2026],2022,2026,0,0,,Supplier data required
+car|Mini|Cooper [2018-2024],2018,2026,0,0,,Supplier data required
+car|Porsche|718,2017,2026,0,0,,Supplier data required
+car|Porsche|911,2019,2026,0,0,,Supplier data required
+car|Porsche|Cayenne Coupe,2019,2026,0,0,,Supplier data required
+car|Porsche|Panamera,2023,2026,0,0,,Supplier data required
+car|Porsche|Panamera [2017-2023],2017,2026,0,0,,Supplier data required
+car|Porsche|Taycan,2021,2026,0,0,,Supplier data required
+car|Porsche|Taycan Cross Turismo,2021,2026,0,0,,Supplier data required
+car|Rolls-Royce|Drophead Coupe,2018,2026,0,0,,Supplier data required
+car|Rolls-Royce|Phantom,2018,2026,0,0,,Supplier data required
+car|Rolls-Royce|Phantom Coupe,2017,2026,0,0,,Supplier data required
+car|Rolls-Royce|Spectre,2024,2026,0,0,,Supplier data required
+car|Tesla|Model Y,2025,2026,0,0,,Supplier data required
+car|Tesla|Model Y L,2026,2026,0,0,,Supplier data required
+car|VinFast|VF MPV 7,2026,2026,0,0,,Supplier data required
+car|Volvo|S60,2021,2026,1,0,brakes,Verify applications
+car|Volvo|S90,2022,2026,0,0,,Supplier data required
+car|Volvo|S90 [2021-2022],2021,2026,0,0,,Supplier data required
+car|Volvo|V90 Cross Country,2017,2026,0,0,,Supplier data required
+suv|Hyundai|Creta,2015,2025,17,0,body / brakes / engine / filters,Verify applications
+suv|Hyundai|Venue,2019,2025,6,0,brakes / engine,Verify applications
+suv|Hyundai|Alcazar,2024,2026,2,0,brakes,Verify applications
+suv|Hyundai|Alcazar [2021-2023],2021,2026,0,0,,Supplier data required
+suv|Hyundai|Alcazar [2023-2024],2023,2026,0,0,,Supplier data required
+suv|Hyundai|Bayon,2026,2026,0,0,,Supplier data required
+suv|Hyundai|Creta Electric,2025,2026,0,0,,Supplier data required
+suv|Hyundai|Creta N Line,2024,2026,0,0,,Supplier data required
+suv|Hyundai|Creta [2017-2018],2017,2026,0,0,,Supplier data required
+suv|Hyundai|Creta [2018-2019],2018,2026,0,0,,Supplier data required
+suv|Hyundai|Creta [2019-2020],2019,2026,0,0,,Supplier data required
+suv|Hyundai|Creta [2020-2023],2020,2026,0,0,,Supplier data required
+suv|Hyundai|Creta [2023-2024],2023,2026,0,0,,Supplier data required
+suv|Hyundai|Exter,2026,2026,0,0,,Supplier data required
+suv|Hyundai|Exter [2023-2026],2023,2026,0,0,,Supplier data required
+suv|Hyundai|Ioniq 5,2026,2026,0,0,,Supplier data required
+suv|Hyundai|Ioniq 5 [2023-2026],2023,2026,0,0,,Supplier data required
+suv|Hyundai|Tucson,2022,2026,1,0,engine,Verify applications
+suv|Hyundai|Tucson [2020-2022],2020,2026,0,0,,Supplier data required
+suv|Hyundai|Venue N Line,2025,2026,0,0,,Supplier data required
+suv|Hyundai|Venue N Line [2023-2025],2023,2026,0,0,,Supplier data required
+suv|Hyundai|Venue [2019-2022],2019,2026,0,0,,Supplier data required
+suv|Hyundai|Venue [2022-2023],2022,2026,0,0,,Supplier data required
+suv|Hyundai|Venue [2023-2025],2023,2026,0,0,,Supplier data required
+suv|Kia|Seltos,2019,2025,5,0,brakes / engine,Verify applications
+suv|Kia|Sonet,2020,2025,2,0,brakes / engine,Verify applications
+suv|Kia|EV6,2025,2026,0,0,,Supplier data required
+suv|Kia|EV6 [2022-2025],2022,2026,0,0,,Supplier data required
+suv|Kia|EV9,2024,2026,0,0,,Supplier data required
+suv|Kia|Old Generation Seltos 2024,2024,2026,0,0,,Supplier data required
+suv|Kia|Seltos BS6 Phase 2 [2023-2023],2023,2026,0,0,,Supplier data required
+suv|Kia|Seltos [2019-2022],2019,2026,0,0,,Supplier data required
+suv|Kia|Seltos [2022-2023],2022,2026,0,0,,Supplier data required
+suv|Kia|Seltos [2023-2024],2023,2026,0,0,,Supplier data required
+suv|Kia|Sonet [2020-2022],2020,2026,0,0,,Supplier data required
+suv|Kia|Sonet [2022-2023],2022,2026,0,0,,Supplier data required
+suv|Kia|Sonet [2023-2024],2023,2026,0,0,,Supplier data required
+suv|Kia|Sonet [2024-2024],2024,2026,0,0,,Supplier data required
+suv|Kia|Sorento,2026,2026,0,0,,Supplier data required
+suv|Kia|Syros,2026,2026,0,0,,Supplier data required
+suv|Kia|Syros EV,2026,2026,0,0,,Supplier data required
+suv|Kia|Syros [2025-2026],2025,2026,0,0,,Supplier data required
+suv|Tata|Nexon,2017,2025,6,0,brakes / engine / suspension,Verify applications
+suv|Tata|Harrier,2019,2025,2,0,brakes,Verify applications
+suv|Tata|Curvv,2024,2026,0,0,,Supplier data required
+suv|Tata|Curvv EV,2024,2026,0,0,,Supplier data required
+suv|Tata|Harrier EV,2025,2026,0,0,,Supplier data required
+suv|Tata|Harrier Old Generation [2023-2023],2023,2026,0,0,,Supplier data required
+suv|Tata|Harrier [2019-2023],2019,2026,0,0,,Supplier data required
+suv|Tata|Hexa,2019,2026,7,0,body / brakes / engine,Verify applications
+suv|Tata|Hexa [2017-2019],2017,2026,0,0,,Supplier data required
+suv|Tata|Nexon EV,2023,2026,1,0,brakes,Verify applications
+suv|Tata|Nexon [2017-2020],2017,2026,0,0,,Supplier data required
+suv|Tata|Nexon [2020-2023],2020,2026,0,0,,Supplier data required
+suv|Tata|Punch,2026,2026,4,0,brakes / engine,Verify applications
+suv|Tata|Punch EV,2026,2026,0,0,,Supplier data required
+suv|Tata|Punch EV [2024-2026],2024,2026,0,0,,Supplier data required
+suv|Tata|Punch [2021-2026],2021,2026,0,0,,Supplier data required
+suv|Tata|Safari,2023,2026,18,0,brakes / engine / filters / steering / transmission / wheels,Verify applications
+suv|Tata|Safari Old Generation [2023-2023],2023,2026,0,0,,Supplier data required
+suv|Tata|Safari [2021-2023],2021,2026,0,0,,Supplier data required
+suv|Tata|Sierra,2025,2026,8,0,filters / steering / suspension / wheels,Verify applications
+suv|Tata|Sierra EV,2026,2026,0,0,,Supplier data required
+suv|Mahindra|XUV700,2021,2025,0,0,,Supplier data required
+suv|Mahindra|Scorpio-N,2022,2025,1,0,brakes,Verify applications
+suv|Mahindra|Thar,2020,2025,9,0,brakes / filters,Verify applications
+suv|Mahindra|XUV300,2019,2024,6,0,brakes / engine,Verify applications
+suv|Mahindra|Alturas G4,2018,2026,0,0,,Supplier data required
+suv|Mahindra|BE 6 FE [2025-2026],2025,2026,0,0,,Supplier data required
+suv|Mahindra|BE 6 Sporteq,2026,2026,0,0,,Supplier data required
+suv|Mahindra|BE 6 [2024-2026],2024,2026,0,0,,Supplier data required
+suv|Mahindra|Bolero,2025,2026,27,0,body / brakes / engine / filters / steering / suspension / transmission,Verify applications
+suv|Mahindra|Bolero Neo,2025,2026,0,0,,Supplier data required
+suv|Mahindra|Bolero Neo Plus,2024,2026,0,0,,Supplier data required
+suv|Mahindra|Bolero Neo [2022-2025],2022,2026,0,0,,Supplier data required
+suv|Mahindra|Bolero [2020-2022],2020,2026,0,0,,Supplier data required
+suv|Mahindra|Bolero [2022-2025],2022,2026,0,0,,Supplier data required
+suv|Mahindra|Marazzo [2018-2020],2018,2026,0,0,,Supplier data required
+suv|Mahindra|Old Generation XEV 9e 2024,2024,2026,0,0,,Supplier data required
+suv|Mahindra|Old Generation XUV700,2021,2026,0,0,,Supplier data required
+suv|Mahindra|Scorpio,2022,2026,57,0,body / brakes / engine / filters / steering / suspension,Verify applications
+suv|Mahindra|Scorpio 2021,2017,2026,0,0,,Supplier data required
+suv|Mahindra|TUV300,2019,2026,9,0,body / brakes / engine / steering,Verify applications
+suv|Mahindra|Thar OG,2026,2026,0,0,,Supplier data required
+suv|Mahindra|Thar Roxx,2024,2026,0,0,,Supplier data required
+suv|Mahindra|Thar [2020-2025],2020,2026,0,0,,Supplier data required
+suv|Mahindra|Thar [2025] [2025-2026],2025,2026,0,0,,Supplier data required
+suv|Mahindra|XEV 9S,2025,2026,0,0,,Supplier data required
+suv|Mahindra|XEV 9e Stiluxe,2026,2026,0,0,,Supplier data required
+suv|Mahindra|XUV 3XO,2024,2026,0,0,,Supplier data required
+suv|Mahindra|XUV 3XO EV,2026,2026,0,0,,Supplier data required
+suv|Mahindra|XUV 7XO,2026,2026,0,0,,Supplier data required
+suv|Mahindra|XUV400,2023,2026,0,0,,Supplier data required
+suv|Mahindra|XUV500,2018,2026,24,0,body / brakes / engine / filters / steering / suspension,Verify applications
+suv|Maruti Suzuki|Brezza,2016,2025,0,0,,Supplier data required
+suv|Maruti Suzuki|Grand Vitara,2022,2025,8,0,body / engine / filters,Verify applications
+suv|Maruti Suzuki|Brezza [2022-2026],2022,2026,0,0,,Supplier data required
+suv|Maruti Suzuki|Fronx,2023,2026,0,0,,Supplier data required
+suv|Maruti Suzuki|Jimny,2023,2026,0,0,,Supplier data required
+suv|Maruti Suzuki|Victoris,2025,2026,1,0,filters,Verify applications
+suv|Maruti Suzuki|e Vitara,2026,2026,0,0,,Supplier data required
+suv|Toyota|Fortuner,2016,2025,22,0,body / brakes / engine / filters / transmission,Verify applications
+suv|Toyota|Urban Cruiser Hyryder,2022,2025,0,0,,Supplier data required
+suv|Toyota|Fortuner Legender,2021,2026,4,0,brakes,Verify applications
+suv|Toyota|Land Cruiser,2022,2026,6,0,brakes / engine / filters,Verify applications
+suv|Toyota|Urban Cruiser Ebella,2026,2026,0,0,,Supplier data required
+suv|Toyota|Urban Cruiser Taisor,2024,2026,0,0,,Supplier data required
+suv|Honda|Elevate,2023,2025,0,0,,Supplier data required
+suv|Honda|Alpha,2026,2026,0,0,,Supplier data required
+suv|Honda|CR-V,2018,2026,12,0,body / brakes / engine,Verify applications
+suv|Honda|Elevate [2023-2025],2023,2026,0,0,,Supplier data required
+suv|Honda|ZR-V,2026,2026,0,0,,Supplier data required
+suv|Volkswagen|Taigun,2021,2025,1,0,brakes,Verify applications
+suv|Volkswagen|T-Roc,2021,2026,1,0,engine,Verify applications
+suv|Volkswagen|T-Roc [2020-2021],2020,2026,0,0,,Supplier data required
+suv|Volkswagen|Taigun [2021-2023],2021,2026,0,0,,Supplier data required
+suv|Volkswagen|Taigun [2023-2026],2023,2026,0,0,,Supplier data required
+suv|Volkswagen|Tayron,2026,2026,0,0,,Supplier data required
+suv|Volkswagen|Tiguan,2021,2026,2,0,engine,Verify applications
+suv|Volkswagen|Tiguan AllSpace,2020,2026,0,0,,Supplier data required
+suv|Volkswagen|Tiguan R-Line,2025,2026,0,0,,Supplier data required
+suv|Volkswagen|Tiguan [2017-2020],2017,2026,0,0,,Supplier data required
+suv|Skoda|Kushaq,2021,2025,2,0,engine,Verify applications
+suv|Skoda|Karoq,2020,2026,0,0,,Supplier data required
+suv|Skoda|Kodiaq,2025,2026,0,0,,Supplier data required
+suv|Skoda|Kodiaq RS,2026,2026,0,0,,Supplier data required
+suv|Skoda|Kodiaq [2017-2020],2017,2026,0,0,,Supplier data required
+suv|Skoda|Kodiaq [2022-2025],2022,2026,0,0,,Supplier data required
+suv|Skoda|Kushaq [2021-2023],2021,2026,0,0,,Supplier data required
+suv|Skoda|Kushaq [2023-2024],2023,2026,0,0,,Supplier data required
+suv|Skoda|Kushaq [2024-2026],2024,2026,0,0,,Supplier data required
+suv|Skoda|Kylaq,2024,2026,0,0,,Supplier data required
+suv|Ford|EcoSport,2013,2021,15,0,body / brakes / engine / filters,Verify applications
+suv|Ford|Endeavour,2016,2022,5,0,body / brakes,Verify applications
+suv|Ford|EcoSport [2017-2019],2017,2026,0,0,,Supplier data required
+suv|Nissan|Magnite,2020,2025,0,0,,Supplier data required
+suv|Nissan|Gravite,2026,2026,0,0,,Supplier data required
+suv|Nissan|Kicks,2019,2026,0,0,,Supplier data required
+suv|Nissan|Magnite [2020-2024],2020,2026,0,0,,Supplier data required
+suv|Nissan|Tekton,2026,2026,0,0,,Supplier data required
+suv|Nissan|Terrano,2017,2026,10,0,body / brakes / engine,Verify applications
+suv|Nissan|X-Trail,2024,2026,3,0,filters,Verify applications
+suv|Renault|Kiger,2021,2025,0,0,,Supplier data required
+suv|Renault|Duster,2012,2022,13,0,body / brakes / engine / filters,Verify applications
+suv|Renault|Captur,2019,2026,0,0,,Supplier data required
+suv|Renault|Captur [2017-2019],2017,2026,0,0,,Supplier data required
+suv|Renault|Duster [2019-2020],2019,2026,0,0,,Supplier data required
+suv|Renault|Kiger [2021-2022],2021,2026,0,0,,Supplier data required
+suv|Renault|Kiger [2022-2023],2022,2026,0,0,,Supplier data required
+suv|Renault|Kiger [2023-2025],2023,2026,0,0,,Supplier data required
+suv|Renault|Old Generation Duster [2020-2022],2020,2026,0,0,,Supplier data required
+suv|Jeep|Compass,2017,2025,8,0,body / brakes,Verify applications
+suv|Jeep|Meridian,2022,2025,0,0,,Supplier data required
+suv|Jeep|Compass [2017-2021],2017,2026,0,0,,Supplier data required
+suv|Jeep|Grand Cherokee,2022,2026,1,0,engine,Verify applications
+suv|Jeep|Wrangler,2024,2026,1,0,engine,Verify applications
+suv|Jeep|Wrangler [2019-2021],2019,2026,0,0,,Supplier data required
+suv|Jeep|Wrangler [2021-2024],2021,2026,0,0,,Supplier data required
+suv|MG|Hector,2019,2025,2,0,brakes,Verify applications
+suv|MG|Astor,2021,2025,2,0,engine,Verify applications
+suv|MG|ZS EV,2020,2025,0,0,,Supplier data required
+suv|MG|Gloster,2022,2026,0,0,,Supplier data required
+suv|MG|Gloster [2020-2022],2020,2026,0,0,,Supplier data required
+suv|MG|Hector Plus,2025,2026,2,0,brakes,Verify applications
+suv|MG|Hector Plus [2020-2023],2020,2026,0,0,,Supplier data required
+suv|MG|Hector Plus [2023-2025],2023,2026,0,0,,Supplier data required
+suv|MG|Hector Tomahawk EV,2026,2026,0,0,,Supplier data required
+suv|MG|Hector Tomahawk PHEV,2026,2026,0,0,,Supplier data required
+suv|MG|Hector [2019-2021],2019,2026,0,0,,Supplier data required
+suv|MG|Hector [2021-2023],2021,2026,0,0,,Supplier data required
+suv|MG|Hector [2023-2025],2023,2026,0,0,,Supplier data required
+suv|MG|Majestor,2026,2026,0,0,,Supplier data required
+suv|MG|ZS EV [2020-2022],2020,2026,0,0,,Supplier data required
+suv|BMW|X1,2016,2025,16,0,brakes / engine / filters,Verify applications
+suv|BMW|X1 LWB,2026,2026,0,0,,Supplier data required
+suv|BMW|X1 [2020-2023],2020,2026,0,0,,Supplier data required
+suv|BMW|X3,2025,2026,9,0,brakes / engine / filters,Verify applications
+suv|BMW|X3 M,2020,2026,0,0,,Supplier data required
+suv|BMW|X3 M40i,2023,2026,0,0,,Supplier data required
+suv|BMW|X3 [2018-2022],2018,2026,0,0,,Supplier data required
+suv|BMW|X3 [2022-2025],2022,2026,0,0,,Supplier data required
+suv|BMW|X4 M40i,2023,2026,0,0,,Supplier data required
+suv|BMW|X4 [2019-2022],2019,2026,0,0,,Supplier data required
+suv|BMW|X4 [2022-2023],2022,2026,0,0,,Supplier data required
+suv|BMW|X5,2023,2026,9,0,brakes / engine / filters,Verify applications
+suv|BMW|X5 M,2020,2026,1,0,engine,Verify applications
+suv|BMW|X5 [2019-2023],2019,2026,0,0,,Supplier data required
+suv|BMW|X6,2026,2026,6,0,brakes / engine / filters,Verify applications
+suv|BMW|X6 [2020-2023],2020,2026,0,0,,Supplier data required
+suv|BMW|X7,2023,2026,0,0,,Supplier data required
+suv|BMW|X7 [2019-2023],2019,2026,0,0,,Supplier data required
+suv|BMW|XM,2022,2026,0,0,,Supplier data required
+suv|BMW|iX,2021,2026,0,0,,Supplier data required
+suv|BMW|iX1,2023,2026,0,0,,Supplier data required
+suv|BMW|iX1 LWB,2025,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|GLA,2015,2025,8,0,brakes / engine / filters,Verify applications
+suv|Mercedes-Benz|AMG G-Class,2024,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|AMG GLA35,2021,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|EQA,2024,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|EQB,2022,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|EQC,2020,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|EQE SUV,2023,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|EQS SUV,2024,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|G-Class,2023,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|G-Class Electric,2025,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|G-Class [2018-2023],2018,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|GLA [2017-2020],2017,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|GLA [2021-2024],2021,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|GLB [2022-2025],2022,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|GLC,2024,2026,3,0,brakes / engine / filters,Verify applications
+suv|Mercedes-Benz|GLC Coupe,2020,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|GLC Electric,2026,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|GLC [2019-2023],2019,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|GLC [2023-2024],2023,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|GLE,2023,2026,3,0,brakes / engine / filters,Verify applications
+suv|Mercedes-Benz|GLE [2020-2023],2020,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|GLS,2024,2026,3,0,brakes / engine,Verify applications
+suv|Mercedes-Benz|GLS [2020-2024],2020,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|Maybach EQS SUV,2024,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|Maybach GLS,2024,2026,0,0,,Supplier data required
+suv|Mercedes-Benz|Maybach GLS [2021-2024],2021,2026,0,0,,Supplier data required
+suv|Audi|Q3,2012,2025,5,0,brakes / filters,Verify applications
+suv|Audi|Old Generation Q3 2022,2022,2026,0,0,,Supplier data required
+suv|Audi|Q2,2020,2026,1,0,engine,Verify applications
+suv|Audi|Q3 Sportback,2023,2026,0,0,,Supplier data required
+suv|Audi|Q3 [2017-2020],2017,2026,0,0,,Supplier data required
+suv|Audi|Q5,2021,2026,2,0,brakes / filters,Verify applications
+suv|Audi|Q5 [2018-2020],2018,2026,0,0,,Supplier data required
+suv|Audi|Q7,2024,2026,5,0,engine / filters,Verify applications
+suv|Audi|Q7 [2022-2024],2022,2026,0,0,,Supplier data required
+suv|Audi|Q8,2024,2026,0,0,,Supplier data required
+suv|Audi|Q8 [2020-2024],2020,2026,0,0,,Supplier data required
+suv|Audi|Q8 e-tron,2023,2026,0,0,,Supplier data required
+suv|Audi|RS Q8 Performance,2025,2026,0,0,,Supplier data required
+suv|Audi|RS Q8 [2020-2025],2020,2026,0,0,,Supplier data required
+suv|Audi|SQ8,2026,2026,0,0,,Supplier data required
+suv|Audi|e-tron,2021,2026,0,0,,Supplier data required
+suv|Audi|e-tron Sportback,2021,2026,0,0,,Supplier data required
+suv|BYD|Atto 3,2022,2025,0,0,,Supplier data required
+suv|BYD|Atto 3 facelift,2024,2026,0,0,,Supplier data required
+suv|BYD|Sealion 7,2025,2026,0,0,,Supplier data required
+suv|Aston Martin|DBX,2022,2026,0,0,,Supplier data required
+suv|Aston Martin|DBX [2020-2022],2020,2026,0,0,,Supplier data required
+suv|Bentley|Bentayga,2021,2026,0,0,,Supplier data required
+suv|Citroen|Aircross,2024,2026,0,0,,Supplier data required
+suv|Citroen|Aircross X,2025,2026,0,0,,Supplier data required
+suv|Citroen|Basalt X,2025,2026,0,0,,Supplier data required
+suv|Citroen|C3 Aircross [2023-2024],2023,2026,0,0,,Supplier data required
+suv|Citroen|C5 Aircross,2022,2026,0,0,,Supplier data required
+suv|Citroen|C5 Aircross [2021-2022],2021,2026,0,0,,Supplier data required
+suv|Ferrari|Purosangue SUV,2024,2026,0,0,,Supplier data required
+suv|Force Motors|Gurkha,2024,2026,0,0,,Supplier data required
+suv|Force Motors|Gurkha [2017-2020],2017,2026,0,0,,Supplier data required
+suv|Force Motors|Gurkha [2021-2024],2021,2026,0,0,,Supplier data required
+suv|Isuzu|MU-X,2021,2026,4,0,body,Verify applications
+suv|Isuzu|MU-X [2017-2018],2017,2026,0,0,,Supplier data required
+suv|Isuzu|MU-X [2018-2020],2018,2026,0,0,,Supplier data required
+suv|JSW|Combat,2026,2026,0,0,,Supplier data required
+suv|Jaguar|F-Pace,2021,2026,0,0,,Supplier data required
+suv|Jaguar|I-Pace,2021,2026,0,0,,Supplier data required
+suv|Lamborghini|Urus Performante,2022,2026,0,0,,Supplier data required
+suv|Lamborghini|Urus S,2023,2026,0,0,,Supplier data required
+suv|Lamborghini|Urus SE,2024,2026,0,0,,Supplier data required
+suv|Land Rover|Defender,2021,2026,0,0,,Supplier data required
+suv|Land Rover|Defender [2020-2021],2020,2026,0,0,,Supplier data required
+suv|Land Rover|Discovery,2017,2026,4,0,body,Verify applications
+suv|Land Rover|Discovery Sport,2022,2026,0,0,,Supplier data required
+suv|Land Rover|Discovery Sport [2017-2018],2017,2026,0,0,,Supplier data required
+suv|Land Rover|Discovery Sport [2018-2020],2018,2026,0,0,,Supplier data required
+suv|Land Rover|Discovery Sport [2020-2022],2020,2026,0,0,,Supplier data required
+suv|Land Rover|Range Rover,2022,2026,0,0,,Supplier data required
+suv|Land Rover|Range Rover Evoque,2020,2026,0,0,,Supplier data required
+suv|Land Rover|Range Rover Sport,2022,2026,0,0,,Supplier data required
+suv|Land Rover|Range Rover Sport [2018-2022],2018,2026,0,0,,Supplier data required
+suv|Land Rover|Range Rover Velar,2023,2026,0,0,,Supplier data required
+suv|Land Rover|Range Rover Velar [2017-2023],2017,2026,0,0,,Supplier data required
+suv|Land Rover|Range Rover [2018-2022],2018,2026,0,0,,Supplier data required
+suv|Lexus|LX,2022,2026,0,0,,Supplier data required
+suv|Lexus|LX [2017-2022],2017,2026,0,0,,Supplier data required
+suv|Lexus|NX,2022,2026,0,0,,Supplier data required
+suv|Lexus|NX [2017-2022],2017,2026,0,0,,Supplier data required
+suv|Lexus|RX,2023,2026,0,0,,Supplier data required
+suv|Lexus|RX [2017-2023],2017,2026,0,0,,Supplier data required
+suv|Lotus|Eletre,2023,2026,0,0,,Supplier data required
+suv|Lotus|Emeya,2025,2026,0,0,,Supplier data required
+suv|Maserati|Grecale,2026,2026,0,0,,Supplier data required
+suv|Maserati|Grecale Folgore EV,2026,2026,0,0,,Supplier data required
+suv|Maserati|Grecale [2024-2026],2024,2026,0,0,,Supplier data required
+suv|Maserati|Levante,2018,2026,0,0,,Supplier data required
+suv|Maserati|Levante [2017-2024],2017,2026,0,0,,Supplier data required
+suv|Mini|Countryman,2018,2026,0,0,,Supplier data required
+suv|Mini|Countryman C,2026,2026,0,0,,Supplier data required
+suv|Mini|Countryman Electric,2024,2026,0,0,,Supplier data required
+suv|Mitsubishi|Outlander,2018,2026,0,0,,Supplier data required
+suv|Porsche|Cayenne,2018,2026,0,0,,Supplier data required
+suv|Porsche|Cayenne Electric,2025,2026,0,0,,Supplier data required
+suv|Porsche|Macan,2021,2026,0,0,,Supplier data required
+suv|Porsche|Macan Electric,2024,2026,0,0,,Supplier data required
+suv|Porsche|Macan [2019-2021],2019,2026,0,0,,Supplier data required
+suv|Rolls-Royce|Cullinan,2018,2026,0,0,,Supplier data required
+suv|VinFast|VF 6,2025,2026,0,0,,Supplier data required
+suv|VinFast|VF 7,2025,2026,0,0,,Supplier data required
+suv|Volvo|EC40,2023,2026,0,0,,Supplier data required
+suv|Volvo|EX30,2025,2026,0,0,,Supplier data required
+suv|Volvo|EX40,2024,2026,0,0,,Supplier data required
+suv|Volvo|EX90,2026,2026,0,0,,Supplier data required
+suv|Volvo|XC40,2022,2026,0,0,,Supplier data required
+suv|Volvo|XC40 Recharge [2022-2024],2022,2026,0,0,,Supplier data required
+suv|Volvo|XC60,2025,2026,0,0,,Supplier data required
+suv|Volvo|XC60 [2017-2021],2017,2026,0,0,,Supplier data required
+suv|Volvo|XC60 [2021-2022],2021,2026,0,0,,Supplier data required
+suv|Volvo|XC60 [2022-2025],2022,2026,0,0,,Supplier data required
+suv|Volvo|XC90,2025,2026,0,0,,Supplier data required
+suv|Volvo|XC90 [2021-2022],2021,2026,0,0,,Supplier data required
+suv|Volvo|XC90 [2022-2025],2022,2026,0,0,,Supplier data required
+bike|Hero|Splendor Plus,2011,2025,2,0,engine,Verify applications
+bike|Hero|2016 Karizma ZMR,2018,2026,0,0,,Supplier data required
+bike|Hero|Glamour,2017,2026,9,0,clutch / electrical / engine / filters / steering,Verify applications
+bike|Hero|Glamour X 125,2025,2026,0,0,,Supplier data required
+bike|Hero|Glamour Xtec,2022,2026,1,0,electrical,Verify applications
+bike|Hero|HF Dawn,2018,2026,1,0,electrical,Verify applications
+bike|Hero|HF Deluxe Flex Fuel,2026,2026,0,0,,Supplier data required
+bike|Hero|Karizma XMR,2023,2026,0,0,,Supplier data required
+bike|Hero|Mavrick 440,2024,2026,0,0,,Supplier data required
+bike|Hero|Old Generation Passion Pro 2018,2018,2026,0,0,,Supplier data required
+bike|Hero|Old Generation Xpulse 200 2019,2019,2026,0,0,,Supplier data required
+bike|Hero|Passion Plus,2023,2026,1,0,engine,Verify applications
+bike|Hero|Passion XPro,2018,2026,6,0,engine / filters,Verify applications
+bike|Hero|Passion Xtec,2022,2026,0,0,,Supplier data required
+bike|Hero|Splendor Plus Flex Fuel,2026,2026,0,0,,Supplier data required
+bike|Hero|Splendor Plus Xtec,2022,2026,0,0,,Supplier data required
+bike|Hero|Splendor Plus i3s,2017,2026,0,0,,Supplier data required
+bike|Hero|Super Splendor 2018,2018,2026,0,0,,Supplier data required
+bike|Hero|Super Splendor Xtec,2023,2026,0,0,,Supplier data required
+bike|Hero|Super Splendor Xtec 2.0,2026,2026,0,0,,Supplier data required
+bike|Hero|Xpulse 200 4V,2021,2026,0,0,,Supplier data required
+bike|Hero|Xpulse 200T,2019,2026,1,0,engine,Verify applications
+bike|Hero|Xpulse 200T 4V,2022,2026,0,0,,Supplier data required
+bike|Hero|Xpulse 210,2025,2026,0,0,,Supplier data required
+bike|Hero|Xtreme 125R,2024,2026,0,0,,Supplier data required
+bike|Hero|Xtreme 160R,2020,2026,2,0,electrical / engine,Verify applications
+bike|Hero|Xtreme 160R 4V,2026,2026,0,0,,Supplier data required
+bike|Hero|Xtreme 160R 4V [2023-2026],2023,2026,0,0,,Supplier data required
+bike|Hero|Xtreme 200R,2018,2026,2,0,electrical / engine,Verify applications
+bike|Hero|Xtreme 200S,2019,2026,1,0,electrical,Verify applications
+bike|Hero|Xtreme 200S 4V,2023,2026,0,0,,Supplier data required
+bike|Hero|Xtreme 250R,2025,2026,0,0,,Supplier data required
+bike|Honda|Shine,2010,2025,9,0,brakes / clutch / engine / filters / steering / wheels,Verify applications
+bike|Honda|Unicorn,2010,2025,9,0,clutch / electrical / engine / filters / steering / wheels,Verify applications
+bike|Honda|Africa Twin,2022,2026,0,0,,Supplier data required
+bike|Honda|Africa Twin [2017-2018],2018,2026,0,0,,Supplier data required
+bike|Honda|Africa Twin [2018-2019],2019,2026,0,0,,Supplier data required
+bike|Honda|Africa Twin [2019-2020],2020,2026,0,0,,Supplier data required
+bike|Honda|Africa Twin [2021],2021,2026,0,0,,Supplier data required
+bike|Honda|Africa Twin[2017],2017,2026,0,0,,Supplier data required
+bike|Honda|CB 125 Hornet,2025,2026,0,0,,Supplier data required
+bike|Honda|CB1000 Hornet,2025,2026,0,0,,Supplier data required
+bike|Honda|CB1000R+ [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Honda|CB200X,2021,2026,1,0,engine,Verify applications
+bike|Honda|CB300F,2022,2026,0,0,,Supplier data required
+bike|Honda|CB300F Flex-Fuel,2024,2026,0,0,,Supplier data required
+bike|Honda|CB300R,2023,2026,0,0,,Supplier data required
+bike|Honda|CB300R [2018-2019],2019,2026,0,0,,Supplier data required
+bike|Honda|CB300R [2020-2022],2022,2026,0,0,,Supplier data required
+bike|Honda|CB350,2023,2026,0,0,,Supplier data required
+bike|Honda|CB350 [2017-2026],2023,2026,0,0,,Supplier data required
+bike|Honda|CB350C,2025,2026,0,0,,Supplier data required
+bike|Honda|CB350RS,2023,2026,0,0,,Supplier data required
+bike|Honda|CB350RS [2021-2022],2021,2026,0,0,,Supplier data required
+bike|Honda|CB500,2026,2026,0,0,,Supplier data required
+bike|Honda|CB500X,2024,2026,1,0,electrical,Verify applications
+bike|Honda|CB500X [2021],2021,2026,0,0,,Supplier data required
+bike|Honda|CB650R,2025,2026,0,0,,Supplier data required
+bike|Honda|CB650R [2018-2023],2021,2026,0,0,,Supplier data required
+bike|Honda|CB650R [2024],2025,2026,0,0,,Supplier data required
+bike|Honda|CB750 Hornet,2026,2026,0,0,,Supplier data required
+bike|Honda|CBR 650R [2018-2019],2019,2026,0,0,,Supplier data required
+bike|Honda|CBR1000RR Fireblade [2018],2017,2026,0,0,,Supplier data required
+bike|Honda|CBR1000RR Fireblade [2019],2018,2026,0,0,,Supplier data required
+bike|Honda|CBR1000RR-R Fireblade,2026,2026,0,0,,Supplier data required
+bike|Honda|CBR1000RR-R Fireblade [2024],2021,2026,0,0,,Supplier data required
+bike|Honda|CBR1000RR-R Fireblade [2025],2025,2026,0,0,,Supplier data required
+bike|Honda|CBR250R,2018,2026,0,0,,Supplier data required
+bike|Honda|CBR650R,2025,2026,0,0,,Supplier data required
+bike|Honda|CBR650R [2024],2025,2026,0,0,,Supplier data required
+bike|Honda|Gold Wing [2017-2018],2017,2026,0,0,,Supplier data required
+bike|Honda|Goldwing,2026,2026,1,0,filters,Verify applications
+bike|Honda|Goldwing [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Honda|Goldwing [2020-2021],2021,2026,0,0,,Supplier data required
+bike|Honda|Goldwing [2022-2023],2022,2026,0,0,,Supplier data required
+bike|Honda|Hness CB350 [2020-2022],2020,2026,0,0,,Supplier data required
+bike|Honda|Hornet 2.0,2020,2026,0,0,,Supplier data required
+bike|Honda|NX200,2025,2026,0,0,,Supplier data required
+bike|Honda|NX500,2026,2026,0,0,,Supplier data required
+bike|Honda|NX500 [2025],2024,2026,0,0,,Supplier data required
+bike|Honda|Old Generation CB750 Hornet 2025,2025,2026,0,0,,Supplier data required
+bike|Honda|Old Generation CBR 650R 2021,2021,2026,0,0,,Supplier data required
+bike|Honda|Old Generation Goldwing Tour 2023,2023,2026,0,0,,Supplier data required
+bike|Honda|Old Generation Transalp XL750 2025,2025,2026,0,0,,Supplier data required
+bike|Honda|Rebel 300,2026,2026,0,0,,Supplier data required
+bike|Honda|Rebel 500,2026,2026,0,0,,Supplier data required
+bike|Honda|Rebel 500 [2025],2025,2026,0,0,,Supplier data required
+bike|Honda|SP 125,2019,2026,0,0,,Supplier data required
+bike|Honda|SP160,2023,2026,1,0,electrical,Verify applications
+bike|Honda|Shine 100,2023,2026,1,0,electrical,Verify applications
+bike|Honda|Transalp XL750,2026,2026,0,0,,Supplier data required
+bike|Honda|Transalp XL750 [2024],2023,2026,0,0,,Supplier data required
+bike|Honda|X-ADV,2025,2026,0,0,,Supplier data required
+bike|Honda|X-Blade,2018,2026,3,0,electrical / engine,Verify applications
+bike|Honda|XR300 Rally,2026,2026,0,0,,Supplier data required
+bike|Honda|XR300L,2026,2026,0,0,,Supplier data required
+bike|Bajaj|Pulsar 150,2010,2025,11,0,clutch / electrical / engine / filters,Verify applications
+bike|Bajaj|Pulsar NS200,2012,2025,0,0,,Supplier data required
+bike|Bajaj|Avenger Street 160,2019,2026,1,0,engine,Verify applications
+bike|Bajaj|Avenger Street 180,2018,2026,0,0,,Supplier data required
+bike|Bajaj|Avenger Street 220,2026,2026,1,0,engine,Verify applications
+bike|Bajaj|Avenger Street 220 [2023-2024],2023,2026,0,0,,Supplier data required
+bike|Bajaj|CT 110,2019,2026,2,0,engine,Verify applications
+bike|Bajaj|CT 125X,2022,2026,0,0,,Supplier data required
+bike|Bajaj|Discover 110,2018,2026,2,0,engine,Verify applications
+bike|Bajaj|Dominar 250,2020,2026,2,0,electrical,Verify applications
+bike|Bajaj|Dominar 400,2026,2026,2,0,electrical,Verify applications
+bike|Bajaj|Dominar 400 [2019-2026],2019,2026,0,0,,Supplier data required
+bike|Bajaj|Freedom,2024,2026,0,0,,Supplier data required
+bike|Bajaj|Old Generation Pulsar 220 F [2025] 2023,2023,2026,0,0,,Supplier data required
+bike|Bajaj|Platina 110,2019,2026,2,0,engine,Verify applications
+bike|Bajaj|Platina 110 [2018-2020],2018,2026,0,0,,Supplier data required
+bike|Bajaj|Pulsar 125,2026,2026,1,0,electrical,Verify applications
+bike|Bajaj|Pulsar 125 [2019-2026],2019,2026,0,0,,Supplier data required
+bike|Bajaj|Pulsar 150 [2019-2026],2019,2026,0,0,,Supplier data required
+bike|Bajaj|Pulsar 180,2026,2026,5,0,clutch / engine / filters,Verify applications
+bike|Bajaj|Pulsar 180 [2022],2021,2026,0,0,,Supplier data required
+bike|Bajaj|Pulsar 180F,2019,2026,1,0,engine,Verify applications
+bike|Bajaj|Pulsar 220F,2026,2026,1,0,engine,Verify applications
+bike|Bajaj|Pulsar F250,2021,2026,0,0,,Supplier data required
+bike|Bajaj|Pulsar N125,2024,2026,0,0,,Supplier data required
+bike|Bajaj|Pulsar N150,2023,2026,0,0,,Supplier data required
+bike|Bajaj|Pulsar N160 2V,2022,2026,0,0,,Supplier data required
+bike|Bajaj|Pulsar N160 4V,2026,2026,0,0,,Supplier data required
+bike|Bajaj|Pulsar N250,2021,2026,0,0,,Supplier data required
+bike|Bajaj|Pulsar N250 SS,2026,2026,0,0,,Supplier data required
+bike|Bajaj|Pulsar NS125,2021,2026,2,0,engine,Verify applications
+bike|Bajaj|Pulsar NS160,2017,2026,3,0,electrical / engine,Verify applications
+bike|Bajaj|Pulsar NS400Z,2026,2026,0,0,,Supplier data required
+bike|Bajaj|Pulsar NS400Z [2024-2026],2024,2026,0,0,,Supplier data required
+bike|Bajaj|Pulsar P150,2022,2026,0,0,,Supplier data required
+bike|TVS|Apache RTR 160,2012,2025,3,0,clutch / electrical / transmission,Verify applications
+bike|TVS|Apache RTR 200 4V,2016,2025,1,0,engine,Verify applications
+bike|TVS|Apache RR 310,2024,2026,0,0,,Supplier data required
+bike|TVS|Apache RR 310 [2020-2023],2017,2026,0,0,,Supplier data required
+bike|TVS|Apache RTR 160 4V,2018,2026,2,0,electrical / engine,Verify applications
+bike|TVS|Apache RTR 165RP,2021,2026,0,0,,Supplier data required
+bike|TVS|Apache RTR 180 ABS [2019],2018,2026,0,0,,Supplier data required
+bike|TVS|Apache RTR 180 [2019],2018,2026,0,0,,Supplier data required
+bike|TVS|Apache RTR 310,2025,2026,0,0,,Supplier data required
+bike|TVS|Apache RTR 310 [2023-2024],2023,2026,0,0,,Supplier data required
+bike|TVS|Apache RTX,2025,2026,0,0,,Supplier data required
+bike|TVS|Radeon,2018,2026,2,0,electrical / engine,Verify applications
+bike|TVS|Raider 125,2021,2026,1,0,electrical,Verify applications
+bike|TVS|Ronin,2022,2026,1,0,electrical,Verify applications
+bike|TVS|XL 100,2017,2026,2,0,electrical / filters,Verify applications
+bike|TVS|XL 100 Heavy Duty,2018,2026,0,0,,Supplier data required
+bike|Royal Enfield|Classic 350,2010,2025,7,0,electrical / engine,Verify applications
+bike|Royal Enfield|Hunter 350,2022,2025,1,0,engine,Verify applications
+bike|Royal Enfield|Bear 650,2024,2026,0,0,,Supplier data required
+bike|Royal Enfield|Bullet 350,2023,2026,9,0,brakes / electrical / engine / filters / steering,Verify applications
+bike|Royal Enfield|Bullet 650,2026,2026,0,0,,Supplier data required
+bike|Royal Enfield|Bullet Trials 350,2019,2026,0,0,,Supplier data required
+bike|Royal Enfield|Bullet Trials 500,2019,2026,0,0,,Supplier data required
+bike|Royal Enfield|Classic 350 [2024-2025],2024,2026,0,0,,Supplier data required
+bike|Royal Enfield|Classic 500 Pegasus,2018,2026,0,0,,Supplier data required
+bike|Royal Enfield|Classic 650,2025,2026,0,0,,Supplier data required
+bike|Royal Enfield|Classic Gunmetal Grey,2017,2026,0,0,,Supplier data required
+bike|Royal Enfield|Classic Signals,2018,2026,0,0,,Supplier data required
+bike|Royal Enfield|Classic Stealth Black,2017,2026,0,0,,Supplier data required
+bike|Royal Enfield|Continental GT 650,2026,2026,1,0,engine,Verify applications
+bike|Royal Enfield|Continental GT 650 [2025] [2018-2026],2017,2026,0,0,,Supplier data required
+bike|Royal Enfield|Flying Flea C6,2026,2026,0,0,,Supplier data required
+bike|Royal Enfield|Goan Classic 350,2024,2026,0,0,,Supplier data required
+bike|Royal Enfield|Guerrilla 450,2026,2026,0,0,,Supplier data required
+bike|Royal Enfield|Guerrilla 450 [2024-2026],2024,2026,0,0,,Supplier data required
+bike|Royal Enfield|Himalayan 440,2026,2026,0,0,,Supplier data required
+bike|Royal Enfield|Himalayan 450,2023,2026,0,0,,Supplier data required
+bike|Royal Enfield|Himalayan 750,2026,2026,0,0,,Supplier data required
+bike|Royal Enfield|Hunter 350 [2024],2022,2026,0,0,,Supplier data required
+bike|Royal Enfield|Interceptor 650,2018,2026,1,0,electrical,Verify applications
+bike|Royal Enfield|Meteor 350,2025,2026,2,0,engine,Verify applications
+bike|Royal Enfield|Meteor 350 [2024],2020,2026,0,0,,Supplier data required
+bike|Royal Enfield|Old Generation Classic 350 2021,2021,2026,0,0,,Supplier data required
+bike|Royal Enfield|Scram 411,2022,2026,0,0,,Supplier data required
+bike|Royal Enfield|Scram 440,2025,2026,0,0,,Supplier data required
+bike|Royal Enfield|Shotgun 650,2024,2026,0,0,,Supplier data required
+bike|Royal Enfield|Super Meteor 650,2023,2026,1,0,electrical,Verify applications
+bike|Royal Enfield|Thunderbird 350X,2018,2026,0,0,,Supplier data required
+bike|Royal Enfield|Thunderbird 500X,2018,2026,0,0,,Supplier data required
+bike|KTM|Duke 200,2012,2025,0,0,,Supplier data required
+bike|KTM|125 Duke [2021],2018,2026,0,0,,Supplier data required
+bike|KTM|1290 Super Adventure S,2024,2026,1,0,engine,Verify applications
+bike|KTM|1390 Super Duke R,2024,2026,0,0,,Supplier data required
+bike|KTM|160 Duke,2025,2026,0,0,,Supplier data required
+bike|KTM|200 Duke,2022,2026,2,0,engine,Verify applications
+bike|KTM|250 Adventure,2025,2026,0,0,,Supplier data required
+bike|KTM|250 Adventure [2021],2020,2026,0,0,,Supplier data required
+bike|KTM|250 Adventure [2024],2022,2026,0,0,,Supplier data required
+bike|KTM|250 Duke,2023,2026,1,0,engine,Verify applications
+bike|KTM|250 Duke [2021],2017,2026,0,0,,Supplier data required
+bike|KTM|250 SX-F,2024,2026,0,0,,Supplier data required
+bike|KTM|350 EXC-F,2024,2026,0,0,,Supplier data required
+bike|KTM|390 Adventure,2026,2026,1,0,engine,Verify applications
+bike|KTM|390 Adventure R,2026,2026,0,0,,Supplier data required
+bike|KTM|390 Adventure S,2025,2026,0,0,,Supplier data required
+bike|KTM|390 Adventure X,2025,2026,0,0,,Supplier data required
+bike|KTM|390 Adventure X Plus,2025,2026,0,0,,Supplier data required
+bike|KTM|390 Adventure X [2024],2023,2026,0,0,,Supplier data required
+bike|KTM|390 Adventure [2021],2020,2026,0,0,,Supplier data required
+bike|KTM|390 Adventure [2024],2022,2026,0,0,,Supplier data required
+bike|KTM|390 Duke,2026,2026,2,0,engine,Verify applications
+bike|KTM|390 Duke R,2023,2026,0,0,,Supplier data required
+bike|KTM|390 Duke [2021],2017,2026,0,0,,Supplier data required
+bike|KTM|390 Duke [2022-2023],2022,2026,0,0,,Supplier data required
+bike|KTM|390 Enduro R,2025,2026,0,0,,Supplier data required
+bike|KTM|450 SX-F,2024,2026,0,0,,Supplier data required
+bike|KTM|50 SX,2024,2026,0,0,,Supplier data required
+bike|KTM|65 SX,2024,2026,0,0,,Supplier data required
+bike|KTM|790 Duke,2019,2026,1,0,engine,Verify applications
+bike|KTM|85 SX,2024,2026,0,0,,Supplier data required
+bike|KTM|890 Adventure R,2024,2026,0,0,,Supplier data required
+bike|KTM|890 Duke R,2024,2026,0,0,,Supplier data required
+bike|KTM|Old Generation 125 Duke 2022,2022,2026,0,0,,Supplier data required
+bike|KTM|Old Generation 250 Duke 2022,2022,2026,0,0,,Supplier data required
+bike|KTM|RC 125,2021,2026,0,0,,Supplier data required
+bike|KTM|RC 125 [2020],2019,2026,0,0,,Supplier data required
+bike|KTM|RC 160,2026,2026,0,0,,Supplier data required
+bike|KTM|RC 200,2021,2026,2,0,engine,Verify applications
+bike|KTM|RC 390,2022,2026,2,0,engine,Verify applications
+bike|KTM|RC 390 [2020],2017,2026,0,0,,Supplier data required
+bike|Yamaha|FZ-S,2012,2025,1,0,electrical,Verify applications
+bike|Yamaha|R15 V4,2021,2025,0,0,,Supplier data required
+bike|Yamaha|FZ Blue Flex,2026,2026,0,0,,Supplier data required
+bike|Yamaha|FZ FI,2019,2026,3,0,electrical / engine,Verify applications
+bike|Yamaha|FZ Rave,2025,2026,0,0,,Supplier data required
+bike|Yamaha|FZ S FI,2019,2026,1,0,electrical,Verify applications
+bike|Yamaha|FZ S Hybrid,2025,2026,0,0,,Supplier data required
+bike|Yamaha|FZ X,2021,2026,1,0,electrical,Verify applications
+bike|Yamaha|FZ X Hybrid,2025,2026,0,0,,Supplier data required
+bike|Yamaha|FZ25,2017,2026,1,0,electrical,Verify applications
+bike|Yamaha|Fazer 25,2017,2026,0,0,,Supplier data required
+bike|Yamaha|MT 09 [2020],2019,2026,0,0,,Supplier data required
+bike|Yamaha|MT 15 V2,2022,2026,0,0,,Supplier data required
+bike|Yamaha|MT 15 [2020-2021],2019,2026,0,0,,Supplier data required
+bike|Yamaha|MT-03,2023,2026,0,0,,Supplier data required
+bike|Yamaha|MT-09 [2017-2018],2017,2026,0,0,,Supplier data required
+bike|Yamaha|R15S,2021,2026,0,0,,Supplier data required
+bike|Yamaha|R2,2026,2026,0,0,,Supplier data required
+bike|Yamaha|R3,2023,2026,0,0,,Supplier data required
+bike|Yamaha|XSR 155,2025,2026,0,0,,Supplier data required
+bike|Yamaha|YZF R1,2017,2026,1,0,filters,Verify applications
+bike|Yamaha|YZF R15 V3,2018,2026,0,0,,Supplier data required
+bike|Yamaha|YZF R3,2018,2026,0,0,,Supplier data required
+bike|Aprilia|Dorsoduro 900,2017,2026,0,0,,Supplier data required
+bike|Aprilia|RS 457,2026,2026,0,0,,Supplier data required
+bike|Aprilia|RS 457 [2023-2026],2023,2026,0,0,,Supplier data required
+bike|Aprilia|RS 660,2024,2026,0,0,,Supplier data required
+bike|Aprilia|RS 660 [2020-2023],2021,2026,0,0,,Supplier data required
+bike|Aprilia|RSV4 1100 Factory,2024,2026,0,0,,Supplier data required
+bike|Aprilia|RSV4 1100 Factory - [2020-2023],2021,2026,0,0,,Supplier data required
+bike|Aprilia|Shiver 900,2017,2026,0,0,,Supplier data required
+bike|Aprilia|Tuareg 660,2024,2026,0,0,,Supplier data required
+bike|Aprilia|Tuono 457,2025,2026,0,0,,Supplier data required
+bike|Aprilia|Tuono 660,2024,2026,0,0,,Supplier data required
+bike|Aprilia|Tuono 660 [2020-2023],2021,2026,0,0,,Supplier data required
+bike|Aprilia|Tuono Factory,2021,2026,0,0,,Supplier data required
+bike|Avore|EX1,2026,2026,0,0,,Supplier data required
+bike|Avore|EX2,2026,2026,0,0,,Supplier data required
+bike|Avore|EX2S,2026,2026,0,0,,Supplier data required
+bike|BMW|F 450 GS,2026,2026,0,0,,Supplier data required
+bike|BMW|F 850 GS Adventure [2018-2019],2019,2026,0,0,,Supplier data required
+bike|BMW|F 900 GS,2024,2026,0,0,,Supplier data required
+bike|BMW|F 900 GS Adventure,2024,2026,0,0,,Supplier data required
+bike|BMW|F750 GS [2018-2019],2018,2026,0,0,,Supplier data required
+bike|BMW|F850 GS,2022,2026,0,0,,Supplier data required
+bike|BMW|F850 GS [2018-2019],2018,2026,0,0,,Supplier data required
+bike|BMW|F900R,2020,2026,0,0,,Supplier data required
+bike|BMW|F900XR,2022,2026,0,0,,Supplier data required
+bike|BMW|F900XR [2021],2020,2026,0,0,,Supplier data required
+bike|BMW|G 310 GS,2022,2026,0,0,,Supplier data required
+bike|BMW|G 310 GS [2021],2020,2026,0,0,,Supplier data required
+bike|BMW|G 310 R,2022,2026,0,0,,Supplier data required
+bike|BMW|G 310 R [2018-2019],2018,2026,0,0,,Supplier data required
+bike|BMW|G 310 R [2021],2020,2026,0,0,,Supplier data required
+bike|BMW|G310 RR,2022,2026,0,0,,Supplier data required
+bike|BMW|G310GS [2018-2019],2018,2026,0,0,,Supplier data required
+bike|BMW|K 1600,2022,2026,1,0,filters,Verify applications
+bike|BMW|K 1600 B [2018-2019],2017,2026,0,0,,Supplier data required
+bike|BMW|M 1000 R,2026,2026,0,0,,Supplier data required
+bike|BMW|M 1000 R [2023-2025],2023,2026,0,0,,Supplier data required
+bike|BMW|M 1000 RR,2021,2026,0,0,,Supplier data required
+bike|BMW|M 1000 XR,2024,2026,0,0,,Supplier data required
+bike|BMW|R 12,2024,2026,0,0,,Supplier data required
+bike|BMW|R 12 GS,2026,2026,0,0,,Supplier data required
+bike|BMW|R 12 nine T,2024,2026,0,0,,Supplier data required
+bike|BMW|R 1200 RS,2017,2026,0,0,,Supplier data required
+bike|BMW|R 1250 GS,2021,2026,0,0,,Supplier data required
+bike|BMW|R 1250 GS Adventure,2021,2026,0,0,,Supplier data required
+bike|BMW|R 1250 GS Adventure [2019],2019,2026,0,0,,Supplier data required
+bike|BMW|R 1250 GS [2018-2019],2019,2026,0,0,,Supplier data required
+bike|BMW|R 1250 R [2018-2019],2019,2026,0,0,,Supplier data required
+bike|BMW|R 1250 RT,2022,2026,0,0,,Supplier data required
+bike|BMW|R 1250 RT [2018-2019],2019,2026,0,0,,Supplier data required
+bike|BMW|R 1300 GS,2024,2026,0,0,,Supplier data required
+bike|BMW|R 1300 GS Adventure,2025,2026,0,0,,Supplier data required
+bike|BMW|R Nine T Scrambler,2021,2026,0,0,,Supplier data required
+bike|BMW|R Nine T Scrambler [2019],2017,2026,0,0,,Supplier data required
+bike|BMW|R nineT,2021,2026,1,0,filters,Verify applications
+bike|BMW|R nineT Racer [2018-2019],2017,2026,0,0,,Supplier data required
+bike|BMW|R18,2020,2026,0,0,,Supplier data required
+bike|BMW|S 1000 R,2025,2026,0,0,,Supplier data required
+bike|BMW|S 1000 R [2024],2021,2026,0,0,,Supplier data required
+bike|BMW|S 1000 RR [2022-2024],2022,2026,0,0,,Supplier data required
+bike|BMW|S 1000 XR,2024,2026,0,0,,Supplier data required
+bike|BMW|S 1000 XR [2018-2019],2017,2026,0,0,,Supplier data required
+bike|BMW|S 1000 XR [2021-2023],2020,2026,0,0,,Supplier data required
+bike|BMW|S1000 RR [2018-2019],2019,2026,0,0,,Supplier data required
+bike|BMW|S1000 RR [2021],2021,2026,0,0,,Supplier data required
+bike|BMW|S1000RR,2025,2026,0,0,,Supplier data required
+bike|BSA|Gold Star 650,2024,2026,0,0,,Supplier data required
+bike|BSA|Scrambler 650,2026,2026,0,0,,Supplier data required
+bike|Benelli|302R,2017,2026,0,0,,Supplier data required
+bike|Benelli|502C,2021,2026,0,0,,Supplier data required
+bike|Benelli|Imperiale 400,2019,2026,0,0,,Supplier data required
+bike|Benelli|Leoncino 250 [2020],2019,2026,0,0,,Supplier data required
+bike|Benelli|Leoncino 500,2021,2026,1,0,electrical,Verify applications
+bike|Benelli|Leoncino 500 BS4,2019,2026,0,0,,Supplier data required
+bike|Benelli|TRK 251,2021,2026,0,0,,Supplier data required
+bike|Benelli|TRK 502,2025,2026,1,0,electrical,Verify applications
+bike|Benelli|TRK 502 BS4,2019,2026,0,0,,Supplier data required
+bike|Benelli|TRK 502 [2020-2024],2021,2026,0,0,,Supplier data required
+bike|Benelli|TRK 502X,2025,2026,0,0,,Supplier data required
+bike|Benelli|TRK 502X BS4,2019,2026,0,0,,Supplier data required
+bike|Benelli|TRK 502X [2020-2024],2021,2026,0,0,,Supplier data required
+bike|Benelli|TRK 552,2026,2026,0,0,,Supplier data required
+bike|Benelli|TRK 552X,2026,2026,0,0,,Supplier data required
+bike|Brixton Motorcycles|Cromwell 1200,2024,2026,0,0,,Supplier data required
+bike|Brixton Motorcycles|Cromwell 1200 X,2024,2026,0,0,,Supplier data required
+bike|Brixton Motorcycles|Crossfire 500 X,2024,2026,0,0,,Supplier data required
+bike|Brixton Motorcycles|Crossfire 500 XC,2024,2026,0,0,,Supplier data required
+bike|CFMoto|300NK,2021,2026,0,0,,Supplier data required
+bike|CFMoto|300NK [2019-2020],2019,2026,0,0,,Supplier data required
+bike|CFMoto|650GT,2021,2026,0,0,,Supplier data required
+bike|CFMoto|650GT [2019-2020],2019,2026,0,0,,Supplier data required
+bike|CFMoto|650MT,2021,2026,0,0,,Supplier data required
+bike|CFMoto|650MT [2019-2020],2019,2026,0,0,,Supplier data required
+bike|CFMoto|650NK,2021,2026,0,0,,Supplier data required
+bike|CFMoto|650NK [2019-2020],2019,2026,0,0,,Supplier data required
+bike|Ducati|1299 Panigale R Final Edition,2017,2026,0,0,,Supplier data required
+bike|Ducati|1299 Superleggera,2017,2026,0,0,,Supplier data required
+bike|Ducati|DesertX,2022,2026,0,0,,Supplier data required
+bike|Ducati|DesertX V2,2026,2026,0,0,,Supplier data required
+bike|Ducati|Desmo450 EDX,2026,2026,0,0,,Supplier data required
+bike|Ducati|Desmo450 MX,2026,2026,0,0,,Supplier data required
+bike|Ducati|Desmo450 MX Factory,2026,2026,0,0,,Supplier data required
+bike|Ducati|Diavel 1260,2021,2026,0,0,,Supplier data required
+bike|Ducati|Diavel 1260 [2018-2019],2019,2026,0,0,,Supplier data required
+bike|Ducati|Diavel V4,2023,2026,0,0,,Supplier data required
+bike|Ducati|Formula 73,2026,2026,0,0,,Supplier data required
+bike|Ducati|Hypermotard 698 Mono,2024,2026,0,0,,Supplier data required
+bike|Ducati|Hypermotard 950,2021,2026,0,0,,Supplier data required
+bike|Ducati|Hypermotard 950 [2018-2019],2019,2026,0,0,,Supplier data required
+bike|Ducati|Hypermotard V2,2026,2026,0,0,,Supplier data required
+bike|Ducati|Monster,2026,2026,1,0,filters,Verify applications
+bike|Ducati|Monster 1200 S 2018,2017,2026,0,0,,Supplier data required
+bike|Ducati|Monster 797 [2018-2019],2017,2026,0,0,,Supplier data required
+bike|Ducati|Monster 821 [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Ducati|Monster [2025],2021,2026,0,0,,Supplier data required
+bike|Ducati|Multistrada 1260 Enduro [2019],2019,2026,0,0,,Supplier data required
+bike|Ducati|Multistrada 1260 [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Ducati|Multistrada 950,2020,2026,0,0,,Supplier data required
+bike|Ducati|Multistrada 950 [2018-2019],2017,2026,0,0,,Supplier data required
+bike|Ducati|Multistrada V2,2025,2026,0,0,,Supplier data required
+bike|Ducati|Multistrada V2 [2024],2022,2026,0,0,,Supplier data required
+bike|Ducati|Multistrada V4,2025,2026,0,0,,Supplier data required
+bike|Ducati|Multistrada V4 RS,2024,2026,0,0,,Supplier data required
+bike|Ducati|Multistrada V4 Rally,2026,2026,0,0,,Supplier data required
+bike|Ducati|Multistrada V4 [2024],2021,2026,0,0,,Supplier data required
+bike|Ducati|Old Generation Panigale V4 R [2024],2023,2026,0,0,,Supplier data required
+bike|Ducati|Panigale V2,2025,2026,0,0,,Supplier data required
+bike|Ducati|Panigale V2 [2024],2020,2026,0,0,,Supplier data required
+bike|Ducati|Panigale V4,2025,2026,0,0,,Supplier data required
+bike|Ducati|Panigale V4 Lamborghini,2026,2026,0,0,,Supplier data required
+bike|Ducati|Panigale V4 R,2026,2026,0,0,,Supplier data required
+bike|Ducati|Panigale V4 R [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Ducati|Panigale V4 S [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Ducati|Panigale V4 [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Ducati|Panigale V4 [2021],2021,2026,0,0,,Supplier data required
+bike|Ducati|Panigale V4 [2022-2024],2022,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler 1100,2020,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler 1100 [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Cafe Racer,2024,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Cafe Racer [2018],2017,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Cafe Racer [2019],2019,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Desert Sled,2021,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Desert Sled [2018],2017,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Desert Sled [2019],2019,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Full Throttle,2025,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Full Throttle [2019],2019,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Full Throttle [2023-2024],2023,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Icon,2025,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Icon [2018-2019],2019,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Icon [2020-2022],2021,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Icon [2024],2023,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Mach 2.0,2024,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Mach 2.0 [2018-2019],2017,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Nightshift,2023,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Nightshift [2021-2022],2021,2026,0,0,,Supplier data required
+bike|Ducati|Scrambler Urban Motard,2022,2026,0,0,,Supplier data required
+bike|Ducati|Streetfighter V2,2025,2026,0,0,,Supplier data required
+bike|Ducati|Streetfighter V2 [2024],2022,2026,0,0,,Supplier data required
+bike|Ducati|Streetfighter V4,2025,2026,0,0,,Supplier data required
+bike|Ducati|Streetfighter V4 [2019-2023],2021,2026,0,0,,Supplier data required
+bike|Ducati|Streetfighter V4 [2024],2024,2026,0,0,,Supplier data required
+bike|Ducati|SuperSport,2021,2026,0,0,,Supplier data required
+bike|Ducati|SuperSport [2018-2019],2017,2026,0,0,,Supplier data required
+bike|Ducati|XDiavel,2021,2026,0,0,,Supplier data required
+bike|Ducati|XDiavel V4,2025,2026,0,0,,Supplier data required
+bike|Ferrato|Disruptor,2024,2026,0,0,,Supplier data required
+bike|Ferrato|FEV 650,2025,2026,0,0,,Supplier data required
+bike|Harley-Davidson|1200 Custom,2020,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Breakout,2025,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Breakout [2024],2024,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Deluxe,2018,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Electra Glide,2021,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Fat Bob,2023,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Fat Bob [2018-2019],2017,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Fat Bob [2022],2021,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Fat Boy,2025,2026,1,0,filters,Verify applications
+bike|Harley-Davidson|Fat Boy 114,2018,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Fat Boy Special,2020,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Fat Boy [2018-2019],2017,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Fat Boy [2022],2020,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Fat Boy [2024],2023,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Forty Eight,2020,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Forty Eight Special,2020,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Forty Eight Special-2019,2019,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Heritage Classic,2025,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Heritage Classic [2018-2019],2017,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Heritage Classic [2022],2021,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Heritage Classic [2024],2023,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Iron 883,2020,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Low Rider,2020,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Low Rider S,2020,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Low Rider [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Nightster,2025,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Nightster Special,2025,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Nightster [2022],2022,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Nightster [2024],2023,2026,0,0,,Supplier data required
+bike|Harley-Davidson|PAN America 1250 Special,2025,2026,0,0,,Supplier data required
+bike|Harley-Davidson|PAN America 1250 Special [2024],2023,2026,0,0,,Supplier data required
+bike|Harley-Davidson|PAN America 1250 [2022],2021,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Road Glide,2025,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Road Glide Special [2022],2021,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Road Glide [2024],2023,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Road King,2021,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Softail,2021,2026,1,0,filters,Verify applications
+bike|Harley-Davidson|Sportster S,2025,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Sportster S [2022],2021,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Sportster S [2024],2023,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Street 750,2020,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Street Bob,2025,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Street Bob [2018-2019],2017,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Street Bob [2021-2023],2021,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Street Glide,2025,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Street Glide Special [2019],2019,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Street Glide Special [2022],2021,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Street Glide [2024],2023,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Street Rod,2020,2026,0,0,,Supplier data required
+bike|Harley-Davidson|Street Rod [2018-2019],2017,2026,0,0,,Supplier data required
+bike|Harley-Davidson|X440,2023,2026,0,0,,Supplier data required
+bike|Harley-Davidson|X440 T,2025,2026,0,0,,Supplier data required
+bike|Hop Electric|OXO,2022,2026,0,0,,Supplier data required
+bike|Husqvarna|Svartpilen 250,2020,2026,1,0,engine,Verify applications
+bike|Husqvarna|Svartpilen 401,2024,2026,0,0,,Supplier data required
+bike|Husqvarna|Vitpilen 250,2024,2026,1,0,engine,Verify applications
+bike|Husqvarna|Vitpilen 250 [2019-2023],2020,2026,0,0,,Supplier data required
+bike|Indian|101 Scout,2025,2026,0,0,,Supplier data required
+bike|Indian|Chief Bobber Dark Horse,2021,2026,0,0,,Supplier data required
+bike|Indian|Chief Dark Horse,2021,2026,0,0,,Supplier data required
+bike|Indian|Chieftain Elite,2018,2026,0,0,,Supplier data required
+bike|Indian|FTR 1200 [2019-2020],2018,2026,0,0,,Supplier data required
+bike|Indian|Roadmaster Classic,2017,2026,0,0,,Supplier data required
+bike|Indian|Roadmaster Elite,2024,2026,0,0,,Supplier data required
+bike|Indian|Roadmaster Elite [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Indian|Scout Bobber,2025,2026,0,0,,Supplier data required
+bike|Indian|Scout Bobber [2017-2020],2017,2026,0,0,,Supplier data required
+bike|Indian|Scout Classic,2025,2026,0,0,,Supplier data required
+bike|Indian|Scout Sixty Bobber,2025,2026,0,0,,Supplier data required
+bike|Indian|Scout Sixty Classic,2025,2026,0,0,,Supplier data required
+bike|Indian|Sport Scout,2025,2026,0,0,,Supplier data required
+bike|Indian|Sport Scout Sixty,2025,2026,0,0,,Supplier data required
+bike|Indian|Super Chief Limited,2021,2026,0,0,,Supplier data required
+bike|Indian|Super Scout,2025,2026,0,0,,Supplier data required
+bike|Jawa|350,2024,2026,0,0,,Supplier data required
+bike|Jawa|42 Bobber [2022],2022,2026,0,0,,Supplier data required
+bike|Jawa|42 FJ [2024],2024,2026,0,0,,Supplier data required
+bike|Jawa|42 [2018-2023],2018,2026,0,0,,Supplier data required
+bike|Jawa|42 [2024],2024,2026,0,0,,Supplier data required
+bike|Jawa|All Stars 42,2026,2026,0,0,,Supplier data required
+bike|Jawa|All Stars 42 Bobber,2026,2026,0,0,,Supplier data required
+bike|Jawa|All Stars 42 FJ,2026,2026,0,0,,Supplier data required
+bike|Jawa|Perak,2019,2026,0,0,,Supplier data required
+bike|Jawa|Standard,2018,2026,0,0,,Supplier data required
+bike|Joy e-bike|Honeybee,2020,2026,0,0,,Supplier data required
+bike|Joy e-bike|Monster,2020,2026,0,0,,Supplier data required
+bike|Kawasaki|Eliminator,2024,2026,0,0,,Supplier data required
+bike|Kawasaki|KLE500 S,2026,2026,0,0,,Supplier data required
+bike|Kawasaki|KLX 140G,2018,2026,0,0,,Supplier data required
+bike|Kawasaki|KLX 140G [2017-2018],2017,2026,0,0,,Supplier data required
+bike|Kawasaki|KLX 140R F,2023,2026,0,0,,Supplier data required
+bike|Kawasaki|KLX 300R,2023,2026,0,0,,Supplier data required
+bike|Kawasaki|KLX 450R,2018,2026,0,0,,Supplier data required
+bike|Kawasaki|KLX110R L,2023,2026,0,0,,Supplier data required
+bike|Kawasaki|KLX230,2025,2026,0,0,,Supplier data required
+bike|Kawasaki|KLX230 S,2026,2026,0,0,,Supplier data required
+bike|Kawasaki|KLX230 [2024],2024,2026,0,0,,Supplier data required
+bike|Kawasaki|KLX230 [2026],2026,2026,0,0,,Supplier data required
+bike|Kawasaki|KLX230R S 2024 - 2026,2026,2026,0,0,,Supplier data required
+bike|Kawasaki|KLX230R [2025],2025,2026,0,0,,Supplier data required
+bike|Kawasaki|KLX230RS,2023,2026,0,0,,Supplier data required
+bike|Kawasaki|KLX450R [2017-2018],2017,2026,0,0,,Supplier data required
+bike|Kawasaki|KX 85,2023,2026,0,0,,Supplier data required
+bike|Kawasaki|KX112,2023,2026,0,0,,Supplier data required
+bike|Kawasaki|KX250,2022,2026,0,0,,Supplier data required
+bike|Kawasaki|KX250 [2021],2021,2026,0,0,,Supplier data required
+bike|Kawasaki|KX250F,2018,2026,1,0,electrical,Verify applications
+bike|Kawasaki|KX250F [2017-2018],2017,2026,0,0,,Supplier data required
+bike|Kawasaki|KX450,2021,2026,0,0,,Supplier data required
+bike|Kawasaki|KX450F,2018,2026,0,0,,Supplier data required
+bike|Kawasaki|KX450F [2017-2018],2017,2026,0,0,,Supplier data required
+bike|Kawasaki|KX65,2023,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 1000,2021,2026,1,0,filters,Verify applications
+bike|Kawasaki|Ninja 1000 [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 1000 [2018],2017,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 1000 [2020-2021],2020,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 1100SX,2024,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 1100SX [2025 - 2026],2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 300,2026,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 300 [2021],2021,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 300 [2022],2022,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 300 [2024],2023,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 300 [2025] [2025-2026],2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 300 [2026],2026,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 400,2018,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 400 [2022-2024],2022,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 500,2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 500 [2024-2025],2024,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 500 [2024],2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 500 [2026],2026,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 650,2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 650 [2018-2019],2017,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 650 [2020-2021],2020,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 650 [2022],2021,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 650 [2023-2024],2023,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 650 [2023],2022,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja 650 [2025],2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja H2 SX,2023,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja H2 SX SE,2023,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja H2 SX SE [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja H2 SX [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja H2R,2021,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja ZX-10R,2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja ZX-10R [2019-2020],2019,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja ZX-10R [2020-2021],2021,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja ZX-10R [2021],2021,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja ZX-10R [2024],2022,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja ZX-10RR,2017,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja ZX-4R,2023,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja ZX-4RR,2024,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja ZX-4RR [2023],2024,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja ZX-6R,2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja ZX-6R [2018-2019],2019,2026,0,0,,Supplier data required
+bike|Kawasaki|Ninja ZX-6R [2024],2024,2026,0,0,,Supplier data required
+bike|Kawasaki|Versys 1000,2023,2026,0,0,,Supplier data required
+bike|Kawasaki|Versys 1000 [2018-2019],2019,2026,0,0,,Supplier data required
+bike|Kawasaki|Versys 1000 [2019-2021],2019,2026,0,0,,Supplier data required
+bike|Kawasaki|Versys 1000 [2021-2022],2021,2026,0,0,,Supplier data required
+bike|Kawasaki|Versys 1100,2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Versys 1100 2025 - 2026,2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Versys 650,2025,2026,1,0,filters,Verify applications
+bike|Kawasaki|Versys 650 [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Kawasaki|Versys 650 [2020-2021],2020,2026,0,0,,Supplier data required
+bike|Kawasaki|Versys 650 [2023-2024],2022,2026,0,0,,Supplier data required
+bike|Kawasaki|Versys 650 [2025] [2025-2026],2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Versys X-300 [2018-2019],2017,2026,0,0,,Supplier data required
+bike|Kawasaki|Versys-X 300,2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Versys-X 300 [2025 - 2026],2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Vulcan S,2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Vulcan S [2018-2019],2017,2026,0,0,,Supplier data required
+bike|Kawasaki|Vulcan S [2020-2021],2020,2026,0,0,,Supplier data required
+bike|Kawasaki|Vulcan S [2022],2021,2026,0,0,,Supplier data required
+bike|Kawasaki|Vulcan S [2023],2023,2026,0,0,,Supplier data required
+bike|Kawasaki|Vulcan S [2025],2024,2026,0,0,,Supplier data required
+bike|Kawasaki|W175,2022,2026,0,0,,Supplier data required
+bike|Kawasaki|W800,2020,2026,0,0,,Supplier data required
+bike|Kawasaki|W800 [2018-2019],2019,2026,0,0,,Supplier data required
+bike|Kawasaki|Z H2,2023,2026,0,0,,Supplier data required
+bike|Kawasaki|Z H2 [2022],2021,2026,0,0,,Supplier data required
+bike|Kawasaki|Z1100,2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Z300,2026,2026,0,0,,Supplier data required
+bike|Kawasaki|Z650,2021,2026,0,0,,Supplier data required
+bike|Kawasaki|Z650 [2018-2019],2017,2026,0,0,,Supplier data required
+bike|Kawasaki|Z650 [2020-2021],2020,2026,0,0,,Supplier data required
+bike|Kawasaki|Z650RS,2024,2026,0,0,,Supplier data required
+bike|Kawasaki|Z650RS [2021-2023],2021,2026,0,0,,Supplier data required
+bike|Kawasaki|Z650RS [2025],2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Z650S,2026,2026,0,0,,Supplier data required
+bike|Kawasaki|Z900,2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Z900 RS [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Kawasaki|Z900 [2017-2018],2017,2026,0,0,,Supplier data required
+bike|Kawasaki|Z900 [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Kawasaki|Z900 [2020-2021],2020,2026,0,0,,Supplier data required
+bike|Kawasaki|Z900 [2021],2021,2026,0,0,,Supplier data required
+bike|Kawasaki|Z900 [2022-2023],2022,2026,0,0,,Supplier data required
+bike|Kawasaki|Z900 [2024],2024,2026,0,0,,Supplier data required
+bike|Kawasaki|Z900 [2025],2025,2026,0,0,,Supplier data required
+bike|Kawasaki|Z900RS [2023],2023,2026,0,0,,Supplier data required
+bike|Kawasaki|Z900RS [2024],2023,2026,0,0,,Supplier data required
+bike|Keeway|K-Light 250V,2022,2026,0,0,,Supplier data required
+bike|Keeway|K300 N,2022,2026,0,0,,Supplier data required
+bike|Keeway|K300 R,2022,2026,0,0,,Supplier data required
+bike|Keeway|K300 SF,2025,2026,0,0,,Supplier data required
+bike|Keeway|RR300,2025,2026,0,0,,Supplier data required
+bike|Keeway|SR125,2022,2026,0,0,,Supplier data required
+bike|Keeway|SR250,2023,2026,0,0,,Supplier data required
+bike|Keeway|V302C,2022,2026,0,0,,Supplier data required
+bike|Kinetic Green|E Luna,2024,2026,0,0,,Supplier data required
+bike|MV Agusta|Brutale 800,2017,2026,1,0,filters,Verify applications
+bike|MV Agusta|Brutale 800 RR,2018,2026,0,0,,Supplier data required
+bike|MV Agusta|Dragster 800 RR,2019,2026,0,0,,Supplier data required
+bike|MV Agusta|F4 RC,2017,2026,0,0,,Supplier data required
+bike|MV Agusta|Turismo Veloce 800 [2018-2019],2019,2026,0,0,,Supplier data required
+bike|Mahindra|Mojo,2020,2026,0,0,,Supplier data required
+bike|Mahindra|Mojo UT300,2018,2026,0,0,,Supplier data required
+bike|Matter|AERA,2023,2026,0,0,,Supplier data required
+bike|Moto Guzzi|V85,2020,2026,0,0,,Supplier data required
+bike|Moto Guzzi|V85 TT,2021,2026,0,0,,Supplier data required
+bike|Moto Morini|Seiemmezzo,2022,2026,0,0,,Supplier data required
+bike|Moto Morini|X-Cape,2022,2026,0,0,,Supplier data required
+bike|Norton|Commando 961,2018,2026,0,0,,Supplier data required
+bike|Norton|Dominator,2018,2026,0,0,,Supplier data required
+bike|OLA|Roadster,2024,2026,0,0,,Supplier data required
+bike|OLA|Roadster Pro,2024,2026,0,0,,Supplier data required
+bike|OLA|Roadster X,2024,2026,0,0,,Supplier data required
+bike|OLA|Roadster X Plus,2025,2026,0,0,,Supplier data required
+bike|Oben|Rorr,2023,2026,0,0,,Supplier data required
+bike|Oben|Rorr EVO,2026,2026,0,0,,Supplier data required
+bike|Oben|Rorr EZ,2024,2026,0,0,,Supplier data required
+bike|Oben|Rorr EZ Sigma,2025,2026,0,0,,Supplier data required
+bike|Odysse|Evoqis,2020,2026,0,0,,Supplier data required
+bike|Odysse|Vader,2023,2026,0,0,,Supplier data required
+bike|PURE EV|ETrance,2020,2026,0,0,,Supplier data required
+bike|PURE EV|EcoDryft,2023,2026,0,0,,Supplier data required
+bike|PURE EV|Etryst 350,2022,2026,0,0,,Supplier data required
+bike|QJ Motor|SRC 250,2022,2026,0,0,,Supplier data required
+bike|QJ Motor|SRC 500,2022,2026,0,0,,Supplier data required
+bike|QJ Motor|SRK 400,2022,2026,0,0,,Supplier data required
+bike|QJ Motor|SRV 300,2026,2026,0,0,,Supplier data required
+bike|QJ Motor|SRV 300 [2022-2025],2022,2026,0,0,,Supplier data required
+bike|Raptee HV|T30,2026,2026,0,0,,Supplier data required
+bike|Revolt|RV 300,2019,2026,0,0,,Supplier data required
+bike|Revolt|RV BlazeX,2025,2026,0,0,,Supplier data required
+bike|Revolt|RV1,2024,2026,0,0,,Supplier data required
+bike|Revolt|RV400,2019,2026,0,0,,Supplier data required
+bike|Revolt|RVX,2026,2026,0,0,,Supplier data required
+bike|Suzuki|DR-Z50,2019,2026,0,0,,Supplier data required
+bike|Suzuki|GSX S750,2019,2026,0,0,,Supplier data required
+bike|Suzuki|GSX-8R,2025,2026,0,0,,Supplier data required
+bike|Suzuki|GSX-8R [2024],2024,2026,0,0,,Supplier data required
+bike|Suzuki|GSX-R1000,2017,2026,1,0,filters,Verify applications
+bike|Suzuki|GSX-S750 [2017-2018],2018,2026,0,0,,Supplier data required
+bike|Suzuki|Gixxer,2019,2026,3,0,electrical / engine / filters,Verify applications
+bike|Suzuki|Gixxer 250,2019,2026,0,0,,Supplier data required
+bike|Suzuki|Gixxer SF,2019,2026,0,0,,Supplier data required
+bike|Suzuki|Gixxer SF 250,2019,2026,0,0,,Supplier data required
+bike|Suzuki|Gixxer SF 250 Flex Fuel,2025,2026,0,0,,Supplier data required
+bike|Suzuki|Hayabusa,2025,2026,0,0,,Supplier data required
+bike|Suzuki|Hayabusa [2019-2020],2019,2026,0,0,,Supplier data required
+bike|Suzuki|Hayabusa [2022],2021,2026,0,0,,Supplier data required
+bike|Suzuki|Hayabusa [2024],2023,2026,0,0,,Supplier data required
+bike|Suzuki|Intruder 150,2017,2026,0,0,,Supplier data required
+bike|Suzuki|Intruder 150 Fi,2018,2026,0,0,,Supplier data required
+bike|Suzuki|Katana,2022,2026,0,0,,Supplier data required
+bike|Suzuki|RM-Z250,2018,2026,0,0,,Supplier data required
+bike|Suzuki|RM-Z450,2018,2026,0,0,,Supplier data required
+bike|Suzuki|V-Strom 650 XT,2020,2026,0,0,,Supplier data required
+bike|Suzuki|V-Strom 650 XT [2017-2018],2018,2026,0,0,,Supplier data required
+bike|Suzuki|V-Strom 650 XT [2018-2019],2019,2026,0,0,,Supplier data required
+bike|Suzuki|V-Strom 800 DE,2025,2026,0,0,,Supplier data required
+bike|Suzuki|V-Strom 800DE [2024],2024,2026,0,0,,Supplier data required
+bike|Suzuki|V-Strom SX,2022,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville Bobber,2026,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville Bobber [2019-2020],2017,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville Bobber [2021],2021,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville Bobber [2022-2025],2022,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville Speedmaster,2026,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville Speedmaster [2019],2018,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville Speedmaster [2020],2020,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville Speedmaster [2021],2021,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville Speedmaster [2022-2024],2022,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville Speedmaster [2024-2025],2024,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville T100,2024,2026,1,0,filters,Verify applications
+bike|Triumph|Bonneville T100 [2021],2021,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville T100 [2022-2024],2022,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville T120,2026,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville T120 Black,2026,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville T120 [2021-2022],2021,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville T120 [2022-2024],2022,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville T120 [2024-2025],2024,2026,0,0,,Supplier data required
+bike|Triumph|Bonneville T40,2026,2026,0,0,,Supplier data required
+bike|Triumph|Daytona 660,2024,2026,0,0,,Supplier data required
+bike|Triumph|Daytona 660 [2026],2026,2026,0,0,,Supplier data required
+bike|Triumph|New Tiger 1200,2026,2026,0,0,,Supplier data required
+bike|Triumph|Old Generation Speed 400 2023 [2023-2024],2023,2026,0,0,,Supplier data required
+bike|Triumph|Rocket 3,2019,2026,0,0,,Supplier data required
+bike|Triumph|Scrambler 1200,2024,2026,0,0,,Supplier data required
+bike|Triumph|Scrambler 1200 [2019-2020],2019,2026,0,0,,Supplier data required
+bike|Triumph|Scrambler 1200 [2021-2022],2021,2026,0,0,,Supplier data required
+bike|Triumph|Scrambler 400 X,2026,2026,0,0,,Supplier data required
+bike|Triumph|Scrambler 400 X [2025],2023,2026,0,0,,Supplier data required
+bike|Triumph|Scrambler 400 XC,2026,2026,0,0,,Supplier data required
+bike|Triumph|Scrambler 400 XC [2025],2025,2026,0,0,,Supplier data required
+bike|Triumph|Scrambler 900,2022,2026,0,0,,Supplier data required
+bike|Triumph|Speed 400,2026,2026,0,0,,Supplier data required
+bike|Triumph|Speed 400 [2025],2024,2026,0,0,,Supplier data required
+bike|Triumph|Speed T4,2026,2026,0,0,,Supplier data required
+bike|Triumph|Speed T4 [2025],2024,2026,0,0,,Supplier data required
+bike|Triumph|Speed Triple 1200 RS,2025,2026,0,0,,Supplier data required
+bike|Triumph|Speed Triple 1200 RS [2021],2021,2026,0,0,,Supplier data required
+bike|Triumph|Speed Triple 1200 RS [2024],2022,2026,0,0,,Supplier data required
+bike|Triumph|Speed Twin,2022,2026,0,0,,Supplier data required
+bike|Triumph|Speed Twin 1200,2025,2026,0,0,,Supplier data required
+bike|Triumph|Speed Twin 1200 Cafe Racer Edition,2026,2026,0,0,,Supplier data required
+bike|Triumph|Speed Twin 1200 TFC,2026,2026,0,0,,Supplier data required
+bike|Triumph|Speed Twin 900,2024,2026,0,0,,Supplier data required
+bike|Triumph|Speed Twin 900 [2022-2024],2022,2026,0,0,,Supplier data required
+bike|Triumph|Speed Twin [2019-2020],2019,2026,0,0,,Supplier data required
+bike|Triumph|Speed Twin [2021],2021,2026,0,0,,Supplier data required
+bike|Triumph|Street Scrambler,2021,2026,0,0,,Supplier data required
+bike|Triumph|Street Scrambler [2018],2017,2026,0,0,,Supplier data required
+bike|Triumph|Street Scrambler [2019-2020],2019,2026,0,0,,Supplier data required
+bike|Triumph|Street Triple 765,2017,2026,0,0,,Supplier data required
+bike|Triumph|Street Triple 798 RS,2026,2026,0,0,,Supplier data required
+bike|Triumph|Street Triple R,2023,2026,0,0,,Supplier data required
+bike|Triumph|Street Triple R [2022],2020,2026,0,0,,Supplier data required
+bike|Triumph|Street Triple RS,2023,2026,0,0,,Supplier data required
+bike|Triumph|Street Triple RS [2018-2019],2017,2026,0,0,,Supplier data required
+bike|Triumph|Street Triple RS [2020-2021],2020,2026,0,0,,Supplier data required
+bike|Triumph|Street Triple RS [2022],2022,2026,0,0,,Supplier data required
+bike|Triumph|Street Triple RX,2026,2026,0,0,,Supplier data required
+bike|Triumph|Street Twin,2021,2026,0,0,,Supplier data required
+bike|Triumph|Street Twin [2018-2019],2019,2026,0,0,,Supplier data required
+bike|Triumph|Street Twin [2019-2020],2020,2026,0,0,,Supplier data required
+bike|Triumph|Thruxton 400,2026,2026,0,0,,Supplier data required
+bike|Triumph|Thruxton 400 [2025],2025,2026,0,0,,Supplier data required
+bike|Triumph|Tiger 1200,2022,2026,0,0,,Supplier data required
+bike|Triumph|Tiger 1200 [2018-2019],2018,2026,0,0,,Supplier data required
+bike|Triumph|Tiger 800 XCA,2019,2026,1,0,filters,Verify applications
+bike|Triumph|Tiger 800 XCx,2018,2026,1,0,filters,Verify applications
+bike|Triumph|Tiger 800 XR,2018,2026,1,0,filters,Verify applications
+bike|Triumph|Tiger 800 XRx,2018,2026,1,0,filters,Verify applications
+bike|Triumph|Tiger 850 Sport,2021,2026,0,0,,Supplier data required
+bike|Triumph|Tiger 900,2024,2026,0,0,,Supplier data required
+bike|Triumph|Tiger 900 Alpine Edition,2026,2026,0,0,,Supplier data required
+bike|Triumph|Tiger 900 Desert Edition,2026,2026,0,0,,Supplier data required
+bike|Triumph|Tiger 900 [2020-2022],2020,2026,0,0,,Supplier data required
+bike|Triumph|Tiger 900 [2022-2023],2023,2026,0,0,,Supplier data required
+bike|Triumph|Tiger Explorer XCx,2017,2026,0,0,,Supplier data required
+bike|Triumph|Tiger Sport 660,2022,2026,0,0,,Supplier data required
+bike|Triumph|Tracker 400,2026,2026,0,0,,Supplier data required
+bike|Triumph|Trident 660,2025,2026,0,0,,Supplier data required
+bike|Triumph|Trident 660 [2020-2021],2021,2026,0,0,,Supplier data required
+bike|Triumph|Trident 660 [2022-2024],2022,2026,0,0,,Supplier data required
+bike|Triumph|Trident 800,2026,2026,0,0,,Supplier data required
+bike|UM|Renegade Classic,2017,2026,0,0,,Supplier data required
+bike|UM|Renegade Mojave,2017,2026,0,0,,Supplier data required
+bike|Ultraviolette|F77 2022,2022,2026,0,0,,Supplier data required
+bike|Ultraviolette|F77 Mach 2,2024,2026,0,0,,Supplier data required
+bike|Ultraviolette|F77 SuperStreet,2025,2026,0,0,,Supplier data required
+bike|Ultraviolette|X-47 Venom,2026,2026,0,0,,Supplier data required
+bike|Ultraviolette|X47 Crossover,2025,2026,0,0,,Supplier data required
+bike|Yezdi|Adventure,2025,2026,0,0,,Supplier data required
+bike|Yezdi|Adventure [2024],2022,2026,0,0,,Supplier data required
+bike|Yezdi|Roadster,2025,2026,0,0,,Supplier data required
+bike|Yezdi|Roadster [2024],2022,2026,0,0,,Supplier data required
+bike|Yezdi|Scrambler,2026,2026,0,0,,Supplier data required
+bike|Yezdi|Scrambler [2023-2025],2022,2026,0,0,,Supplier data required
+bike|Zontes|350R,2022,2026,0,0,,Supplier data required
+bike|Zontes|350T,2022,2026,0,0,,Supplier data required
+bike|Zontes|350X,2022,2026,0,0,,Supplier data required
+bike|Zontes|GK350,2022,2026,0,0,,Supplier data required
+scooter|Honda|Activa 6G,2020,2025,2,0,electrical / engine,Verify applications
+scooter|Honda|Dio,2010,2025,12,0,electrical / engine / filters / steering / transmission,Verify applications
+scooter|Honda|ADV 160,2026,2026,0,0,,Supplier data required
+scooter|Honda|Activa,2020,2026,15,0,brakes / electrical / engine / filters / steering / transmission / wheels,Verify applications
+scooter|Honda|Activa 125,2018,2026,4,0,engine / filters,Verify applications
+scooter|Honda|Activa 4G,2017,2026,0,0,,Supplier data required
+scooter|Honda|Activa 5G,2018,2026,0,0,,Supplier data required
+scooter|Honda|Activa e,2025,2026,0,0,,Supplier data required
+scooter|Honda|Activa i,2018,2026,4,0,electrical / engine,Verify applications
+scooter|Honda|Aviator,2018,2026,8,0,brakes / electrical / engine / transmission,Verify applications
+scooter|Honda|Cliq,2017,2026,2,0,electrical / transmission,Verify applications
+scooter|Honda|Dio 125,2023,2026,0,0,,Supplier data required
+scooter|Honda|Grazia,2017,2026,4,0,electrical / engine / transmission,Verify applications
+scooter|Honda|Navi,2018,2026,2,0,electrical / transmission,Verify applications
+scooter|Honda|QC1,2025,2026,0,0,,Supplier data required
+scooter|Honda|QC3,2026,2026,0,0,,Supplier data required
+scooter|TVS|Jupiter,2013,2025,3,0,electrical / engine / filters,Verify applications
+scooter|TVS|Ntorq 125,2018,2025,3,0,electrical / engine / transmission,Verify applications
+scooter|TVS|Jupiter 125,2021,2026,1,0,engine,Verify applications
+scooter|TVS|Jupiter Grande,2018,2026,0,0,,Supplier data required
+scooter|TVS|Ntorq 150,2025,2026,0,0,,Supplier data required
+scooter|TVS|Orbiter,2025,2026,0,0,,Supplier data required
+scooter|TVS|X,2023,2026,0,0,,Supplier data required
+scooter|TVS|iQube,2020,2026,0,0,,Supplier data required
+scooter|Suzuki|Access 125,2016,2025,5,0,brakes / electrical / steering / transmission,Verify applications
+scooter|Suzuki|Avenis 125,2021,2026,1,0,electrical,Verify applications
+scooter|Suzuki|Burgman Street 125,2026,2026,0,0,,Supplier data required
+scooter|Suzuki|Burgman Street EX,2018,2026,0,0,,Supplier data required
+scooter|Suzuki|e-Access,2026,2026,0,0,,Supplier data required
+scooter|Yamaha|Fascino 125,2015,2025,0,0,,Supplier data required
+scooter|Yamaha|Aerox 155,2021,2026,0,0,,Supplier data required
+scooter|Yamaha|Aerox E,2026,2026,0,0,,Supplier data required
+scooter|Yamaha|EC 06,2026,2026,0,0,,Supplier data required
+scooter|Yamaha|Fascino 125 [2025],2019,2026,0,0,,Supplier data required
+scooter|Yamaha|Ray ZR 125,2026,2026,0,0,,Supplier data required
+scooter|Yamaha|Ray ZR 125 [2020-2026],2020,2026,0,0,,Supplier data required
+scooter|Hero|Maestro Edge 125,2015,2025,2,0,engine,Verify applications
+scooter|Hero|Destini 110,2025,2026,0,0,,Supplier data required
+scooter|Hero|Destini 125,2025,2026,2,0,engine,Verify applications
+scooter|Hero|Destini 125 Xtec,2022,2026,0,0,,Supplier data required
+scooter|Hero|Destini 125 [2018-2023],2018,2026,0,0,,Supplier data required
+scooter|Hero|Destini Prime,2023,2026,0,0,,Supplier data required
+scooter|Hero|Pleasure Plus,2019,2026,0,0,,Supplier data required
+scooter|Hero|Pleasure Plus Xtec,2021,2026,0,0,,Supplier data required
+scooter|Hero|Xoom 110,2023,2026,0,0,,Supplier data required
+scooter|Hero|Xoom 125,2025,2026,0,0,,Supplier data required
+scooter|Hero|Xoom 160,2025,2026,0,0,,Supplier data required
+scooter|Ampere|Magnus G Max,2026,2026,0,0,,Supplier data required
+scooter|Ampere|Magnus Grand,2025,2026,0,0,,Supplier data required
+scooter|Ampere|Magnus LT,2024,2026,0,0,,Supplier data required
+scooter|Ampere|Magnus Neo,2026,2026,0,0,,Supplier data required
+scooter|Ampere|Magnus Pro,2019,2026,0,0,,Supplier data required
+scooter|Ampere|Magnus [2021-2026],2021,2026,0,0,,Supplier data required
+scooter|Ampere|Nexus,2024,2026,0,0,,Supplier data required
+scooter|Ampere|Primus,2023,2026,0,0,,Supplier data required
+scooter|Ampere|REO [2019-2023],2018,2026,0,0,,Supplier data required
+scooter|Ampere|Reo,2023,2026,0,0,,Supplier data required
+scooter|Ampere|Reo Elite,2019,2026,0,0,,Supplier data required
+scooter|Ampere|V 48,2018,2026,0,0,,Supplier data required
+scooter|Ampere|Zeal,2019,2026,0,0,,Supplier data required
+scooter|Ampere|Zeal EX,2023,2026,0,0,,Supplier data required
+scooter|Aprilia|SR 125,2018,2026,0,0,,Supplier data required
+scooter|Aprilia|SR 150,2018,2026,0,0,,Supplier data required
+scooter|Aprilia|SR 160,2020,2026,0,0,,Supplier data required
+scooter|Aprilia|SR 175,2025,2026,0,0,,Supplier data required
+scooter|Aprilia|SXR 125,2021,2026,0,0,,Supplier data required
+scooter|Aprilia|SXR 160,2020,2026,0,0,,Supplier data required
+scooter|Aprilia|SXR GT 125 hp-e,2026,2026,0,0,,Supplier data required
+scooter|Aprilia|SXR GT 175 hp-e,2026,2026,0,0,,Supplier data required
+scooter|Aprilia|Storm 125,2019,2026,0,0,,Supplier data required
+scooter|Ather|340,2018,2026,0,0,,Supplier data required
+scooter|Ather|450,2018,2026,0,0,,Supplier data required
+scooter|Ather|450 Apex,2024,2026,0,0,,Supplier data required
+scooter|Ather|450S,2023,2026,0,0,,Supplier data required
+scooter|Ather|450X,2022,2026,0,0,,Supplier data required
+scooter|Ather|450X Gen 2,2020,2026,0,0,,Supplier data required
+scooter|Ather|Konarc,2026,2026,0,0,,Supplier data required
+scooter|Ather|Rizta,2024,2026,0,0,,Supplier data required
+scooter|BGauss|A2,2020,2026,0,0,,Supplier data required
+scooter|BGauss|B8,2020,2026,0,0,,Supplier data required
+scooter|BGauss|BG RUV 350,2024,2026,0,0,,Supplier data required
+scooter|BGauss|C12,2023,2026,0,0,,Supplier data required
+scooter|BGauss|C12 MaxR,2026,2026,0,0,,Supplier data required
+scooter|BGauss|C12 [2023],2023,2026,0,0,,Supplier data required
+scooter|BGauss|D15,2022,2026,0,0,,Supplier data required
+scooter|BGauss|Oowah,2025,2026,0,0,,Supplier data required
+scooter|BMW|C 400 GT,2025,2026,0,0,,Supplier data required
+scooter|BMW|CE 02,2024,2026,0,0,,Supplier data required
+scooter|BMW|CE 04,2024,2026,0,0,,Supplier data required
+scooter|BMW|Old Generation C 400 GT 2021 [2021-2025],2021,2026,0,0,,Supplier data required
+scooter|Bajaj|Chetak,2024,2026,5,0,clutch / electrical / engine,Verify applications
+scooter|Bajaj|Chetak C25,2026,2026,0,0,,Supplier data required
+scooter|Bajaj|Chetak [2020-2024],2020,2026,0,0,,Supplier data required
+scooter|Bounce|Infinity E1,2021,2026,0,0,,Supplier data required
+scooter|E3 Electric|E3 Trion,2026,2026,0,0,,Supplier data required
+scooter|Evolet|Derby,2019,2026,0,0,,Supplier data required
+scooter|Evolet|Polo,2019,2026,0,0,,Supplier data required
+scooter|Evolet|Pony,2019,2026,0,0,,Supplier data required
+scooter|Gemopai|Astrid Lite,2019,2026,0,0,,Supplier data required
+scooter|Gemopai|Ryder,2019,2026,0,0,,Supplier data required
+scooter|Gemopai|Ryder SuperMax,2023,2026,0,0,,Supplier data required
+scooter|Hop Electric|LEO,2021,2026,0,0,,Supplier data required
+scooter|Hop Electric|LYF,2021,2026,0,0,,Supplier data required
+scooter|Italjet|Dragster 300,2026,2026,0,0,,Supplier data required
+scooter|Italjet|Dragster 459,2026,2026,0,0,,Supplier data required
+scooter|Italjet|Dragster 700,2026,2026,0,0,,Supplier data required
+scooter|Joy e-bike|Gen Nxt,2020,2026,0,0,,Supplier data required
+scooter|Joy e-bike|Glob,2020,2026,0,0,,Supplier data required
+scooter|Joy e-bike|Mihos,2023,2026,0,0,,Supplier data required
+scooter|Joy e-bike|Wolf,2020,2026,0,0,,Supplier data required
+scooter|Keeway|Hypevolt-R,2026,2026,0,0,,Supplier data required
+scooter|Keeway|Sixties 300i,2022,2026,0,0,,Supplier data required
+scooter|Keeway|Vieste 300,2022,2026,0,0,,Supplier data required
+scooter|Kinetic|DX,2025,2026,0,0,,Supplier data required
+scooter|Kinetic Green|Flex,2023,2026,0,0,,Supplier data required
+scooter|Kinetic Green|Zing,2022,2026,0,0,,Supplier data required
+scooter|Kinetic Green|Zulu,2023,2026,0,0,,Supplier data required
+scooter|Lectrix|LXS,2024,2026,0,0,,Supplier data required
+scooter|Lectrix|LXS 2.0,2024,2026,0,0,,Supplier data required
+scooter|Lectrix|LXS 3.0,2024,2026,0,0,,Supplier data required
+scooter|Lectrix|LXS G2.0,2023,2026,0,0,,Supplier data required
+scooter|Lectrix|Nduro,2024,2026,0,0,,Supplier data required
+scooter|Lectrix|SX25,2023,2026,0,0,,Supplier data required
+scooter|Lectrix|Zyro,2026,2026,0,0,,Supplier data required
+scooter|Numeros|Diplos,2025,2026,0,0,,Supplier data required
+scooter|Numeros|n-First,2025,2026,0,0,,Supplier data required
+scooter|OLA|Gig,2026,2026,0,0,,Supplier data required
+scooter|OLA|Old Generation S1 2021,2021,2026,0,0,,Supplier data required
+scooter|OLA|S1 Air,2022,2026,0,0,,Supplier data required
+scooter|OLA|S1 Pro,2025,2026,0,0,,Supplier data required
+scooter|OLA|S1 Pro Gen 2,2023,2026,0,0,,Supplier data required
+scooter|OLA|S1 Pro [2021-2023],2021,2026,0,0,,Supplier data required
+scooter|OLA|S1 X,2025,2026,0,0,,Supplier data required
+scooter|OLA|S1 X Gen 2,2023,2026,0,0,,Supplier data required
+scooter|OLA|S1 Z,2026,2026,0,0,,Supplier data required
+scooter|OLA|S1 Z [2024-2026],2024,2026,0,0,,Supplier data required
+scooter|OPG Mobility|ClassIQ,2021,2026,0,0,,Supplier data required
+scooter|OPG Mobility|Faast F2B,2022,2026,0,0,,Supplier data required
+scooter|OPG Mobility|Faast F2F,2023,2026,0,0,,Supplier data required
+scooter|OPG Mobility|Faast F2T,2022,2026,0,0,,Supplier data required
+scooter|OPG Mobility|Faast F3,2023,2026,0,0,,Supplier data required
+scooter|OPG Mobility|Faast F4,2021,2026,0,0,,Supplier data required
+scooter|OPG Mobility|Freedum,2021,2026,0,0,,Supplier data required
+scooter|OPG Mobility|Motofaast,2023,2026,0,0,,Supplier data required
+scooter|Odysse|E2Go,2021,2026,0,0,,Supplier data required
+scooter|Odysse|Hawk,2020,2026,0,0,,Supplier data required
+scooter|Odysse|Racer,2020,2026,0,0,,Supplier data required
+scooter|Odysse|Trot,2023,2026,0,0,,Supplier data required
+scooter|Okinawa|Dual 100,2022,2026,0,0,,Supplier data required
+scooter|Okinawa|Lite,2019,2026,0,0,,Supplier data required
+scooter|Okinawa|OKHI-90,2022,2026,0,0,,Supplier data required
+scooter|Okinawa|Praise,2017,2026,0,0,,Supplier data required
+scooter|Okinawa|R30,2020,2026,0,0,,Supplier data required
+scooter|Okinawa|Raise,2020,2026,0,0,,Supplier data required
+scooter|Okinawa|Ridge,2017,2026,0,0,,Supplier data required
+scooter|Okinawa|Ridge 100,2022,2026,0,0,,Supplier data required
+scooter|Okinawa|Ridge Plus,2018,2026,0,0,,Supplier data required
+scooter|Okinawa|i-Praise,2019,2026,0,0,,Supplier data required
+scooter|PURE EV|EPluto,2020,2026,0,0,,Supplier data required
+scooter|PURE EV|EPluto 7G,2020,2026,0,0,,Supplier data required
+scooter|PURE EV|ETrance Neo,2020,2026,0,0,,Supplier data required
+scooter|Quantum Energy|Bziness,2022,2026,0,0,,Supplier data required
+scooter|Quantum Energy|Milan,2022,2026,0,0,,Supplier data required
+scooter|Quantum Energy|Plasma,2022,2026,0,0,,Supplier data required
+scooter|River|Indie,2023,2026,0,0,,Supplier data required
+scooter|Simple|Dot One,2023,2026,0,0,,Supplier data required
+scooter|Simple|Old Generation One 2025,2025,2026,0,0,,Supplier data required
+scooter|Simple|One,2026,2026,0,0,,Supplier data required
+scooter|Simple|One S,2026,2026,0,0,,Supplier data required
+scooter|Simple|One [2023-2025],2023,2026,0,0,,Supplier data required
+scooter|Simple|Ultra,2026,2026,0,0,,Supplier data required
+scooter|Simple|Wave,2026,2026,0,0,,Supplier data required
+scooter|VIDA|V1,2022,2026,0,0,,Supplier data required
+scooter|VIDA|V2,2024,2026,0,0,,Supplier data required
+scooter|VIDA|VX2,2025,2026,0,0,,Supplier data required
+scooter|VLF|Mobster,2025,2026,0,0,,Supplier data required
+scooter|VLF|Strada,2026,2026,0,0,,Supplier data required
+scooter|VLF|Tennis 1500,2025,2026,0,0,,Supplier data required
+scooter|Vespa|125,2025,2026,0,0,,Supplier data required
+scooter|Vespa|150,2025,2026,0,0,,Supplier data required
+scooter|Vespa|946 Dragon,2024,2026,0,0,,Supplier data required
+scooter|Vespa|Elegante 150,2017,2026,0,0,,Supplier data required
+scooter|Vespa|Notte,2018,2026,0,0,,Supplier data required
+scooter|Vespa|Officina 8,2026,2026,0,0,,Supplier data required
+scooter|Vespa|RED,2017,2026,0,0,,Supplier data required
+scooter|Vespa|S 125,2025,2026,0,0,,Supplier data required
+scooter|Vespa|S 150,2025,2026,0,0,,Supplier data required
+scooter|Vespa|Urban Club,2019,2026,0,0,,Supplier data required
+scooter|Vespa|ZX 125,2019,2026,0,0,,Supplier data required
+scooter|Yo|Drift,2019,2026,0,0,,Supplier data required
+scooter|Yo|Edge,2019,2026,0,0,,Supplier data required
+scooter|iVOOMi|City,2021,2026,0,0,,Supplier data required
+scooter|iVOOMi|Eco,2021,2026,0,0,,Supplier data required
+scooter|iVOOMi|Jeet,2022,2026,0,0,,Supplier data required
+scooter|iVOOMi|Jeet X,2022,2026,0,0,,Supplier data required
+scooter|iVOOMi|S1,2022,2026,0,0,,Supplier data required
+truck|Tata|LPT 1109,2003,2007,6,0,filters,Verify applications
+truck|Ashok Leyland|Captain 2518 BS IV,2014,2026,1,0,filters,Verify applications
+bus|Tata|LP 912,2010,2026,4,0,filters,Verify applications
+bus|Ashok Leyland|12M,2005,2010,8,0,filters,Verify applications

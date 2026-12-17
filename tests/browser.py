@@ -85,7 +85,7 @@ try:
         page.evaluate("location.hash='/workshops'")
         expect(page.locator("#gps-count")).to_have_text("3")
         expect(page.locator("#gps-results .locator-row").first).to_contain_text("Test Garage")
-        assert state["nearby"][0]["radius"]==5000 and page.evaluate("window.watchCalls")==1
+        assert state["nearby"][0]["radius"]==10000 and page.evaluate("window.watchCalls")==1
         assert page.locator(".locator-cluster").count()>0
         page.locator("#gps-filters button[data-kind=parts]").click()
         expect(page.locator("#gps-count")).to_have_text("1")
@@ -116,7 +116,7 @@ try:
         page.wait_for_timeout(18500)
         assert len(state["nearby"])>=2
         state["fail"]=True
-        page.select_option("#gps-radius","10000")
+        page.select_option("#gps-radius","5000")
         expect(page.locator("#gps-retry")).to_be_visible()
         expect(page.locator("#gps-status")).to_contain_text("Provider unavailable")
         state["fail"]=False

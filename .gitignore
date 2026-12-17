@@ -3,3 +3,7 @@
 dist/
 node_modules/
 .vercel/
+*.sqlite*
+/assets/images/models/
+/assets/images/parts/
+/assets/images/brands/

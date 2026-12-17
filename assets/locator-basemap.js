@@ -45,7 +45,7 @@ function sparefixerBasemap(map, script, status, button, retry) {
     const cells = await Promise.all(
       keys.map(async (k) => {
         try {
-          await script((window.SF_BASE || '') + 'assets/region/' + k + '.js');
+          await script('assets/region/' + k + '.js');
           return SparefixerRegion.cells.get(k);
         } catch {
           return null;
@@ -124,9 +124,8 @@ function sparefixerBasemap(map, script, status, button, retry) {
     report('Loading alternate street map…');
     try {
       if (!config.fallbackStyle) throw Error('No alternate provider configured.');
-      if (!document.querySelector('link[href$="maplibre-gl.css"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = (window.SF_BASE || '') + 'assets/vendor/maplibre/maplibre-gl.css'; document.head.appendChild(l); }
-      await script((window.SF_BASE || '') + 'assets/vendor/maplibre/maplibre-gl.js');
-      await script((window.SF_BASE || '') + 'assets/vendor/maplibre/leaflet-maplibre-gl.js');
+      await script('assets/vendor/maplibre/maplibre-gl.js');
+      await script('assets/vendor/maplibre/leaflet-maplibre-gl.js');
       if (id !== token || closed) return;
       removeLayer();
       const v = L.maplibreGL({

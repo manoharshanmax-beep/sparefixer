@@ -4,6 +4,8 @@ const SparefixerOSM = (() => {
     ['emergency', 'emergency', ['road_service', 'breakdown_service', 'roadside_assistance']],
     ['emergency', 'amenity', ['roadside_assistance', 'breakdown_service']],
     ['emergency', 'service:vehicle:breakdown', ['yes']],
+    ['emergency', 'service:vehicle:towing', ['yes']],
+    ['emergency', 'amenity', ['vehicle_towing', 'towing']],
     ['tyres', 'shop', ['tyres', 'tires', 'tyre_repair']],
     ['tyres', 'service:vehicle:tyres', ['yes', 'repair']],
     ['battery', 'shop', ['car_battery', 'vehicle_battery', 'auto_battery']],
@@ -69,12 +71,58 @@ const SparefixerOSM = (() => {
       if (/\b(tyre|tyres|tire|tires|puncture)\b/i.test(name)) found.add('tyres');
       if (/\b(batter(y|ies))\b/i.test(name)) found.add('battery');
       if (/\b(auto electricals?|auto electrician)\b/i.test(name)) found.add('electrical');
-      if (/\b(roadside assistance|breakdown service)\b/i.test(name)) found.add('emergency');
+      if (/\b(roadside assistance|breakdown service|towing|tow service|crane service)\b/i.test(name))
+        found.add('emergency');
     }
     return ['emergency', 'tyres', 'battery', 'electrical', 'parts', 'service', 'mechanic'].filter((k) =>
       found.has(k),
     );
   }
+  const SERVICE_LABELS = {
+    repair: 'Repair',
+    car_repair: 'Car repair',
+    motorcycle_repair: 'Motorcycle repair',
+    tyres: 'Tyres',
+    batteries: 'Batteries',
+    electrical: 'Electrical',
+    brakes: 'Brakes',
+    oil_change: 'Oil change',
+    maintenance: 'Maintenance',
+    diagnostics: 'Diagnostics',
+    wheel_alignment: 'Wheel alignment',
+    air_conditioning: 'Air conditioning',
+    painting: 'Painting',
+    glass: 'Glass',
+    inspection: 'Inspection',
+    parts: 'Parts',
+    breakdown: 'Breakdown assistance',
+    towing: 'Towing',
+  };
+  function servicesOf(t) {
+    const out = [];
+    for (const [key, value] of Object.entries(t)) {
+      const m = key.match(/^service:(?:vehicle|motorcycle):(.+)$/);
+      if (!m || !['yes', 'repair'].includes(value)) continue;
+      const label = SERVICE_LABELS[m[1]] || m[1].replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+      const prefix = key.startsWith('service:motorcycle:') ? 'Motorcycle ' : '';
+      const full = prefix && !/^Motorcycle/.test(label) ? prefix + label.toLowerCase() : label;
+      if (!out.includes(full)) out.push(full);
+    }
+    return out.slice(0, 8);
+  }
+  function vehiclesOfTags(t) {
+    const found = new Set();
+    if (
+      ['motorcycle_repair', 'motorcycle_parts', 'motorcycle_service'].includes(t.shop) ||
+      t.craft === 'motorcycle_repair' ||
+      Object.keys(t).some((k) => k.startsWith('service:motorcycle:') && t[k] === 'yes')
+    )
+      found.add('bike');
+    if (['car_repair', 'car_parts', 'car_service', 'car_battery'].includes(t.shop) || t.craft === 'car_repair')
+      found.add('car');
+    return [...found];
+  }
+  const safeUrl = (v) => (/^https?:\/\/[^\s]+$/i.test(v || '') ? v : '');
   function meters(a, b) {
     const rad = Math.PI / 180;
     const h =
@@ -111,6 +159,10 @@ const SparefixerOSM = (() => {
         name,
         phone: t['contact:phone'] || t.phone || '',
         hours: t.opening_hours || '',
+        whatsapp: t['contact:whatsapp'] || t.whatsapp || '',
+        website: safeUrl(t.website || t['contact:website']),
+        services: servicesOf(t),
+        vehicles: vehiclesOfTags(t),
         address:
           t['addr:full'] ||
           [
@@ -144,8 +196,11 @@ const SparefixerOSM = (() => {
             !(other.phone && rec.phone && other.phone !== rec.phone),
         );
       if (duplicate) {
-        for (const field of ['phone', 'address', 'hours', 'vehicle']) duplicate[field] ||= rec[field];
+        for (const field of ['phone', 'address', 'hours', 'vehicle', 'whatsapp', 'website'])
+          duplicate[field] ||= rec[field];
         duplicate.kinds = [...new Set([...duplicate.kinds, ...kinds])];
+        for (const field of ['services', 'vehicles'])
+          duplicate[field] = [...new Set([...duplicate[field], ...rec[field]])];
       } else {
         shops.push(rec);
         if (key) {

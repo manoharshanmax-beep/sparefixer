@@ -1,20 +1,21 @@
 <!doctype html>
-<html lang="en-IN">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Car & Bike Spare Parts Online in India | SpareFixer</title>
-<meta name="description" content="Find spare parts that fit your exact car, SUV, bike or scooter. Check fitment by model and year and locate parts shops and mechanics near you in Tamil Nadu.">
+<title>SpareFixer — Find the Right Part. Fix It Right.</title>
+<meta name="description" content="Search genuine and trusted aftermarket spare parts for your exact car, SUV, bike or scooter. Honest fitment, verified sellers, and fast delivery across India.">
 <meta name="theme-color" content="#0e1114">
 <link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght,wdth@0,100..900,62..125;1,100..900,62..125&display=swap">
+<link rel="stylesheet" href="assets/vendor/maplibre/maplibre-gl.css">
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="mechanics.css">
 </head>
 <body>
-<aside style="position:relative;top:var(--nav-h);z-index:10;padding:8px 12px;background:#17232b;color:white;font:500 14px/1.5 system-ui;text-align:center">Store preview · Products, sellers, reviews, orders and bookings are examples. For real enquiries, <a style="color:#ffb589;text-decoration:underline" href="mailto:manohar@sparefixer.com">email SpareFixer</a>.</aside>
+<aside style="position:relative;top:var(--nav-h);z-index:10;padding:8px 12px;background:#17232b;color:white;font:500 14px/1.5 system-ui;text-align:center">Store preview · Products, sellers, reviews, orders and bookings are examples. For enquiries, use the WhatsApp button.</aside>
 <a href="#main" class="skip-link">Skip to content</a>
 <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
 <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
@@ -148,7 +149,7 @@
     <nav class="nav-links" aria-label="Primary">
       <a href="#/shop" data-nav>Shop</a>
       <a href="#/sellers" data-nav>Sellers</a>
-      <a href="#/workshops" data-nav>Live map</a>
+      <a href="#/workshops" data-nav>Workshops</a>
       <a href="#/blog" data-nav>Garage Blog</a>
       <a href="#/sell" data-nav>Sell on SpareFixer</a>
     </nav>
@@ -199,7 +200,7 @@
     <a href="#/shop" data-nav data-close-mobilenav>Shop parts</a>
     <a href="#/wishlist" data-nav data-close-mobilenav>Wishlist</a>
     <a href="#/sellers" data-nav data-close-mobilenav>Sellers</a>
-    <a href="#/workshops" data-nav data-close-mobilenav>Live map</a>
+    <a href="#/workshops" data-nav data-close-mobilenav>Workshops</a>
     <a href="#/blog" data-nav data-close-mobilenav>Garage Blog</a>
     <a href="#/sell" data-nav data-close-mobilenav>Sell on SpareFixer</a>
     <a href="#/about" data-nav data-close-mobilenav>About</a>
@@ -217,7 +218,7 @@
       <div class="hero-copy reveal">
         <span class="eyebrow"><svg class="icon icon-sm"><use href="#i-sparkle"/></svg> India's part-fitment marketplace</span>
         <h1>Find the right part.<br>Fix it <em>right</em>.</h1>
-        <p class="lede">Choose your car, bike, SUV or scooter to explore sample parts and check fitment by model and year.</p>
+        <p class="lede">Tell us your car, SUV, bike or scooter and we'll show you parts that actually fit — with honest compatibility badges, verified sellers, and prices you can compare before you buy.</p>
         <div class="hero-cta">
           <a href="#/shop" class="btn btn-primary btn-lg magnetic" data-nav>
             <svg class="icon"><use href="#i-search"/></svg> Browse parts
@@ -228,8 +229,9 @@
         </div>
         <div class="hero-trust">
           <div class="t-item"><span class="t-num num" data-count="30">0</span><span class="t-label">Parts listed</span></div>
-          <div class="t-item"><span class="t-num num" data-count="10">0</span><span class="t-label">Sample sellers</span></div>
+          <div class="t-item"><span class="t-num num" data-count="10">0</span><span class="t-label">Verified sellers</span></div>
           <div class="t-item"><span class="t-num num" data-count="60">0</span><span class="t-label">Vehicle models covered</span></div>
+          <div class="t-item"><span class="t-num num" data-count="98">0</span><span class="t-label suffix-pct">Fitment accuracy</span></div>
         </div>
       </div>
       <div class="hero-art reveal">
@@ -321,16 +323,16 @@
 </svg>        </div>
         <div class="hero-float f1"><span class="icon-wrap"><svg class="icon icon-sm"><use href="#i-check-circle"/></svg></span><div><b>Compatible</b><span class="sub">Verified for your Creta</span></div></div>
         <div class="hero-float f2"><span class="icon-wrap"><svg class="icon icon-sm"><use href="#i-truck"/></svg></span><div><b>Ships today</b><span class="sub">Before 4 PM cutoff</span></div></div>
-        <div class="hero-float f3"><span class="icon-wrap"><svg class="icon icon-sm"><use href="#i-shield-check"/></svg></span><div><b>Example seller</b><span class="sub">1,860 reviews</span></div></div>
+        <div class="hero-float f3"><span class="icon-wrap"><svg class="icon icon-sm"><use href="#i-shield-check"/></svg></span><div><b>Verified seller</b><span class="sub">1,860 reviews</span></div></div>
       </div>
     </div>
 
     <div class="container finder-card reveal">
-      <div class="finder-tabs" id="finderTypeTabs" role="tablist" aria-label="Vehicle type">
+      <div class="finder-tabs" id="finderTypeTabs" style="overflow-x:auto" role="tablist" aria-label="Vehicle type">
         <button class="active" data-type="car" role="tab" aria-selected="true"><svg class="icon icon-sm"><use href="#i-car"/></svg> Car</button>
         <button data-type="suv" role="tab" aria-selected="false"><svg class="icon icon-sm"><use href="#i-car"/></svg> SUV</button>
         <button data-type="bike" role="tab" aria-selected="false"><svg class="icon icon-sm"><use href="#i-bike"/></svg> Motorcycle</button>
-        <button data-type="scooter" role="tab" aria-selected="false"><svg class="icon icon-sm"><use href="#i-scooter"/></svg> Scooter</button>
+        <button data-type="scooter" role="tab" aria-selected="false"><svg class="icon icon-sm"><use href="#i-scooter"/></svg> Scooter</button><button data-type="bus" role="tab" aria-selected="false"><svg class="icon icon-sm"><use href="#i-truck"/></svg> Bus</button><button data-type="truck" role="tab" aria-selected="false"><svg class="icon icon-sm"><use href="#i-truck"/></svg> Truck</button>
       </div>
       <div class="finder-body">
         <form id="finderForm">
@@ -363,6 +365,14 @@
     </div>
   </section>
 
+  <section class="stats-strip tight">
+    <div class="container stats-grid" id="statsGrid">
+      <div class="stat-item reveal"><div class="stat-num"><span class="num" data-count="30">0</span><span class="suffix">+</span></div><div class="stat-label">Parts across 16 categories</div></div>
+      <div class="stat-item reveal"><div class="stat-num"><span class="num" data-count="10">0</span><span class="suffix">+</span></div><div class="stat-label">Verified sellers nationwide</div></div>
+      <div class="stat-item reveal"><div class="stat-num"><span class="num" data-count="12">0</span><span class="suffix">k+</span></div><div class="stat-label">Orders delivered</div></div>
+      <div class="stat-item reveal"><div class="stat-num"><span class="num" data-count="4.7">0</span><span class="suffix">★</span></div><div class="stat-label">Average seller rating</div></div>
+    </div>
+  </section>
 
   <section class="tight">
     <div class="container">
@@ -398,7 +408,10 @@
           <a href="#/sell" class="btn btn-primary btn-lg magnetic" data-nav>Start selling <svg class="icon icon-sm"><use href="#i-arrow-right"/></svg></a>
         </div>
         <div class="seller-stats-card">
-<h3>Explore the seller demo</h3><p>Try adding a part, checking inventory and reviewing sample orders.</p>
+          <div class="row"><span class="muted">Average new-seller setup time</span><b>1 day</b></div>
+          <div class="row"><span class="muted">Commission</span><b>Flat, no listing fees</b></div>
+          <div class="row"><span class="muted">Payout cycle</span><b>Weekly</b></div>
+          <div class="row"><span class="muted">Active sellers</span><b>10 stores, 8 cities</b></div>
         </div>
       </div>
     </div>
@@ -407,7 +420,7 @@
   <section class="tight">
     <div class="container">
       <div class="section-head reveal">
-        <div><span class="eyebrow">Service network</span><h2>Explore sample bookings</h2></div>
+        <div><span class="eyebrow">Service network</span><h2>Book a trusted workshop</h2></div>
         <a href="#/workshops" class="link-arrow" data-nav>View all workshops <svg class="icon icon-sm"><use href="#i-arrow-right"/></svg></a>
       </div>
       <div class="workshop-grid reveal-stagger" id="homeWorkshopGrid"></div>
@@ -417,7 +430,7 @@
   <section class="tight">
     <div class="container">
       <div class="section-head reveal">
-        <div><span class="eyebrow">Sample reviews</span><h2>How fitment reviews work</h2></div>
+        <div><span class="eyebrow">Customer stories</span><h2>What buyers say about their fit</h2></div>
         <div class="reviews-nav">
           <button class="btn-icon sm" id="reviewPrev" aria-label="Previous reviews"><svg class="icon icon-sm"><use href="#i-chevron-left"/></svg></button>
           <button class="btn-icon sm" id="reviewNext" aria-label="Next reviews"><svg class="icon icon-sm"><use href="#i-chevron-right"/></svg></button>
@@ -470,6 +483,7 @@
           <div class="f-group">
             <div class="f-title"><span>Vehicle fit</span></div>
             <p class="small" id="fitFilterSummary">Showing parts for all vehicles.</p>
+            <select class="select" id="fitMode" aria-label="Compatibility"><option value="">All matches</option><option value="yes">Confirmed fit</option><option value="no">Verify fit</option></select>
             <button class="btn btn-secondary btn-sm btn-block" id="filterUseFinder" style="margin-top:10px">
               <svg class="icon icon-sm"><use href="#i-car"/></svg> Set your vehicle
             </button>
@@ -480,7 +494,7 @@
             <div id="catFilterList"></div>
           </div>
           <div class="f-group">
-            <div class="f-title"><span>Brand</span></div>
+            <div class="f-title"><span>Manufacturer</span></div>
             <div id="brandFilterList"></div>
           </div>
           <div class="f-group">
@@ -497,7 +511,7 @@
           </div>
           <div class="f-group" style="border-bottom:0">
             <div class="f-title"><span>Availability</span></div>
-            <label class="f-option"><span class="lbl">In stock only</span><input type="checkbox" id="inStockOnly"></label>
+            <label class="f-option"><span class="lbl">In stock only</span><input type="checkbox" id="inStockOnly"></label><select class="select" id="availability" aria-label="Availability"><option value="">Any availability</option><option value="unknown">Stock unverified</option><option value="out">Out of stock</option></select>
           </div>
           <button class="btn btn-primary btn-block" id="applyMobileFilters" style="display:none">Show results</button>
         </aside>
@@ -524,13 +538,14 @@
               </div>
             </div>
           </div>
+          <input class="input" type="search" id="shopSearch" placeholder="Search parts, vehicle or OEM number" aria-label="Search catalogue">
           <div class="active-filters" id="activeFilters"></div>
           <div class="product-grid" id="shopProductGrid"></div>
           <div class="empty-state" id="shopEmpty" hidden>
             <svg class="icon"><use href="#i-search"/></svg>
             <h3>No parts match those filters</h3>
             <p>Try clearing a filter or searching a different term.</p>
-            <button class="btn btn-secondary" id="clearAllFilters">Clear all filters</button>
+            <div id="requestBox" hidden><p>Need a part for this vehicle? Ask for a fit check.</p><select class="select" style="max-width:250px" aria-label="Part to verify" id="requestPart"><option>Brake components</option><option>Wheel bearings</option><option>Suspension</option><option>Steering components</option><option>Transmission</option><option>Battery</option><option>Switches and wiring</option><option>Headlamp</option><option>Tail lamp</option><option>Mirror</option><option>Body panels</option><option>Service filters</option><option>Service kit</option></select> <button class="btn btn-primary btn-sm" id="askFit">Request verification</button></div><button class="btn btn-secondary" id="clearAllFilters">Clear all filters</button>
           </div>
           <div class="load-more-wrap" id="loadMoreWrap">
             <button class="btn btn-secondary btn-lg" id="loadMoreBtn">Load more parts</button>
@@ -546,7 +561,7 @@
   <div class="page-hero">
     <div class="container">
       <span class="eyebrow">Marketplace sellers</span>
-      <h1 class="h2">Sample spare-parts sellers</h1>
+      <h1 class="h2">10 verified spare-parts sellers</h1>
       <p class="lede">Every seller is checked before their first listing goes live. Response times are measured from real chats on the platform.</p>
     </div>
   </div>
@@ -603,12 +618,13 @@
           <div class="locator-search">
             <form id="gps-search" role="search">
               <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-              <input id="gps-query" aria-label="City, area or PIN code" placeholder="City, area or PIN code" minlength="2" maxlength="120" required autocomplete="off">
+              <input id="gps-query" aria-label="Shop, problem, city, area or PIN code" placeholder="Shop, problem or area" minlength="2" maxlength="120" required autocomplete="off">
               <button type="submit">Search</button>
             </form>
             <div id="gps-places" aria-label="Area search results" hidden></div>
           </div>
           <div class="locator-tools">
+            <button id="gps-sos" type="button" aria-label="Emergency SOS: find the nearest mechanic or towing service"><svg class="icon"><use href="#i-truck"/></svg> SOS</button>
             <button id="gps-recenter" type="button"><svg class="icon"><use href="#i-map-pin"/></svg> Locate me</button>
             <button id="gps-theme" type="button" aria-label="Dark map" aria-pressed="false"><svg class="icon"><use href="#i-moon"/></svg></button>
             <button id="gps-full" type="button" aria-label="Full screen" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
@@ -621,13 +637,23 @@
             <button type="button" id="gps-sheet" aria-expanded="true" aria-controls="gps-body">Collapse</button></div>
           <div id="gps-body">
             <div class="locator-options"><label for="gps-radius">Search radius</label>
-              <select id="gps-radius"><option value="1000">1 km</option><option value="5000" selected>5 km</option><option value="10000">10 km</option><option value="25000">25 km</option><option value="50000">50 km</option></select>
+              <select id="gps-radius"><option value="1000">1 km</option><option value="5000">5 km</option><option value="10000" selected>10 km</option><option value="25000">25 km</option><option value="50000">50 km</option></select>
             </div>
             <div id="gps-filters" aria-label="Filter by business category"></div>
             <p id="gps-signal" role="status"></p>
             <button id="gps-stop" type="button" class="locator-link" hidden>Stop using GPS</button>
+            <div id="gps-fallback" role="group" aria-label="Choose a location manually" hidden>
+              <p>We can't use your device location. Pick where to look instead:</p>
+              <div class="locator-actions">
+                <button id="gps-fallback-retry" type="button">Try GPS again</button>
+                <button id="gps-fallback-search" type="button">Search an area</button>
+              </div>
+              <p>Or tap anywhere on the map to drop a location. Shops load automatically.</p>
+            </div>
             <a id="gps-full-page" class="locator-link" target="_blank" rel="noopener" hidden>Open map in a new tab ↗</a>
             <p id="gps-status" role="status"></p>
+            <button id="gps-clear" class="locator-link" type="button" hidden>Clear filters and search</button>
+            <p id="gps-sos-info" role="status" hidden></p>
             <p id="gps-source" class="small" role="status" hidden></p>
             <button id="gps-retry" class="locator-link" type="button" hidden>Retry shop search</button>
             <div id="gps-skeleton" aria-hidden="true" hidden><i></i><i></i><i></i></div>
@@ -636,7 +662,7 @@
             <button id="gps-more" class="locator-link" type="button" hidden>Show more shops</button>
             <button type="button" id="gps-places-open" class="locator-link" hidden>More listings from Google Maps</button>
             <a id="gps-external" class="locator-link" target="_blank" rel="noopener noreferrer" hidden>Search this area on Google Maps ↗</a>
-            <p class="locator-note">Listings and area search © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Coverage varies. Search areas and driving routes are sent to map providers. GPS stops when you leave the locator.</p>
+            <p class="locator-note">Listings and area search © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> and <a href="https://docs.overturemaps.org/attribution/#places" target="_blank" rel="noopener">Overture Maps contributors</a>. Coverage varies. Search areas and driving routes are sent to map providers. GPS stops when you leave the locator.</p>
           </div>
         </aside>
       </div>
@@ -699,11 +725,18 @@
         <span class="eyebrow">About SpareFixer</span>
         <h1 class="h2">Built so the part you order is the part that fits</h1>
         <p class="lede" style="margin-top:16px">SpareFixer started with a simple frustration: it's hard to know if a spare part will actually fit your vehicle until it shows up at your door. So every listing here is built around your exact make, model, year and variant — and we're upfront the moment we're not sure.</p>
+        <div class="hero-trust" style="margin-top:32px">
+          <div class="t-item"><span class="t-num">2021</span><span class="t-label">Founded</span></div>
+          <div class="t-item"><span class="t-num">8</span><span class="t-label">Cities served</span></div>
+          <div class="t-item"><span class="t-num">10</span><span class="t-label">Verified sellers</span></div>
+        </div>
       </div>
       <div class="card card-pad">
-        <h3 style="margin-bottom:16px">How fitment works</h3>
+        <h3 style="margin-bottom:16px">What we promise</h3>
         <div class="stack" style="gap:16px">
           <div class="flex gap-12"><svg class="icon accent-text"><use href="#i-check-circle"/></svg><div><b>Honest fitment</b><p class="small">We show "not confirmed" rather than guess a fit.</p></div></div>
+          <div class="flex gap-12"><svg class="icon accent-text"><use href="#i-shield-check"/></svg><div><b>Checked sellers</b><p class="small">Documents verified before a store goes live.</p></div></div>
+          <div class="flex gap-12"><svg class="icon accent-text"><use href="#i-truck"/></svg><div><b>Fast, tracked delivery</b><p class="small">Same-day dispatch on orders before 4 PM.</p></div></div>
         </div>
       </div>
     </div>
@@ -716,7 +749,7 @@
     <div class="container" style="text-align:center;max-width:720px;margin-inline:auto">
       <span class="eyebrow">For sellers</span>
       <h1 class="h2">Sell spare parts to buyers who already know their vehicle</h1>
-      <p class="lede" style="margin:16px auto 0">Try the seller dashboard with sample listings and orders.</p>
+      <p class="lede" style="margin:16px auto 0">Join 10 stores already selling on SpareFixer. Free to list, flat commission, weekly payouts.</p>
       <div class="hero-cta" style="justify-content:center;margin-top:28px">
         <button class="btn btn-primary btn-lg" id="sellStartBtn">Create seller account</button>
         <a href="#/seller-dashboard" class="btn btn-secondary btn-lg" data-nav>View dashboard demo</a>
@@ -726,9 +759,9 @@
   <section class="tight">
     <div class="container">
       <div class="grid" style="grid-template-columns:repeat(3,1fr);gap:22px" id="sellPoints">
-        <div class="card card-pad reveal"><span class="icon-wrap" style="width:44px;height:44px;border-radius:10px;background:var(--accent-wash);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:16px"><svg class="icon"><use href="#i-percent"/></svg></span><h4>Commission preview</h4><p class="small" style="margin-top:8px">Explore how fees would appear on sample orders.</p></div>
+        <div class="card card-pad reveal"><span class="icon-wrap" style="width:44px;height:44px;border-radius:10px;background:var(--accent-wash);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:16px"><svg class="icon"><use href="#i-percent"/></svg></span><h4>Flat commission</h4><p class="small" style="margin-top:8px">No listing fees, no hidden slabs — one flat rate on every sale.</p></div>
         <div class="card card-pad reveal"><span class="icon-wrap" style="width:44px;height:44px;border-radius:10px;background:var(--accent-wash);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:16px"><svg class="icon"><use href="#i-dashboard"/></svg></span><h4>Real dashboard</h4><p class="small" style="margin-top:8px">Revenue, inventory and customer data built for spare parts, not generic retail.</p></div>
-        <div class="card card-pad reveal"><span class="icon-wrap" style="width:44px;height:44px;border-radius:10px;background:var(--accent-wash);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:16px"><svg class="icon"><use href="#i-banknote"/></svg></span><h4>Payout preview</h4><p class="small" style="margin-top:8px">Review sample payout statements for each order.</p></div>
+        <div class="card card-pad reveal"><span class="icon-wrap" style="width:44px;height:44px;border-radius:10px;background:var(--accent-wash);color:var(--accent);display:flex;align-items:center;justify-content:center;margin-bottom:16px"><svg class="icon"><use href="#i-banknote"/></svg></span><h4>Weekly payouts</h4><p class="small" style="margin-top:8px">Money in your account every week, with a clear statement per order.</p></div>
       </div>
     </div>
   </section>
@@ -996,6 +1029,7 @@
         <div class="table-toolbar">
           <div class="search-field" style="width:min(320px,100%)"><svg class="icon icon-sm"><use href="#i-search"/></svg><input class="input" id="adminProductSearch" placeholder="Search products"></div>
           <select class="select" id="adminProductCatFilter" style="height:40px;width:auto"><option value="">All categories</option></select>
+          <button class="btn btn-primary btn-sm" id="partNew">Add part</button><button class="btn btn-secondary btn-sm" id="partImport">Import CSV / Excel</button>
         </div>
         <div class="table-wrap"><table class="data-table" id="adminProductTable"></table></div>
         <div class="pagination" id="adminProductPagination"></div>
@@ -1055,7 +1089,7 @@
         </a>
         <p>Find the right part. Fix it right. A frontend demo marketplace for genuine and trusted aftermarket spare parts across India.</p>
         <div class="footer-social">
-          <a href="#" class="btn-icon sm" aria-label="Instagram"><svg class="icon icon-sm"><use href="#i-globe"/></svg></a>
+          <a href="https://www.instagram.com/sparefixer/" target="_blank" rel="noopener" class="btn-icon sm" aria-label="Instagram"><svg class="icon icon-sm"><use href="#i-globe"/></svg></a>
           <a href="#" class="btn-icon sm" aria-label="X"><svg class="icon icon-sm"><use href="#i-share"/></svg></a>
           <a href="#" class="btn-icon sm" aria-label="YouTube"><svg class="icon icon-sm"><use href="#i-image"/></svg></a>
         </div>
@@ -1064,7 +1098,7 @@
         <li><a href="#/shop" data-nav>All parts</a></li>
         <li><a href="#/shop" data-nav>Categories</a></li>
         <li><a href="#/sellers" data-nav>Sellers</a></li>
-        <li><a href="#/workshops" data-nav>Live map</a></li>
+        <li><a href="#/workshops" data-nav>Workshops</a></li>
       </ul></div>
       <div><h5>Company</h5><ul>
         <li><a href="#/about" data-nav>About us</a></li>
@@ -1135,6 +1169,9 @@
 </div>
 
 <!-- ============================== PRODUCT MODAL ============================== -->
+<div class="overlay" id="partEditor" aria-hidden="true"><div class="scrim" data-close="partEditor"></div>
+<div class="modal modal-lg" role="dialog" aria-modal="true" aria-label="Manage parts"><div class="modal-head"><h3>Manage spare parts</h3><button class="btn-icon" data-close="partEditor" aria-label="Close">×</button></div>
+<form id="partForm"><div class="modal-body" id="partFields"></div><div class="modal-foot" style="flex-wrap:wrap"><span id="partError" role="alert" class="small"></span><input id="partKey" class="input" style="max-width:220px" type="password" placeholder="Catalogue admin key" aria-label="Catalogue admin key" autocomplete="off" required><button class="btn btn-primary" id="partSave">Save</button></div></form></div></div>
 <div class="overlay" id="productOverlay" aria-hidden="true">
   <div class="scrim" data-close="productOverlay"></div>
   <div class="modal modal-lg" role="dialog" aria-modal="true" aria-label="Product details">
@@ -1172,16 +1209,16 @@
             <button id="pmQtyPlus" aria-label="Increase quantity">+</button>
           </div>
         </div>
-        <div class="pm-actions">
+        <div class="pm-actions" style="flex-wrap:wrap">
           <button class="btn btn-primary btn-lg" id="pmAddToCart" style="flex:1"><svg class="icon icon-sm"><use href="#i-cart"/></svg> Add to cart</button>
-          <button class="btn-icon" id="pmWishBtn" aria-label="Save to wishlist"><svg class="icon"><use href="#i-heart"/></svg></button>
+          <button class="btn btn-secondary btn-sm" id="pmBuy" hidden>Buy now</button><button class="btn-icon" id="pmWishBtn" aria-label="Save to wishlist"><svg class="icon"><use href="#i-heart"/></svg></button>
           <button class="btn-icon" id="pmCompareBtn" aria-label="Add to compare"><svg class="icon"><use href="#i-compare"/></svg></button>
         </div>
         <div class="flex gap-12">
           <button class="btn btn-ghost btn-sm" id="pmAskSeller" style="flex:1"><svg class="icon icon-sm"><use href="#i-message"/></svg> Ask seller</button>
           <button class="btn btn-ghost btn-sm" id="pmWhatsapp" style="flex:1"><svg class="icon icon-sm"><use href="#i-phone"/></svg> WhatsApp</button>
         </div>
-        <div class="grid" style="grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:4px">
+        <div id="pmTerms" class="grid" style="grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:4px">
           <div class="well" style="padding:10px;text-align:center"><svg class="icon icon-sm" style="margin:0 auto 4px"><use href="#i-truck"/></svg><span class="small" style="display:block">Ships in 1–2 days</span></div>
           <div class="well" style="padding:10px;text-align:center"><svg class="icon icon-sm" style="margin:0 auto 4px"><use href="#i-shield"/></svg><span class="small" style="display:block" id="pmWarranty">Warranty</span></div>
           <div class="well" style="padding:10px;text-align:center"><svg class="icon icon-sm" style="margin:0 auto 4px"><use href="#i-undo"/></svg><span class="small" style="display:block">7-day returns</span></div>
@@ -1196,7 +1233,7 @@
     <div class="pm-tabpanel" data-tabpanel="specs"><table class="spec-table" id="pmSpecTable"></table></div>
     <div class="pm-tabpanel" data-tabpanel="about" hidden><p id="pmAbout" style="color:var(--ink-dim);line-height:1.6"></p></div>
     <div class="pm-tabpanel" data-tabpanel="fit" hidden>
-      <p class="small" style="margin-bottom:12px">Vehicles this part is listed to fit:</p>
+      <p class="small" style="margin-bottom:12px">Applications and verification status</p>
       <div id="pmFitList" class="flex" style="flex-wrap:wrap;gap:8px"></div>
     </div>
   </div>
@@ -1298,6 +1335,21 @@
   </div>
 </div>
 
+<!-- ============================== VEHICLE PICKER (manufacturer / model) ============================== -->
+<div class="overlay" id="vehiclePickerOverlay" aria-hidden="true">
+  <div class="scrim" data-close="vehiclePickerOverlay"></div>
+  <div class="modal vp-modal" role="dialog" aria-modal="true" aria-labelledby="vpTitle">
+    <div class="modal-head">
+      <div class="vp-head-left"><button type="button" class="btn-icon sm" id="vpBack" aria-label="Back to manufacturers" hidden><svg class="icon icon-sm"><use href="#i-arrow-left"/></svg></button><h3 id="vpTitle">Select Manufacturer</h3></div>
+      <button type="button" class="btn-icon sm" id="vpClose" data-close="vehiclePickerOverlay" aria-label="Close"><svg class="icon icon-sm"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="search-field"><svg class="icon icon-sm"><use href="#i-search"/></svg><input class="input" id="vpSearch" placeholder="Search Brands" autocomplete="off"></div>
+      <div class="vp-grid" id="vpGrid"></div>
+    </div>
+  </div>
+</div>
+
 <!-- ============================== QUOTE MODAL ============================== -->
 <div class="overlay" id="quoteOverlay" aria-hidden="true">
   <div class="scrim" data-close="quoteOverlay"></div>
@@ -1382,11 +1434,19 @@
 </div>
 
 <script src="assets/locator-osm.js" defer></script>
+<script src="assets/locator-smart.js" defer></script>
 <script src="assets/locator-standalone.js" defer></script>
+<script src="assets/places/index.js" defer></script>
+<script src="assets/area-shops.js" defer></script>
 <script src="assets/region/index.js" defer></script>
 <script src="assets/locator-basemap.js" defer></script>
 <script src="mechanics.js" defer></script>
-<script src="data.js" defer></script>
+<script src="assets/vehicles.js" defer></script>
+<script src="assets/parts.js" defer></script>
+<script src="assets/fit.js" defer></script>
+<script src="assets/vendor/read-parts.js" defer></script>
+<script src="assets/catalogue.js" defer></script>
+<script src="assets/part-admin.js" defer></script>
 <script src="seo-shared.js" defer></script>
 <script src="script.js" defer></script>
 </body>

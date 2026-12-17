@@ -6,6 +6,10 @@
     "node": ">=22.16.0"
   },
   "scripts": {
+    "media": "node tools/restore-media.mjs",
+    "prestart": "npm run media",
+    "prebuild": "npm run media",
+    "pretest": "npm run media",
     "start": "node --env-file-if-exists=.env server/start.mjs",
     "test": "node --test tests/*.test.mjs",
     "build": "node build.mjs"

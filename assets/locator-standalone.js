@@ -24,20 +24,66 @@ const SparefixerStandalone = (() => {
     }
     return r.json();
   }
+  // Try each provider in turn so one outage or rate limit does not blank the map.
+  async function firstWorking(urls, attempt, signal) {
+    let last;
+    for (const u of urls) {
+      try {
+        return await attempt(u);
+      } catch (e) {
+        if (signal.aborted) throw e;
+        last = e;
+      }
+    }
+    throw last;
+  }
+  const overpass = [
+    'https://overpass.private.coffee/api/interpreter',
+    'https://overpass-api.de/api/interpreter',
+  ];
+  const routers = [
+    'https://routing.openstreetmap.de/routed-car',
+    'https://router.project-osrm.org',
+  ];
   async function query(kind, b, signal) {
     if (kind === 'nearby') {
-      const url = new URL('https://overpass.private.coffee/api/interpreter');
-      url.searchParams.set('data', SparefixerOSM.overpassQuery(b.center, b.radius + 850));
-      const data = await json(url, signal);
-      if (!Array.isArray(data?.elements) || data.remark) throw Error('Incomplete directory response.');
-      return SparefixerOSM.businesses(data.elements);
+      return firstWorking(
+        overpass,
+        async (base) => {
+          const url = new URL(base);
+          url.searchParams.set('data', SparefixerOSM.overpassQuery(b.center, b.radius + 850));
+          const data = await json(url, signal);
+          if (!Array.isArray(data?.elements) || data.remark) throw Error('Incomplete directory response.');
+          return SparefixerOSM.businesses(data.elements);
+        },
+        signal,
+      );
     }
     if (kind === 'geocode') {
-      const url = new URL('https://photon.komoot.io/api/');
-      url.searchParams.set('q', b.query);
-      url.searchParams.set('limit', '5');
-      const data = await json(url, signal);
-      if (!Array.isArray(data.features)) throw Error('Area search is temporarily unavailable.');
+      const data = await firstWorking(
+        ['photon', 'nominatim'],
+        async (which) => {
+          const url = new URL(
+            which === 'photon'
+              ? 'https://photon.komoot.io/api/'
+              : 'https://nominatim.openstreetmap.org/search',
+          );
+          url.searchParams.set('q', b.query);
+          url.searchParams.set('limit', '5');
+          if (which === 'nominatim') url.searchParams.set('format', 'jsonv2');
+          const d = await json(url, signal);
+          if (which === 'nominatim' && Array.isArray(d))
+            return {
+              features: d.map((x) => ({
+                properties: { name: x.display_name },
+                geometry: { coordinates: [parseFloat(x.lon), parseFloat(x.lat)] },
+              })),
+            };
+          if (!Array.isArray(d.features)) throw Error('Area search is temporarily unavailable.');
+          return d;
+        },
+        signal,
+      );
       return data.features
         .map((f) => {
           const props = f.properties || {},
@@ -54,21 +100,25 @@ const SparefixerStandalone = (() => {
     }
     if (kind === 'route') {
       const points = [b.from, b.to].map((p) => p.lng.toFixed(5) + ',' + p.lat.toFixed(5)).join(';');
-      const data = await json(
-        'https://routing.openstreetmap.de/routed-car/route/v1/driving/' +
-          points +
-          '?overview=full&geometries=geojson&steps=false',
+      return firstWorking(
+        routers,
+        async (base) => {
+          const data = await json(
+            base + '/route/v1/driving/' + points + '?overview=full&geometries=geojson&steps=false',
+            signal,
+          );
+          const route = data.routes?.[0];
+          if (
+            data.code !== 'Ok' ||
+            !Number.isFinite(route?.distance) ||
+            !Number.isFinite(route?.duration) ||
+            route.geometry?.type !== 'LineString'
+          )
+            throw Error('No driving route is available.');
+          return { distance: route.distance, duration: route.duration, geometry: route.geometry };
+        },
         signal,
       );
-      const route = data.routes?.[0];
-      if (
-        data.code !== 'Ok' ||
-        !Number.isFinite(route?.distance) ||
-        !Number.isFinite(route?.duration) ||
-        route.geometry?.type !== 'LineString'
-      )
-        throw Error('No driving route is available.');
-      return { distance: route.distance, duration: route.duration, geometry: route.geometry };
     }
     throw Error('This feature requires the hosted locator.');
   }

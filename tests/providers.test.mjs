@@ -170,3 +170,24 @@ test('Google Places is optional, server-keyed, and returns only available provid
   await assert.rejects(p.run('places', nearby, signal()), { status: 429 });
   assert.equal(calls, 1);
 });
+test('a failing first provider falls through to the next for shops, areas and routes', async () => {
+  const urls = [];
+  const p = providers({}, async (url) => {
+    urls.push(String(url));
+    if (/private\.coffee|nominatim|routing\.openstreetmap/.test(String(url))) return new Response('', { status: 503 });
+    if (/overpass-api/.test(String(url))) return resp({ elements: [] });
+    if (/photon/.test(String(url)))
+      return resp({ features: [{ properties: { name: 'Sattur', state: 'Tamil Nadu' }, geometry: { coordinates: [77.9, 9.35] } }] });
+    return resp({ code: 'Ok', routes: [{ geometry: { type: 'LineString', coordinates: [[77, 10], [77.03, 10.03]] }, duration: 400, distance: 4100 }] });
+  });
+  assert.deepEqual(await p.run('nearby', nearby, signal()), []);
+  assert.deepEqual(await p.run('geocode', { query: 'Sattur' }, signal()), [{ name: 'Sattur, Tamil Nadu', lat: 9.35, lng: 77.9 }]);
+  assert.equal((await p.run('route', { from: center, to: { lat: 10.03, lng: 77.03 } }, signal())).distance, 4100);
+  assert.ok(urls.some((u) => /overpass-api\.de/.test(u)) && urls.some((u) => /router\.project-osrm/.test(u)));
+});
+test('a genuine NoRoute answer is final and does not try another router', async () => {
+  let calls = 0;
+  const p = providers({}, async () => (calls++, resp({ code: 'NoRoute' })));
+  await assert.rejects(p.run('route', { from: center, to: { lat: 10.03, lng: 77.03 } }, signal()), { status: 404 });
+  assert.equal(calls, 1);
+});

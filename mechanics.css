@@ -100,6 +100,8 @@
 }
 #gps-status,
 #gps-signal,
+#gps-sos-info,
+#gps-fallback p,
 .locator-note {
   font-size: 0.82rem;
   color: var(--ink-dim);
@@ -440,3 +442,8 @@ body:has(.mechanic-finder.expanded) {
 .map-night .saved-road-label span{color:#f1eade;text-shadow:0 1px 2px #17222d,0 -1px 2px #17222d}
 #mechanic-map.has-road-backup{background-color:#e9e7dd}
 #mechanic-map.map-night.has-road-backup{background-color:#242e35}
+
+/* Recovery block, shown only when device location is unavailable. */
+#gps-fallback{border:1px solid var(--line-2);border-radius:10px;padding:2px 12px 8px;margin:8px 0}
+#gps-fallback .locator-actions{margin:4px 0}
+.locator-tools #gps-sos{background:#ba3044;border-color:#ba3044;color:#fff}

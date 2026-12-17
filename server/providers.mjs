@@ -33,10 +33,55 @@ export function providers(env, fetcher = fetch) {
   const ua =
     'Sparefixer-Locator/1.0' +
     (env.PROVIDER_CONTACT ? ' (' + env.PROVIDER_CONTACT + ')' : ' (local interactive development)');
+  // Each setting may list several comma-separated endpoints; they are tried in order.
+  const list = (value, fallback) =>
+    (value || fallback)
+      .split(',')
+      .map((u) => u.trim().replace(/\/$/, ''))
+      .filter(Boolean);
   const endpoints = {
-    nearby: env.OVERPASS_URL || 'https://overpass.private.coffee/api/interpreter',
-    geocode: env.GEOCODER_URL || 'https://nominatim.openstreetmap.org/search',
-    route: (env.OSRM_URL || 'https://routing.openstreetmap.de/routed-car').replace(/\/$/, ''),
+    nearby: list(
+      env.OVERPASS_URL,
+      'https://overpass.private.coffee/api/interpreter,https://overpass-api.de/api/interpreter',
+    ),
+    geocode: list(
+      env.GEOCODER_URL,
+      'https://nominatim.openstreetmap.org/search,https://photon.komoot.io/api',
+    ),
+    route: list(
+      env.OSRM_URL,
+      'https://routing.openstreetmap.de/routed-car,https://router.project-osrm.org',
+    ),
+  };
+  // Try each endpoint; a provider failure moves on, a validation failure (4xx other than 429) stops.
+  async function firstWorking(urls, signal, attempt) {
+    let last;
+    for (const base of urls) {
+      try {
+        return await attempt(base);
+      } catch (err) {
+        if (signal.aborted) throw err; // a cancelled request never falls through to another provider
+        if (err instanceof Failure && err.status < 500 && err.status !== 429) throw err;
+        last = err;
+      }
+    }
+    throw last;
+  }
+  const placesFrom = (d) => {
+    // Nominatim returns an array; Photon returns GeoJSON features.
+    if (Array.isArray(d))
+      return d.map((x) => ({ name: x.display_name, lat: parseFloat(x.lat), lng: parseFloat(x.lon) }));
+    if (Array.isArray(d?.features))
+      return d.features.map((f) => {
+        const p = f.properties || {},
+          c = f.geometry?.coordinates || [];
+        return {
+          name: [...new Set([p.name, p.city, p.state, p.country].filter(Boolean))].join(', '),
+          lat: c[1],
+          lng: c[0],
+        };
+      });
+    throw new Failure(502, 'Invalid area search response.');
   };
   const next = new Map(),
     cache = new Map(),
@@ -124,29 +169,30 @@ export function providers(env, fetcher = fetch) {
       const center = { lat: +b.center.lat.toFixed(2), lng: +b.center.lng.toFixed(2) };
       const key = ['nearby', center.lat, center.lng, b.radius].join('/');
       // Max offset from a 0.01-degree cell center is under 790 m; client clips to its exact circle.
-      return load(kind, key, 300000, signal, async (s) => {
-        const url = new URL(endpoints.nearby);
-        url.searchParams.set('data', overpassQuery(center, b.radius + 850));
-        const d = await json(url, { signal: s });
-        if (!Array.isArray(d?.elements) || d.remark)
-          throw new Failure(503, 'Incomplete shop search. Retry or choose a smaller radius.');
-        return businesses(d.elements);
-      });
+      return load(kind, key, 300000, signal, (s) =>
+        firstWorking(endpoints.nearby, s, async (base) => {
+          const url = new URL(base);
+          url.searchParams.set('data', overpassQuery(center, b.radius + 850));
+          const d = await json(url, { signal: s });
+          if (!Array.isArray(d?.elements) || d.remark)
+            throw new Failure(503, 'Incomplete shop search. Retry or choose a smaller radius.');
+          return businesses(d.elements);
+        }),
+      );
     }
     if (kind === 'geocode') {
       const q = typeof b.query === 'string' && b.query.trim();
       if (!q || q.length < 2 || q.length > 120)
         throw bad('Enter a city, area or PIN code (2–120 characters).');
-      return load(kind, 'place/' + q.toLowerCase(), 3600000, signal, async (s) => {
-        const url = new URL(endpoints.geocode);
-        for (const [k, v] of Object.entries({ q, format: 'jsonv2', limit: '5' }))
-          url.searchParams.set(k, v);
-        const d = await json(url, { signal: s });
-        if (!Array.isArray(d)) throw new Failure(502, 'Invalid area search response.');
-        return d
-          .map((x) => ({ name: x.display_name, lat: parseFloat(x.lat), lng: parseFloat(x.lon) }))
-          .filter((x) => x.name && validPoint(x));
-      });
+      return load(kind, 'place/' + q.toLowerCase(), 3600000, signal, (s) =>
+        firstWorking(endpoints.geocode, s, async (base) => {
+          const url = new URL(base);
+          for (const [k, v] of Object.entries({ q, format: 'jsonv2', limit: '5' }))
+            url.searchParams.set(k, v);
+          const d = await json(url, { signal: s });
+          return placesFrom(d).filter((x) => x.name && validPoint(x));
+        }),
+      );
     }
     if (kind === 'places') {
       if (!env.GOOGLE_PLACES_API_KEY) throw new Failure(404, 'Additional listings are not configured.');
@@ -209,29 +255,28 @@ export function providers(env, fetcher = fetch) {
       if (!validPoint(b.from) || !validPoint(b.to)) throw bad('Invalid route endpoints.');
       const pair = [b.from, b.to].map((p) => p.lng.toFixed(5) + ',' + p.lat.toFixed(5)).join(';');
       // Routes and precise origins never enter the cache.
-      return load(kind, 'route/' + pair, 0, signal, async (s) => {
-        const d = await json(
-          endpoints.route +
-            '/route/v1/driving/' +
-            pair +
-            '?overview=full&geometries=geojson&steps=false',
-          { signal: s },
-        );
-        const r = d?.routes?.[0];
-        if (d.code === 'NoRoute' || d.code === 'NoSegment')
-          throw new Failure(404, 'No driving route found.');
-        if (
-          d.code !== 'Ok' ||
-          !Number.isFinite(r?.distance) ||
-          !Number.isFinite(r?.duration) ||
-          r.geometry?.type !== 'LineString' ||
-          !Array.isArray(r.geometry.coordinates) ||
-          r.geometry.coordinates.length < 2 ||
-          !r.geometry.coordinates.every((p) => Array.isArray(p) && validPoint({ lat: p[1], lng: p[0] }))
-        )
-          throw new Failure(502, 'Routing data unavailable.');
-        return { distance: r.distance, duration: r.duration, geometry: r.geometry };
-      });
+      return load(kind, 'route/' + pair, 0, signal, (s) =>
+        firstWorking(endpoints.route, s, async (base) => {
+          const d = await json(
+            base + '/route/v1/driving/' + pair + '?overview=full&geometries=geojson&steps=false',
+            { signal: s },
+          );
+          const r = d?.routes?.[0];
+          if (d.code === 'NoRoute' || d.code === 'NoSegment')
+            throw new Failure(404, 'No driving route found.');
+          if (
+            d.code !== 'Ok' ||
+            !Number.isFinite(r?.distance) ||
+            !Number.isFinite(r?.duration) ||
+            r.geometry?.type !== 'LineString' ||
+            !Array.isArray(r.geometry.coordinates) ||
+            r.geometry.coordinates.length < 2 ||
+            !r.geometry.coordinates.every((p) => Array.isArray(p) && validPoint({ lat: p[1], lng: p[0] }))
+          )
+            throw new Failure(502, 'Routing data unavailable.');
+          return { distance: r.distance, duration: r.duration, geometry: r.geometry };
+        }),
+      );
     }
     throw new Failure(404, 'Unknown map endpoint.');
   }
