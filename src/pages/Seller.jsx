@@ -7,7 +7,7 @@ import { inr, loadVehicles, normPart } from '../services/catalogue.js';
 import { stockText } from '../services/fitment.js';
 import { newId } from '../services/storage.js';
 import { dateText, download, parseCsv, plural, searchable, toCsv } from '../services/text.js';
-import { isSeller, LoginForm } from '../components/LoginDialog.jsx';
+import { ChangePassword, isSeller, LoginForm } from '../components/LoginDialog.jsx';
 import { kindLabel, OpenState, ShopFront } from '../components/Shops.jsx';
 import { addressText } from '../components/AddressForm.jsx';
 import FitEditor from '../components/FitEditor.jsx';
@@ -17,26 +17,28 @@ import { STATUSES } from '../services/orders.js';
 import NotFound from './NotFound.jsx';
 
 export function Sell() {
-  const { account } = useStore(), nav = useNavigate();
+  const { account, online, ready, setDialog } = useStore(), nav = useNavigate();
   useSeo('Sell on Sparefixer', 'Register your spare parts shop or garage on Sparefixer.');
   return (
     <div className="wrap page"><div className="two" style={{ gridTemplateColumns: undefined }}><div className="stack-l"><div className="sell solo"><div><h1>Put your shop on the map</h1><p className="soft" style={{ fontSize: 18, maxWidth: '50ch' }}>For parts shops, mechanics, tyre and battery shops, and service centres. Register each branch, add photos, and list stock against the vehicles it fits.</p></div><ShopScene /></div>
-      <ol className="how"><li><h3>Create a seller account</h3><p className="soft">Choose what kind of business you run.</p></li><li><h3>Add your shop</h3><p className="soft">Take a photo of the front, set your hours, and pin the exact spot with GPS.</p></li><li><h3>List your parts</h3><p className="soft">Pick them from the catalogue and set your price. Your shop gets its own page and shows on the Shops page.</p></li></ol>
-      <Note>This is a working preview. Shops you add are stored in this browser and are visible to every demo account here, but not on other devices yet.</Note></div>
-      <aside className="sheet stack"><h2>{isSeller(account) ? 'You are ready to sell' : 'Create a seller account'}</h2>{isSeller(account) ? <Link className="btn" to="/seller">Open seller dashboard</Link> : <LoginForm role="seller" roles={['seller', 'mechanic', 'provider', 'centre']} onDone={(a) => nav(isSeller(a) ? '/seller/shops/new' : '/sell')} />}</aside></div></div>
+      <ol className="how">{online ? <li><h3>Ask for an account</h3><p className="soft">Call or message us. We check your shop and give you an email and password to sign in with.</p></li> : <li><h3>Create a seller account</h3><p className="soft">Choose what kind of business you run.</p></li>}<li><h3>Add your shop</h3><p className="soft">Take a photo of the front, set your hours, and pin the exact spot with GPS.</p></li><li><h3>List your parts</h3><p className="soft">Pick them from the catalogue and set your price. Your shop gets its own page and shows on the Shops page.</p></li></ol>
+      {!online && <Note>This is a working preview. Shops you add are stored in this browser and are visible to every demo account here, but not on other devices yet.</Note>}</div>
+      <aside className="sheet stack"><h2>{isSeller(account) ? 'You are ready to sell' : online ? 'Shop owner sign-in' : 'Create a seller account'}</h2>{!ready ? <Loading rows={2} /> : isSeller(account) ? <Link className="btn" to="/seller">Open seller dashboard</Link> : online ? <><p className="soft">For shops that already have a Sparefixer account.</p><button className="btn" onClick={() => setDialog({ name: 'login', who: 'seller' })}>Sign in to my shop</button><p className="small soft">No account yet, or forgot your password? <Link className="link" to="/contact">Contact Sparefixer</Link>.</p></> : <LoginForm role="seller" roles={['seller', 'mechanic', 'provider', 'centre']} onDone={(a) => nav(isSeller(a) ? '/seller/shops/new' : '/sell')} />}</aside></div></div>
   );
 }
 
 const NAV = [['/seller', LayoutDashboard, 'Overview'], ['/seller/shops', Shop, 'My shops'], ['/seller/shops/new', Plus, 'Add new shop'], ['/seller/products', Package, 'Products'], ['/seller/products/quick', Plus, 'Add parts'], ['/seller/inventory', Boxes, 'Inventory and prices'], ['/seller/orders', ClipboardList, 'Orders'], ['/seller/reviews', Star, 'Customer reviews'], ['/seller/analytics', ChartNoAxesColumn, 'Shop analytics'], ['/notifications', Bell, 'Notifications'], ['/seller/settings', Settings, 'Business settings']];
 export function SellerLayout() {
-  const { account, shops, products, orders, ready, signOut, setDialog } = useStore(), nav = useNavigate();
-  const mine = shops.filter((s) => s.sellerId === account?.id).sort((a, b) => a.at - b.at);
-  const [pick, setPick] = useState('');
-  if (!isSeller(account)) return <div className="wrap page"><Empty top title="The seller dashboard needs a seller account" action="Create a seller account" to="/sell">{account ? `You are signed in as ${account.name}, which is not a seller account.` : 'Create one, or sign in to one already on this device.'}</Empty>{!account && <button className="btn line" style={{ marginTop: 12 }} onClick={() => setDialog({ name: 'login' })}>Sign in</button>}</div>;
+  const { account, shops, products, orders, ready, signOut, setDialog, online } = useStore(), nav = useNavigate(), [q] = useSearchParams();
+  const boss = account?.role === 'admin'; // the admin works on any shop from here
+  const mine = shops.filter((s) => boss || s.sellerId === account?.id).sort((a, b) => a.at - b.at);
+  const [pick, setPick] = useState(q.get('shop') || '');
   if (!ready) return <div className="wrap page"><Loading /></div>;
+  if (!account && online) return <div className="wrap page"><Empty top title="Sign in to manage your shop" action="Shop owner sign-in" onClick={() => setDialog({ name: 'login', who: 'seller' })}>Use the account Sparefixer made for you.</Empty></div>;
+  if (!isSeller(account) && !boss) return <div className="wrap page"><Empty top title="The seller dashboard needs a seller account" action="Create a seller account" to="/sell">{account ? `You are signed in as ${account.name}, which is not a seller account.` : 'Create one, or sign in to one already on this device.'}</Empty>{!account && <button className="btn line" style={{ marginTop: 12 }} onClick={() => setDialog({ name: 'login' })}>Sign in</button>}</div>;
   const shop = mine.find((s) => s.id === pick) || mine[0] || null;
-  const ctx = { account, mine, shop, setPick, own: products.filter((p) => p.sellerId === account.id && (!shop || p.shopId === shop.id)), allOwn: products.filter((p) => p.sellerId === account.id), orders: orders.filter((o) => o.lines.some((l) => l.sellerId === account.id && (!shop || l.shopId === shop.id))).sort((a, b) => b.at - a.at) };
-  return <div className="wrap page"><div className="dash"><nav className="dash-nav" aria-label="Seller">{mine.length > 0 && <label className="field" style={{ marginBottom: 8 }}><span className="sr">Current shop</span><select value={shop.id} onChange={(e) => setPick(e.target.value)}>{mine.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}{NAV.map(([to, I, label]) => <NavLink key={to} to={to} end><I size={17} />{label}</NavLink>)}<button onClick={() => { signOut(); nav('/'); }}>Sign out</button></nav><Outlet context={ctx} /></div></div>;
+  const ctx = { account, mine, shop, setPick, own: products.filter((p) => (boss ? shop : p.sellerId === account.id) && (!shop || p.shopId === shop.id)), allOwn: products.filter((p) => p.sellerId && (boss || p.sellerId === account.id)), orders: orders.filter((o) => o.lines.some((l) => l.sellerId === account.id && (!shop || l.shopId === shop.id))).sort((a, b) => b.at - a.at) };
+  return <div className="wrap page"><div className="dash"><nav className="dash-nav" aria-label="Seller">{mine.length > 0 && <label className="field" style={{ marginBottom: 8 }}><span className="sr">Current shop</span><select value={shop.id} onChange={(e) => setPick(e.target.value)}>{mine.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}{(boss ? [['/admin/shops', Shop, 'Back to all shops'], ...NAV.filter(([to]) => /products|inventory/.test(to))] : NAV).map(([to, I, label]) => <NavLink key={to} to={to} end><I size={17} />{label}</NavLink>)}<button onClick={() => { signOut(); nav('/'); }}>Sign out</button></nav><Outlet context={ctx} /></div></div>;
 }
 const useSeller = () => useOutletContext();
 const lineTotal = (o, id, shopId) => o.lines.filter((l) => l.sellerId === id && (!shopId || l.shopId === shopId)).reduce((n, l) => n + l.price * l.qty, 0);
@@ -63,7 +65,7 @@ export function MyShops() {
     {mine.length ? mine.map((s) => <div key={s.id} className="sheet"><div className="row" style={{ alignItems: 'start' }}><div className="photo cover" style={{ width: 150, aspectRatio: 1.5, borderRadius: 6 }}><ShopFront shop={s} /></div><div className="stack-s" style={{ flex: 1, minWidth: 220 }}><div className="between"><h2>{s.name}</h2><OpenState shop={s} /></div><p className="soft">{kindLabel(s)}<br />{s.address}, {s.city}</p>{s.hidden && <Note kind="bad">Hidden by the admin.</Note>}
       <div className="row"><Link className="btn sm" to="/seller/products" onClick={() => setPick(s.id)}>Manage products</Link><Link className="btn line sm" to={`/seller/shops/${s.id}/edit`}>Edit details</Link><Link className="btn line sm" to={`/seller/shops/${s.id}/edit?step=1`}>Photos</Link><Link className="btn line sm" to={`/seller/shops/${s.id}/edit?step=2`}>Hours and services</Link><Link className="btn line sm" to={`/seller/shops/${s.id}/edit?step=3`}>Move location</Link></div>
       <div className="row"><Link className="link small" to={`/shops/${s.slug}`}>View public page</Link><button className="link small" onClick={async () => { await put('shops', { ...s, closed: !s.closed }); toast(s.closed ? 'Shop reopened' : 'Shop marked temporarily closed. Its products are hidden until you reopen.'); }}>{s.closed ? 'Reopen shop' : 'Close temporarily'}</button><button className="link small" style={{ color: 'var(--bad)' }} onClick={() => setAsk(s)}>Delete shop</button></div></div></div></div>) : <Empty title="No shops yet" action="Add my shop" to="/seller/shops/new">You can register more than one branch under this account.</Empty>}
-    {ask && <Confirm title={`Delete ${ask.name}?`} text={`The shop page, map marker and its ${plural(allOwn.filter((p) => p.shopId === ask.id).length, 'product')} will be removed from this browser. This cannot be undone.`} action="Delete shop" onClose={() => setAsk(null)} onYes={async () => { for (const p of allOwn.filter((x) => x.shopId === ask.id)) await drop('products', p.id); for (const id of [...ask.photos, ask.logo].filter(Boolean)) await drop('photos', id).catch(() => {}); await drop('shops', ask.id); toast('Shop deleted'); }} />}</div>;
+    {ask && <Confirm title={`Delete ${ask.name}?`} text={`The shop page, map marker and its ${plural(allOwn.filter((p) => p.shopId === ask.id).length, 'product')} will be removed. This cannot be undone.`} action="Delete shop" onClose={() => setAsk(null)} onYes={async () => { for (const p of allOwn.filter((x) => x.shopId === ask.id)) await drop('products', p.id); await drop('shops', ask.id); for (const id of [...ask.photos, ask.logo].filter(Boolean)) await drop('photos', id).catch(() => {}); toast('Shop deleted'); }} />}</div>;
 }
 
 const COLUMNS = ['name', 'brand', 'partNo', 'oem', 'cat', 'kind', 'price', 'mrp', 'stock', 'warranty', 'about', 'fits'];
@@ -78,7 +80,7 @@ export function fromRow(r, vehicles) {
   return { name: String(r.name).trim(), brand: String(r.brand).trim(), partNo: String(r.partNo).trim().replace(/^'/, ''), oem: r.oem || '', cat: r.cat, kind: r.kind === 'OEM' ? 'OEM' : 'Aftermarket', price: num(r.price), mrp: num(r.mrp), stock: num(r.stock, true), warranty: r.warranty || '', about: r.about || '', universal, rules };
 }
 export function SellerProducts() {
-  const { own, shop, account } = useSeller(), { put, drop, toast } = useStore();
+  const { own, shop } = useSeller(), { put, drop, toast } = useStore();
   const [ask, setAsk] = useState(null), [report, setReport] = useState(null), [q, setQ] = useState('');
   useSeo('My products', '', { index: false });
   if (!shop) return <NeedShop />;
@@ -90,7 +92,7 @@ export function SellerProducts() {
       const text = await file.text(), vehicles = await loadVehicles();
       const rows = /\.json$/i.test(file.name) ? JSON.parse(text) : parseCsv(text);
       if (!Array.isArray(rows) || !rows.length) throw Error('The file has no product rows.');
-      for (const [i, r] of rows.entries()) { try { const p = fromRow(r, vehicles); const old = own.find((x) => normPart(x.partNo) === normPart(p.partNo) && normPart(x.brand) === normPart(p.brand)); const { shop: _, ...prev } = old || {}; await put('products', { photos: [], ...prev, ...p, id: old?.id || newId('sp'), sellerId: account.id, shopId: shop.id, at: old?.at || Date.now() }); out.ok++; } catch (e) { out.bad.push(`Row ${i + 2}: ${e.message}`); } }
+      for (const [i, r] of rows.entries()) { try { const p = fromRow(r, vehicles); const old = own.find((x) => normPart(x.partNo) === normPart(p.partNo) && normPart(x.brand) === normPart(p.brand)); const { shop: _, ...prev } = old || {}; await put('products', { photos: [], ...prev, ...p, id: old?.id || newId('sp'), sellerId: shop.sellerId, shopId: shop.id, at: old?.at || Date.now() }); out.ok++; } catch (e) { out.bad.push(`Row ${i + 2}: ${e.message}`); } }
     } catch (e) { out.bad.push(e instanceof SyntaxError ? 'That is not a valid JSON file.' : e.message); }
     setReport(out);
   };
@@ -119,7 +121,7 @@ export function QuickAdd() {
     <div className="between">{list.length > n ? <button className="btn line" onClick={() => setN(n + 24)}>Show more</button> : <span />}<Link className="link" to="/seller/products/new">My part is not in this list</Link></div></div>;
 }
 function QuickRow({ p, added }) {
-  const { shop, account } = useSeller(), { put, toast } = useStore(), [price, setPrice] = useState(''), [stock, setStock] = useState(''), [bad, setBad] = useState('');
+  const { shop } = useSeller(), { put, toast } = useStore(), [price, setPrice] = useState(''), [stock, setStock] = useState(''), [bad, setBad] = useState('');
   const models = [...new Set(p.rules.map((r) => r.k.split('|')[2]))];
   const add = async (e) => {
     e.preventDefault();
@@ -127,7 +129,7 @@ function QuickRow({ p, added }) {
     if (stock !== '' && !(Number.isInteger(+stock) && +stock >= 0 && +stock < 1e6)) return setBad('Stock must be a whole number');
     setBad('');
     const { id, name, brand, partNo, cat, sub, kind, mrp, about, rules } = p;
-    await put('products', { id: newId('sp'), name, brand, partNo, cat, sub, kind, mrp: mrp ?? null, about, rules: rules.map(({ source, s, ...r }) => r), price: +price, stock: stock === '' ? null : +stock, photos: [], universal: false, sellerId: account.id, shopId: shop.id, at: Date.now(), from: id });
+    await put('products', { id: newId('sp'), name, brand, partNo, cat, sub, kind, mrp: mrp ?? null, about, rules: rules.map(({ source, s, ...r }) => r), price: +price, stock: stock === '' ? null : +stock, photos: [], universal: false, sellerId: shop.sellerId, shopId: shop.id, at: Date.now(), from: id });
     toast(`${p.name} is on your shop page`, { label: 'See my shop', to: `/shops/${shop.slug}` });
   };
   return <form className="quick" onSubmit={add} noValidate><span className="tile-pic"><ProductPhoto product={p} /></span><div><b>{p.name}</b><p className="small soft">{p.brand} <span className="code">{p.partNo}</span></p><p className="small faint">For {models.slice(0, 3).join(', ')}{models.length > 3 && ` and ${models.length - 3} more`}</p>{bad && <p className="err" role="alert">{bad}</p>}</div>
@@ -143,7 +145,7 @@ export function SellerProductForm() {
   return <ProductForm key={id || 'new'} product={p} />;
 }
 function ProductForm({ product }) {
-  const { mine, shop, account } = useSeller(), { catalogue, put, toast } = useStore(), nav = useNavigate(), [params] = useSearchParams();
+  const { mine, shop } = useSeller(), { catalogue, put, toast } = useStore(), nav = useNavigate(), [params] = useSearchParams();
   const [find, setFind] = useState(params.get('part') || ''), [photos, setPhotos] = useState(product?.photos || []), [rules, setRules] = useState(product?.rules || []), [universal, setUniversal] = useState(!!product?.universal), [problem, setProblem] = useState('');
   const form = useForm({ name: '', brand: '', partNo: '', oem: '', cat: 'brakes', sub: '', kind: 'Aftermarket', price: '', mrp: '', stock: '', warranty: '', contents: '', fitting: '', about: '', paused: 'no', ...product, shopId: product?.shopId || shop.id, specs: (product?.specs || []).map((s) => s.join(': ')).join('\n'), price: product?.price ?? '', mrp: product?.mrp ?? '', stock: product?.stock ?? '', paused: product?.paused ? 'yes' : 'no' },
     { name: need('the product name'), brand: need('the maker'), partNo: need('the part number printed on the box'), price: priceOk, mrp: priceOk, stock: (v) => (v === '' || (Number.isInteger(+v) && +v >= 0 && +v < 1e6) ? '' : 'Enter a whole number, or leave it empty') });
@@ -156,7 +158,7 @@ function ProductForm({ product }) {
     if (!universal && !rules.length) return setProblem('Add at least one vehicle this part fits, or mark it as universal.');
     const n = (x) => (x === '' || x == null ? null : Number(x));
     const { shop: _, ...old } = product || {};
-    const item = { ...old, ...v, name: v.name.trim(), brand: v.brand.trim(), partNo: v.partNo.trim(), price: n(v.price), mrp: n(v.mrp), stock: n(v.stock), paused: v.paused === 'yes', specs: v.specs.split('\n').map((l) => l.split(':')).filter((x) => x.length > 1 && x[0].trim()).map(([a, ...b]) => [a.trim(), b.join(':').trim()]), photos, rules: universal ? [] : rules, universal, id: product?.id || newId('sp'), sellerId: account.id, at: product?.at || Date.now() };
+    const item = { ...old, ...v, name: v.name.trim(), brand: v.brand.trim(), partNo: v.partNo.trim(), price: n(v.price), mrp: n(v.mrp), stock: n(v.stock), paused: v.paused === 'yes', specs: v.specs.split('\n').map((l) => l.split(':')).filter((x) => x.length > 1 && x[0].trim()).map(([a, ...b]) => [a.trim(), b.join(':').trim()]), photos, rules: universal ? [] : rules, universal, id: product?.id || newId('sp'), sellerId: mine.find((x) => x.id === v.shopId).sellerId, at: product?.at || Date.now() };
     delete item.shop;
     try { await put('products', item); toast('Product published', { label: 'See my shop', to: `/shops/${mine.find((x) => x.id === item.shopId)?.slug}` }); nav('/seller/products'); } catch (err) { setProblem(err.message); }
   };
@@ -205,8 +207,8 @@ export function Analytics() {
     <div className="cols" style={{ gap: 16 }}><section className="sheet stack"><h2>Units ordered</h2>{units.size ? bars(units) : <p className="soft">No orders yet.</p>}</section><section className="sheet stack"><h2>Products by category</h2>{cats.size ? bars(cats) : <p className="soft">No products yet.</p>}</section></div></div>;
 }
 export function SellerSettings() {
-  const { account } = useSeller(), { editAccount, toast } = useStore();
+  const { account } = useSeller(), { editAccount, toast, online } = useStore();
   useSeo('Business settings', '', { index: false });
   const form = useForm({ name: account.name, phone: account.phone || '', business: account.business || '' }, { name: need('your name') });
-  return <div className="stack"><h1>Business settings</h1><form className="sheet form" onSubmit={(e) => { e.preventDefault(); if (form.check()) { editAccount(account.id, form.values); toast('Settings saved'); } }}><div className="cols"><Field label="Contact name" name="name" form={form} /><Field label="Contact mobile" name="phone" type="tel" form={form} /><Field label="Registered business name (optional)" name="business" form={form} /></div><button className="btn" style={{ justifySelf: 'start' }}>Save settings</button></form><p className="soft">Shop hours, photos, services and location are edited per shop in <Link className="link" to="/seller/shops">My shops</Link>. To delete this account, open <Link className="link" to="/account">your profile</Link>.</p></div>;
+  return <div className="stack"><h1>Business settings</h1><form className="sheet form" onSubmit={async (e) => { e.preventDefault(); if (!form.check()) return; try { await editAccount(account.id, form.values); toast('Settings saved'); } catch { /* the store has shown why */ } }}><div className="cols"><Field label="Contact name" name="name" form={form} /><Field label="Contact mobile" name="phone" type="tel" form={form} />{!online && <Field label="Registered business name (optional)" name="business" form={form} />}</div><button className="btn" style={{ justifySelf: 'start' }}>Save settings</button></form>{online && <ChangePassword />}<p className="soft">Shop hours, photos, services and location are edited per shop in <Link className="link" to="/seller/shops">My shops</Link>. {online ? <>To close this account, <Link className="link" to="/contact">contact Sparefixer</Link>.</> : <>To delete this account, open <Link className="link" to="/account">your profile</Link>.</>}</p></div>;
 }

@@ -1,6 +1,7 @@
 // One store for everything the visitor can change.
-//   data   -> belongs to the signed-in demo account (or the guest), kept in localStorage
-//   shops, products, orders... -> shared by all demo accounts in this browser, kept in IndexedDB
+//   data   -> cart, vehicles and so on of the signed-in account (or the guest), kept in localStorage
+//   shops, products, the admin's edits -> kept online by the Sparefixer server, or in IndexedDB on a copy without it
+//   orders, notices, reviews -> a demo, kept in this browser only
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import * as db from '../services/storage.js';
 import { loadParts, useData } from '../services/catalogue.js';
@@ -9,12 +10,28 @@ import { partTypeByName } from '../data/partTypes.js';
 import { fitFor, priceFor, vehicleName } from '../services/fitment.js';
 import { moved } from '../services/orders.js';
 
+const { api } = db;
 const Store = createContext(null);
 export const useStore = () => useContext(Store);
 
 const BLANK = { vehicles: [], vehicleId: null, cart: [], later: [], wishlist: [], compare: [], addresses: [], savedShops: [], recent: [], searches: [] };
 const loadUser = (id) => ({ ...BLANK, ...db.load('user:' + id, {}) });
 const GUEST = 'guest';
+// Opens an account's own data. What a guest collected comes along.
+function enter(s, acc) {
+  const next = loadUser(acc.id);
+  if (s.id === GUEST) {
+    const g = s.data;
+    const join = (a, b, k) => [...a, ...b.filter((x) => !a.some((y) => (k ? y[k] === x[k] : y === x)))];
+    Object.assign(next, {
+      cart: join(g.cart, next.cart, 'key'), later: join(next.later, g.later, 'key'), wishlist: join(g.wishlist, next.wishlist), compare: join(g.compare, next.compare).slice(0, 4),
+      vehicles: join(g.vehicles, next.vehicles, 'id'), vehicleId: g.vehicleId || next.vehicleId, savedShops: join(next.savedShops, g.savedShops), recent: join(g.recent, next.recent),
+    });
+    db.save('user:' + GUEST, BLANK);
+  }
+  db.save('session', acc.id);
+  return { id: acc.id, data: next };
+}
 const SHARED = ['shops', 'products', 'orders', 'notices', 'reports', 'reviews', 'overrides'];
 
 export function StoreProvider({ children }) {
@@ -33,9 +50,13 @@ export function StoreProvider({ children }) {
   const [dialog, setDialog] = useState(null); // 'login' or 'vehicle', with an optional next step
   const catalogue = useData(loadParts);
   const { id: accountId, data } = session;
+  const [web, setWeb] = useState(null); // what the server sent, null without a server
+  const online = !!web, me = web?.me || null;
   const latest = useRef(data);
   latest.current = data;
-  const account = accounts.find((a) => a.id === accountId) || null;
+  // Online, sellers and admins have real accounts. Customers do too once SMS codes are switched on, until then theirs are a demo in this browser.
+  const known = useMemo(() => (web ? [...accounts.filter((a) => a.role === 'customer'), ...(web.accounts || (web.me ? [web.me] : []))] : accounts), [accounts, web]);
+  const account = known.find((a) => a.id === accountId) || null;
 
   const toast = useCallback((text, action) => {
     const id = Math.random();
@@ -44,14 +65,30 @@ export function StoreProvider({ children }) {
   }, []);
 
   useLayoutEffect(() => { document.documentElement.dataset.theme = theme; db.save('look', theme); }, [theme]);
-  useEffect(() => {
-    Promise.all(SHARED.map(db.all)).then((lists) => {
-      // Category names and visibility changed by the admin.
-      lists[SHARED.indexOf('overrides')].forEach((o) => o.category && Object.assign(categoryOf(o.category) || {}, o.fields));
-      setShared(Object.fromEntries(SHARED.map((s, i) => [s, lists[i]])));
-    })
-      .catch(() => toast('This browser is blocking storage, so shops and orders will not be kept.')).finally(() => setReady(true));
+  const reload = useCallback(async (again) => {
+    const web = await db.fromServer(again);
+    if (web?.down) toast(web.down);
+    // A failed refresh keeps what is already on screen.
+    if (again && web?.down) return;
+    let blocked = false;
+    const lists = Object.fromEntries(await Promise.all(SHARED.map(async (s) => [s, await db.all(s).catch(() => { blocked = true; return []; })])));
+    if (blocked) toast('This browser is blocking storage, so your orders will not be kept.');
+    // Category names and visibility changed by the admin.
+    lists.overrides.forEach((o) => o.category && Object.assign(categoryOf(o.category) || {}, o.fields));
+    setShared(lists); setWeb(web);
+    if (web) {
+      setSettingsState({ deliveryFee: '', notice: '', ...web.settings });
+      setSession((s) => (web.me ? (s.id === web.me.id ? s : enter(s, web.me)) : s.id === GUEST || db.load('accounts', []).some((a) => a.id === s.id && a.role === 'customer') ? s : { id: GUEST, data: loadUser(GUEST) }));
+    }
   }, [toast]);
+  useEffect(() => { reload().finally(() => setReady(true)); }, [reload]);
+  // Someone who manages shops always works on fresh data, also when the tab was left open.
+  useEffect(() => {
+    if (!me) return;
+    const back = () => document.visibilityState === 'visible' && reload(true);
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, [me?.id, reload]); // eslint-disable-line
   const warned = useRef(false);
   useEffect(() => {
     if (!db.save('user:' + session.id, session.data) && !warned.current) { warned.current = true; toast('This browser is not saving changes. Your cart will clear when you leave.'); }
@@ -60,15 +97,17 @@ export function StoreProvider({ children }) {
   // update({ cart: [...] }) or update((data) => ({ cart: [...] }))
   const update = useCallback((change) => setSession((s) => ({ ...s, data: { ...s.data, ...(typeof change === 'function' ? change(s.data) : change) } })), []);
 
-  const put = useCallback(async (store, item) => {
-    await db.put(store, item);
+  // Anything the server refuses is shown, also where the page itself does not handle the error.
+  const ask = useCallback(async (work) => { try { return await work; } catch (e) { toast(e.message); if (e.status === 401 && db.server.me) reload(true); throw e; } }, [toast, reload]);
+  const put = useCallback(async (store, sent) => {
+    const item = await ask(db.put(store, sent));
     setShared((s) => ({ ...s, [store]: [...s[store].filter((x) => x.id !== item.id), item] }));
     return item;
-  }, []);
+  }, [ask]);
   const drop = useCallback(async (store, id) => {
-    await db.remove(store, id);
-    setShared((s) => ({ ...s, [store]: s[store].filter((x) => x.id !== id) }));
-  }, []);
+    await ask(db.remove(store, id));
+    setShared((s) => ({ ...s, [store]: s[store].filter((x) => x.id !== id), ...(store === 'shops' && { products: s.products.filter((p) => p.shopId !== id) }) }));
+  }, [ask]);
   const notify = useCallback((to, text, link) => put('notices', { id: db.newId('note'), to, text, link, at: Date.now() }), [put]);
 
   // ---- Products: bundled catalogue, admin edits, then seller products ----
@@ -127,14 +166,14 @@ export function StoreProvider({ children }) {
     return { ...line, product, price, total: price.amount ? price.amount * line.qty : null };
   }, [productById]);
 
-  // Cancelling puts seller stock back.
+  // Cancelling puts seller stock back. Demo orders never change the real stock kept online.
   const cancelOrder = useCallback(async (order) => {
     await put('orders', moved(order, 'Cancelled'));
-    for (const l of order.lines) {
+    if (!online) for (const l of order.lines) {
       const item = shared.products.find((p) => p.id === l.productId);
       if (item?.stock != null) await put('products', { ...item, stock: item.stock + l.qty });
     }
-  }, [put, shared.products]);
+  }, [put, shared.products, online]);
   // Sellers and the admin move orders along. The customer is told each time.
   const moveOrder = useCallback(async (order, status) => {
     await (status === 'Cancelled' ? cancelOrder(order) : put('orders', moved(order, status)));
@@ -142,46 +181,38 @@ export function StoreProvider({ children }) {
     toast(`Order marked ${status.toLowerCase()}`);
   }, [cancelOrder, notify, put, toast]);
 
+  // ---- Real accounts, for sellers and the admin. The password goes to the server and is never kept here. ----
+  const login = useCallback(async (path, fields) => { const { me } = await api('POST', path, fields); await reload(true); setDialog(null); return me; }, [reload]);
+  const saveAccount = useCallback(async (id, fields) => { await api(id ? 'PUT' : 'POST', 'accounts' + (id ? '/' + id : ''), fields); await reload(true); }, [reload]);
+
   // ---- Demo accounts. No passwords are asked for or stored. ----
-  const signIn = useCallback((acc) => {
-    setSession((s) => {
-      const next = loadUser(acc.id);
-      if (s.id === GUEST) {
-        const g = s.data;
-        const join = (a, b, k) => [...a, ...b.filter((x) => !a.some((y) => (k ? y[k] === x[k] : y === x)))];
-        Object.assign(next, {
-          cart: join(g.cart, next.cart, 'key'), later: join(next.later, g.later, 'key'), wishlist: join(g.wishlist, next.wishlist), compare: join(g.compare, next.compare).slice(0, 4),
-          vehicles: join(g.vehicles, next.vehicles, 'id'), vehicleId: g.vehicleId || next.vehicleId, savedShops: join(next.savedShops, g.savedShops), recent: join(g.recent, next.recent),
-        });
-        db.save('user:' + GUEST, BLANK);
-      }
-      return { id: acc.id, data: next };
-    });
-    db.save('session', acc.id);
-    setDialog(null);
-  }, []);
+  const signIn = useCallback((acc) => { setSession((s) => enter(s, acc)); setDialog(null); }, []);
   const register = useCallback((fields) => {
-    const email = fields.email.trim().toLowerCase();
-    if (accounts.some((a) => a.email === email)) throw Error('A demo account with this email already exists on this device. Sign in to it instead.');
+    const email = (fields.email || '').trim().toLowerCase();
+    if (email && known.some((a) => a.email === email)) throw Error('A demo account with this email already exists on this device. Sign in to it instead.');
     const acc = { ...fields, email, name: fields.name.trim(), id: db.newId('acc'), at: Date.now() };
     const list = [...accounts, acc];
     setAccounts(list); db.save('accounts', list);
     signIn(acc);
     return acc;
-  }, [accounts, signIn]);
-  const editAccount = useCallback((id, fields) => setAccounts((l) => { const list = l.map((a) => (a.id === id ? { ...a, ...fields } : a)); db.save('accounts', list); return list; }), []);
-  const removeAccount = useCallback((id) => {
+  }, [accounts, known, signIn]);
+  const editAccount = useCallback(async (id, fields) => (db.server.me ? ask(api('PUT', 'me', fields)).then(() => reload(true)) : setAccounts((l) => { const list = l.map((a) => (a.id === id ? { ...a, ...fields } : a)); db.save('accounts', list); return list; })), [ask, reload]);
+  const removeAccount = useCallback(async (id) => {
+    if (web?.accounts?.some((a) => a.id === id)) { await ask(api('DELETE', 'accounts/' + id)); return reload(true); }
     setAccounts((l) => { const list = l.filter((a) => a.id !== id); db.save('accounts', list); return list; });
     try { localStorage.removeItem('sparefixer:user:' + id); } catch { /* storage is blocked */ }
-  }, []);
-  const signOut = useCallback(() => { db.save('session', GUEST); setSession({ id: GUEST, data: loadUser(GUEST) }); }, []);
+  }, [web, ask, reload]);
+  const signOut = useCallback(() => {
+    db.save('session', GUEST); setSession({ id: GUEST, data: loadUser(GUEST) });
+    if (db.server.me) { setWeb((w) => ({ ...w, me: null, accounts: null })); api('POST', 'logout').catch((e) => toast(e.message)).finally(() => reload(true)); }
+  }, [toast, reload]);
 
   const setPlace = useCallback((p) => { setPlaceState(p); db.save('place', p); }, []);
-  const setSettings = useCallback((s) => { setSettingsState(s); db.save('settings', s); }, []);
+  const setSettings = useCallback(async (s) => { if (db.server.on) await ask(api('PUT', 'records/settings/site', s)); else db.save('settings', s); setSettingsState(s); }, [ask]);
 
   const value = {
     ready, catalogue, ...shared, products, published, productById, shopById, visibleShops, edits, put, drop, notify,
-    accounts, account, accountId, data, vehicle, update, ...actions, addToCart, lineOf, cancelOrder, moveOrder,
+    accounts: known, account, accountId, online, setup: !!web?.setup, sms: !!web?.sms, real: !!me && accountId === me.id, refresh: reload, login, saveAccount, data, vehicle, update, ...actions, addToCart, lineOf, cancelOrder, moveOrder,
     signIn, register, signOut, editAccount, removeAccount, place, setPlace, settings, setSettings, theme, setTheme, toast, toasts, dialog, setDialog,
   };
   return <Store.Provider value={value}>{children}</Store.Provider>;

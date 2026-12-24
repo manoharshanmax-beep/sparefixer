@@ -35,8 +35,9 @@ export function Img({ src, alt, missing = 'Photo not available', eager, ...rest 
   if (!src || bad) return typeof missing === 'string' && missing ? <span className="noimg">{missing}</span> : missing || null;
   return <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setBad(true)} {...rest} />;
 }
-// A photo kept in IndexedDB on this device.
-export function Stored({ id, alt, missing }) {
+// A photo someone added: online, or kept in IndexedDB on this device.
+export const Stored = (p) => (p.id?.startsWith('web-') ? <Img src={'/api/photos/' + p.id} alt={p.alt} missing={p.missing} /> : <OnDevice {...p} />);
+function OnDevice({ id, alt, missing }) {
   const [url, setUrl] = useState(null);
   useEffect(() => {
     let made;
@@ -73,12 +74,12 @@ export function Plate({ vehicle: v }) {
   return <span className={`plate ${colour}`}><i aria-hidden="true">IND</i><span>{v.model} {v.year}</span></span>;
 }
 
-export function Dialog({ title, onClose, children, className = '' }) {
+export function Dialog({ title, top, onClose, children, className = '' }) {
   const ref = useRef(null);
   useEffect(() => { const d = ref.current; if (!d.open) d.showModal(); document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = ''; }; }, []);
   return (
     <dialog ref={ref} className={className} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onMouseDown={(e) => e.target === ref.current && onClose()}>
-      <div className="dialog-head"><h2>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><X size={20} /></button></div>
+      <div className="dialog-head">{top}<h2>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><X size={20} /></button></div>
       <div className="dialog-body">{children}</div>
     </dialog>
   );

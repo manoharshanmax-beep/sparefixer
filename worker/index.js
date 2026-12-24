@@ -1,0 +1,249 @@
+// The Sparefixer server: accounts, shops, products, photos and the admin's edits.
+// Cloudflare runs it for /api/... and keeps its data in one small SQLite database (a Durable Object).
+import { DurableObject } from 'cloudflare:workers';
+import { checkPassword, clean, cleanAccount, isId, mobile, Refused, visible } from './rules.js';
+import { SETUP } from './setup.js';
+
+export default {
+  fetch(request, env) {
+    if (!new URL(request.url).pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    return env.DATA.get(env.DATA.idFromName('site'), { locationHint: 'apac' }).fetch(request);
+  },
+};
+
+const DAY = 864e5, COOKIE = '__Host-sparefixer', bytes = (s) => new TextEncoder().encode(s);
+const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+const random = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+const sha = async (s) => hex(await crypto.subtle.digest('SHA-256', bytes(s)));
+const same = (a, b) => a.length === b.length && crypto.subtle.timingSafeEqual(bytes(a), bytes(b));
+// 100,000 rounds is the most Cloudflare allows.
+async function scramble(password, salt = random(16)) {
+  const key = await crypto.subtle.importKey('raw', bytes(password), 'PBKDF2', false, ['deriveBits']);
+  return salt + '$' + hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(salt), iterations: 100000 }, key, 256));
+}
+const reply = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { 'cache-control': 'no-store', ...headers } });
+const cookie = (token, days) => ({ 'set-cookie': `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${days * 86400}` });
+const PUBLIC = ({ id, name, email, phone, role, blocked, at }) => ({ id, name, email, phone, role, blocked: !!blocked, at });
+
+export class SiteData extends DurableObject {
+  constructor(state, env) {
+    super(state, env);
+    this.sql = state.storage.sql;
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, email TEXT UNIQUE, name TEXT, phone TEXT, role TEXT, hash TEXT, blocked INTEGER DEFAULT 0, at INTEGER);
+      CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, account TEXT, until INTEGER);
+      CREATE TABLE IF NOT EXISTS records (store TEXT, id TEXT, body TEXT, PRIMARY KEY (store, id));
+      CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, type TEXT, body BLOB, owner TEXT, at INTEGER);
+      CREATE TABLE IF NOT EXISTS codes (id TEXT PRIMARY KEY, code TEXT, n INTEGER DEFAULT 0, until INTEGER);
+      CREATE TABLE IF NOT EXISTS tries (id TEXT PRIMARY KEY, n INTEGER, until INTEGER);
+      CREATE TABLE IF NOT EXISTS log (n INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, who TEXT, what TEXT);
+      CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);`);
+  }
+  all(q, ...v) { return this.sql.exec(q, ...v).toArray(); }
+  one(q, ...v) { return this.all(q, ...v)[0]; }
+  list(store) { return this.all('SELECT body FROM records WHERE store = ?', store).map((r) => JSON.parse(r.body)); }
+  read(store, id) { const r = this.one('SELECT body FROM records WHERE store = ? AND id = ?', store, id); return r && JSON.parse(r.body); }
+  write(store, item) { this.sql.exec('INSERT OR REPLACE INTO records VALUES (?, ?, ?)', store, item.id, JSON.stringify(item)); }
+  note(who, what) { this.sql.exec('INSERT INTO log (at, who, what) VALUES (?, ?, ?)', Date.now(), who, what); this.sql.exec('DELETE FROM log WHERE n <= (SELECT MAX(n) FROM log) - 2000'); }
+
+  // Counts attempts, so passwords and the setup code cannot be guessed and reports cannot flood in.
+  limit(id, max, minutes) {
+    const now = Date.now(); this.sql.exec('DELETE FROM tries WHERE until < ?', now);
+    const n = (this.one('SELECT n FROM tries WHERE id = ?', id)?.n || 0) + 1;
+    if (n > max) throw new Refused(`Too many attempts. Wait ${minutes} minutes and try again.`, 429);
+    this.sql.exec('INSERT INTO tries VALUES (?, 1, ?) ON CONFLICT (id) DO UPDATE SET n = n + 1', id, now + minutes * 6e4);
+  }
+  async who(request) {
+    const token = request.headers.get('cookie')?.match(new RegExp(`${COOKIE}=([0-9a-f]{64})`))?.[1];
+    if (!token) return null;
+    const s = this.one('SELECT * FROM sessions WHERE id = ? AND until > ?', await sha(token), Date.now()), a = s && this.one('SELECT * FROM accounts WHERE id = ? AND blocked = 0', s.account);
+    return a ? { ...a, session: s.id } : null;
+  }
+  async enter(a) {
+    const token = random(32), days = a.role === 'admin' ? 7 : 30;
+    this.sql.exec('DELETE FROM sessions WHERE until < ?', Date.now());
+    this.sql.exec('INSERT INTO sessions VALUES (?, ?, ?)', await sha(token), a.id, Date.now() + days * DAY);
+    return reply({ me: PUBLIC(a) }, 200, cookie(token, days));
+  }
+
+  async fetch(request) {
+    try { return await this.route(request); } catch (e) {
+      if (e instanceof Refused) return reply({ error: e.message }, e.status);
+      console.error(e); return reply({ error: 'Something went wrong on the server. Nothing was changed.' }, 500);
+    }
+  }
+  async route(request) {
+    const url = new URL(request.url), [, , area, a1, a2] = url.pathname.split('/').map(decodeURIComponent), go = `${request.method} ${area}`;
+    if (go === 'GET photos') return this.photo(a1);
+    const me = await this.who(request), ip = request.headers.get('cf-connecting-ip') || 'local';
+    if (go === 'GET data') return this.data(me);
+    if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) throw new Refused('This request did not come from the Sparefixer site', 403);
+    const admin = () => { if (me?.role !== 'admin') throw new Refused(me ? 'Only the admin can do this' : 'Sign in first', me ? 403 : 401); };
+    if (go === 'POST photos') { if (!me) throw new Refused('Sign in first', 401); if (me.role === 'customer') throw new Refused('A customer account cannot add photos', 403); return this.addPhoto(request, me); }
+    if (go === 'GET log') { admin(); return reply({ log: this.all('SELECT at, who, what FROM log ORDER BY n DESC LIMIT 300') }); }
+
+    const raw = await request.text();
+    if (raw.length > 2e5) throw new Refused('That is too much to save at once', 413);
+    let body = {}; try { if (raw) body = JSON.parse(raw); } catch { throw new Refused('That record is not valid'); }
+    if (!body || typeof body !== 'object') throw new Refused('That record is not valid');
+
+    if (go === 'POST setup') return this.setup(body, ip);
+    if (go === 'POST login') return this.login(body, ip);
+    if (go === 'POST code') return this.sendCode(body, ip);
+    if (go === 'POST verify') return this.verify(body, ip);
+    if (go === 'POST reports') return this.report(body, ip);
+    if (!me) throw new Refused('Sign in first', 401);
+    if (go === 'POST logout') { this.sql.exec('DELETE FROM sessions WHERE id = ?', me.session); return reply({}, 200, cookie('', 0)); }
+    if (go === 'POST password') {
+      if (!me.hash) throw new Refused('This account signs in with a code, not a password');
+      this.limit('password ' + me.id, 10, 15); checkPassword(body.password);
+      if (!same(await scramble(String(body.old || ''), me.hash.split('$')[0]), me.hash)) throw new Refused('Your current password is not right');
+      this.setPassword(me.id, await scramble(body.password), me.session); this.note(me.name, 'changed their password'); return reply({});
+    }
+    if (go === 'PUT me') {
+      // A customer's number is how they sign in, so only the name can change.
+      const f = cleanAccount({ ...me, name: body.name, phone: body.phone, ...(me.role === 'customer' && { phone: me.phone, email: 'x@x.in', role: 'seller' }) }, me);
+      this.freePhone(f.phone, me); this.sql.exec('UPDATE accounts SET name = ?, phone = ? WHERE id = ?', f.name, f.phone, me.id); return reply({});
+    }
+    if (area === 'records') return request.method === 'PUT' ? this.save(a1, a2, body, me) : request.method === 'DELETE' ? this.remove(a1, a2, me) : reply({ error: 'Not found' }, 404);
+    if (area === 'accounts') { admin(); return this.accounts(request.method, a1, body, me); }
+    return reply({ error: 'Not found' }, 404);
+  }
+
+  // shortcut: sends every shop and product to every visitor, fetch them page by page once there are a few thousand
+  data(me) {
+    const boss = me?.role === 'admin', seen = visible({ shops: this.list('shops'), products: this.list('products') }, me);
+    return reply({ app: 'sparefixer', me: me && PUBLIC(me), setup: this.one("SELECT v FROM meta WHERE k = 'setup'")?.v !== SETUP, sms: !!this.env.SMS_KEY, ...seen, overrides: this.list('overrides'), settings: this.read('settings', 'site') || null, ...(boss && { reports: this.list('reports'), accounts: this.all('SELECT * FROM accounts ORDER BY at').map(PUBLIC) }) });
+  }
+
+  // ---- Accounts ----
+  async setup(b, ip) {
+    this.limit('setup ' + ip, 10, 60);
+    if (this.one("SELECT v FROM meta WHERE k = 'setup'")?.v === SETUP) throw new Refused('The admin account already exists. Sign in instead.', 403);
+    if (!same(await sha(String(b.code || '').trim().toUpperCase()), SETUP)) throw new Refused('That setup code is not right', 403);
+    const f = cleanAccount({ ...b, role: 'admin' }), hash = await scramble(b.password), old = this.one('SELECT id FROM accounts WHERE email = ?', f.email), id = old?.id || 'acc-' + random(8);
+    this.sql.exec('INSERT OR REPLACE INTO accounts VALUES (?, ?, ?, ?, ?, ?, 0, ?)', id, f.email, f.name, f.phone, 'admin', hash, Date.now());
+    this.sql.exec('DELETE FROM sessions WHERE account = ?', id);
+    this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('setup', ?)", SETUP); this.note(f.name, 'set up the admin account');
+    return this.enter(this.one('SELECT * FROM accounts WHERE id = ?', id));
+  }
+  async login(b, ip) {
+    const email = String(b.email || '').trim().toLowerCase().slice(0, 120), a = this.one('SELECT * FROM accounts WHERE email = ?', email);
+    this.limit('ip ' + ip, 40, 15); this.limit(`login ${ip} ${email}`, 6, 15);
+    // The same work is done for an unknown email, so the answer does not tell which emails exist.
+    const hash = await scramble(String(b.password || '').slice(0, 200), a?.hash.split('$')[0]);
+    if (!a || !same(hash, a.hash)) throw new Refused('That email and password do not match', 401);
+    if (a.blocked) throw new Refused('This account is blocked. Contact Sparefixer.', 403);
+    this.sql.exec('DELETE FROM tries WHERE id = ?', `login ${ip} ${email}`);
+    return this.enter(a);
+  }
+  // ---- Sign-in with a code by SMS, for customers and shop owners. The admin always needs the password. ----
+  byPhone(role, phone) { return this.one(`SELECT * FROM accounts WHERE phone = ? AND ${role === 'customer' ? "role = 'customer'" : "role NOT IN ('customer', 'admin')"}`, phone); }
+  freePhone(phone, me) {
+    if (phone && me?.role !== 'customer' && this.one("SELECT id FROM accounts WHERE phone = ? AND role != 'customer' AND id != ?", phone, me?.id || '')) throw new Refused('Another account already uses this mobile number');
+  }
+  // shortcut: limits per number, per visitor and per day protect the SMS balance, add Cloudflare Turnstile if bots still use it up
+  async sendCode(b, ip) {
+    if (!this.env.SMS_KEY) throw new Refused('Sign-in by SMS is not switched on yet', 503);
+    const role = b.role === 'customer' ? 'customer' : 'seller', phone = mobile(b.phone), a = this.byPhone(role, phone);
+    this.limit('sms ip ' + ip, 10, 60); this.limit('sms ' + phone, 4, 30);
+    if (role === 'seller' && !a) throw new Refused('No shop account uses this number. Contact Sparefixer to get one.', 404);
+    if (a?.blocked) throw new Refused('This account is blocked. Contact Sparefixer.', 403);
+    this.limit('sms today', 300, 1440);
+    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'), salt = random(8);
+    this.sql.exec('INSERT OR REPLACE INTO codes VALUES (?, ?, 0, ?)', role + phone, salt + '$' + (await sha(salt + code)), Date.now() + 6e5);
+    const sent = await fetch(this.env.SMS_URL || 'https://api.startmessaging.com/otp/send', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': this.env.SMS_KEY }, body: JSON.stringify({ phoneNumber: '+91' + phone, variables: { otp: code, appName: 'Sparefixer' } }), signal: AbortSignal.timeout(15000) }).catch((e) => ({ ok: false, status: e.name }));
+    if (!sent.ok) { console.error('SMS service answered', sent.status); this.sql.exec('DELETE FROM codes WHERE id = ?', role + phone); throw new Refused('The SMS could not be sent. Try again in a minute.', 502); }
+    return reply({});
+  }
+  async verify(b, ip) {
+    this.limit('verify ' + ip, 40, 15);
+    const role = b.role === 'customer' ? 'customer' : 'seller', phone = mobile(b.phone), id = role + phone;
+    this.sql.exec('DELETE FROM codes WHERE until < ? OR n >= 5', Date.now());
+    // Counted before it is compared, so guesses sent at the same moment cannot slip past the limit of five.
+    const c = this.one('UPDATE codes SET n = n + 1 WHERE id = ? RETURNING *', id);
+    if (!c) throw new Refused('That code has run out. Ask for a new one.', 410);
+    const [salt, hash] = c.code.split('$');
+    if (!same(await sha(salt + String(b.code || '').slice(0, 10)), hash)) throw new Refused(c.n < 5 ? `Wrong code. ${5 - c.n} ${c.n === 4 ? 'try' : 'tries'} left.` : 'Wrong code. Ask for a new one.', 401);
+    if (!this.one('DELETE FROM codes WHERE id = ? RETURNING id', id)) throw new Refused('That code was already used. Ask for a new one.', 410);
+    let a = this.byPhone(role, phone);
+    if (!a && role === 'customer') {
+      const name = 'Customer ' + phone.slice(-4);
+      this.sql.exec("INSERT INTO accounts VALUES (?, NULL, ?, ?, 'customer', NULL, 0, ?)", 'acc-' + random(8), name, phone, Date.now()); this.note(name, 'joined as a customer');
+      a = this.byPhone(role, phone);
+    }
+    if (!a || a.blocked) throw new Refused('This account cannot sign in. Contact Sparefixer.', 403);
+    return this.enter(a);
+  }
+  setPassword(id, hash, keep = '') { this.sql.exec('UPDATE accounts SET hash = ? WHERE id = ?', hash, id); this.sql.exec('DELETE FROM sessions WHERE account = ? AND id != ?', id, keep); }
+  async accounts(method, id, b, me) {
+    const old = id && this.one('SELECT * FROM accounts WHERE id = ?', id);
+    if (id && !old) throw new Refused('That account no longer exists', 404);
+    if (method === 'DELETE' && old) {
+      if (id === me.id) throw new Refused('You cannot delete your own account');
+      // Its shops stay, and move to the admin.
+      for (const s of ['shops', 'products']) for (const x of this.list(s)) if (x.sellerId === id) this.write(s, { ...x, sellerId: me.id });
+      this.sql.exec('DELETE FROM sessions WHERE account = ?', id); this.sql.exec('DELETE FROM accounts WHERE id = ?', id); this.note(me.name, `deleted the account of ${old.name}`); return reply({});
+    }
+    if (method !== 'POST' && !(method === 'PUT' && old)) return reply({ error: 'Not found' }, 404);
+    if (old?.role === 'customer') throw new Refused('Customers change their own details');
+    const f = cleanAccount(b, old), blocked = b.blocked === true; this.freePhone(f.phone, old);
+    if (old?.id === me.id && (f.role !== 'admin' || blocked)) throw new Refused('You cannot block yourself or stop being the admin');
+    if (this.one('SELECT id FROM accounts WHERE email = ? AND id != ?', f.email, id || '')) throw new Refused('Another account already uses this email');
+    const hash = b.password ? await scramble(b.password) : null, key = old?.id || 'acc-' + random(8);
+    if (old) this.sql.exec('UPDATE accounts SET email = ?, name = ?, phone = ?, role = ?, blocked = ? WHERE id = ?', f.email, f.name, f.phone, f.role, +blocked, key);
+    else this.sql.exec('INSERT INTO accounts VALUES (?, ?, ?, ?, ?, ?, 0, ?)', key, f.email, f.name, f.phone, f.role, hash, Date.now());
+    if (old && hash) this.setPassword(key, hash, me.id === key ? me.session : '');
+    if (blocked) this.sql.exec('DELETE FROM sessions WHERE account = ?', key);
+    this.note(me.name, old ? `${blocked && !old.blocked ? 'blocked' : !blocked && old.blocked ? 'unblocked' : hash ? 'set a new password for' : 'edited'} the account of ${f.name}` : `added an account for ${f.name}`);
+    return reply({ account: PUBLIC(this.one('SELECT * FROM accounts WHERE id = ?', key)) });
+  }
+
+  // ---- Shops, products, the admin's edits and settings ----
+  save(store, id, body, me) {
+    if (store === 'reports') throw new Refused('Nothing is saved there', 404);
+    const old = this.read(store, id), item = clean(store, id, body, me, old, store === 'products' && this.read('shops', body.shopId));
+    if (store === 'shops' && !this.one('SELECT id FROM accounts WHERE id = ?', item.sellerId)) item.sellerId = me.id;
+    this.write(store, item); if (old) this.tidy(old);
+    if (store === 'shops' && old && old.sellerId !== item.sellerId) for (const p of this.list('products')) if (p.shopId === id) this.write('products', { ...p, sellerId: item.sellerId });
+    const name = item.name || item.vehicle?.m || item.fields?.name || id;
+    this.note(me.name, store === 'settings' ? 'changed the website settings' : store === 'overrides' ? `edited the catalogue: ${name}` : `${old ? (item.hidden !== !!old.hidden ? (item.hidden ? 'hid' : 'showed') : 'edited') : 'added'} the ${store === 'shops' ? 'shop' : 'part'} ${name}`);
+    return reply({ item });
+  }
+  remove(store, id, me) {
+    const old = this.read(store, id);
+    if (!old) return reply({});
+    if (me.role !== 'admin' && !(['shops', 'products'].includes(store) && old.sellerId === me.id)) throw new Refused('This belongs to another account', 403);
+    this.sql.exec('DELETE FROM records WHERE store = ? AND id = ?', store, id);
+    this.tidy(old);
+    if (store === 'shops') for (const p of this.list('products')) if (p.shopId === id) { this.sql.exec("DELETE FROM records WHERE store = 'products' AND id = ?", p.id); this.tidy(p); }
+    this.note(me.name, store === 'reports' ? `closed a report about ${old.label}` : `deleted ${old.name || old.vehicle?.m || old.fields?.name || id}`);
+    return reply({});
+  }
+  // Any visitor can report a part or a shop. The admin reads and closes reports.
+  report(b, ip) {
+    this.limit('report ' + ip, 5, 60);
+    const cut = (v, n) => String(v || '').trim().slice(0, n), item = { id: 'report-' + random(8), kind: b.kind === 'shop' ? 'shop' : 'product', ref: cut(b.ref, 80), label: cut(b.label, 200), reason: cut(b.reason, 80), text: cut(b.text, 1000), by: cut(b.by, 80) || 'A visitor', at: Date.now() };
+    if (!isId(item.ref) || !item.text) throw new Refused('Tell us what is wrong');
+    if (this.one("SELECT COUNT(*) AS n FROM records WHERE store = 'reports'").n >= 500) throw new Refused('Reports are full right now. Please call or email us.', 429);
+    this.write('reports', item); return reply({ item });
+  }
+
+  // ---- Photos ----
+  // Deletes the photos of an old record that nothing uses any more.
+  // shortcut: a photo uploaded in a form that is never saved stays, clear those by age if the free 1 GB fills up
+  tidy(old) { for (const id of JSON.stringify(old).match(/web-[0-9a-f]{24}/g) || []) this.sql.exec('DELETE FROM photos WHERE id = ? AND NOT EXISTS (SELECT 1 FROM records WHERE instr(body, ?))', id, id); }
+  async addPhoto(request, me) {
+    this.limit('photo ' + me.id, 300, 60);
+    const type = request.headers.get('content-type'), body = await request.arrayBuffer();
+    if (!['image/webp', 'image/jpeg', 'image/png'].includes(type)) throw new Refused('Choose a JPG, PNG or WebP photo');
+    if (!body.byteLength || body.byteLength > 1.5e6) throw new Refused('That photo is too big', 413);
+    const id = 'web-' + random(12); this.sql.exec('INSERT INTO photos VALUES (?, ?, ?, ?, ?)', id, type, body, me.id, Date.now());
+    return reply({ id });
+  }
+  photo(id) {
+    const p = this.one('SELECT type, body FROM photos WHERE id = ?', id || '');
+    if (!p) return reply({ error: 'Not found' }, 404);
+    return new Response(p.body, { headers: { 'content-type': p.type, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } });
+  }
+}

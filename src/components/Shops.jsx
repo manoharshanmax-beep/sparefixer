@@ -34,13 +34,13 @@ const ICON = { parts: Cog, mechanic: Wrench, service: Warehouse, tyres: LifeBuoy
 
 // One place in a list. The whole row opens the map; the buttons beside it do not.
 export function ShopRow({ shop: s, to, onOpen }) {
-  const save = useSaveShop(), I = ICON[s.groups[0]] || Cog;
+  const save = useSaveShop(), { online } = useStore(), I = ICON[s.groups[0]] || Cog;
   return (
     <article className="shop-row" id={'row-' + s.id}>
       <span className={`shop-ico ${s.listing ? '' : 'ours'}`}>{s.cover ? <Stored id={s.cover} alt="" missing={<I size={22} aria-hidden="true" />} /> : <I size={22} aria-hidden="true" />}</span>
       <div className="shop-text"><h3><Link className="cover-link" to={to} state={{ shop: s }} onClick={onOpen}>{s.name}<span className="sr">, show on map</span></Link></h3>
         <p className="small soft">{kindLabel(s)}</p>{(s.address || s.city) && <p className="small soft">{[s.address, s.city].filter(Boolean).join(', ')}</p>}
-        <p className="row-s small" style={{ flexWrap: 'wrap', marginTop: 6 }}>{s.listing ? <span className="faint">Public listing</span> : <span className="tag warn">Sparefixer demo shop</span>}{!s.listing || s.hours ? <OpenState shop={s} /> : null}</p>
+        <p className="row-s small" style={{ flexWrap: 'wrap', marginTop: 6 }}>{s.listing ? <span className="faint">Public listing</span> : online ? <span className="tag ok">On Sparefixer</span> : <span className="tag warn">Sparefixer demo shop</span>}{!s.listing || s.hours ? <OpenState shop={s} /> : null}</p>
         <div className="acts">{!s.listing && <Link className="link" to={`/shops/${s.slug}`}>Visit shop page</Link>}{s.phone && <a className="link" href={telOf(s.phone)}><Phone size={15} />Call</a>}<a className="link" href={directionsUrl(s.point)} target="_blank" rel="noopener noreferrer"><Navigation size={15} />Directions</a><button className="link" aria-pressed={save.isSaved(s.id)} onClick={() => save.flip(s)}><Bookmark size={15} fill={save.isSaved(s.id) ? 'currentColor' : 'none'} />{save.isSaved(s.id) ? 'Saved' : 'Save'}</button></div></div>
       {s.metres != null && <span className="shop-km num" title="Straight-line distance">{distanceText(s.metres)}</span>}
     </article>

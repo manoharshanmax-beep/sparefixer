@@ -6,6 +6,9 @@ import './styles/app.css';
 import { StoreProvider } from './context/Store.jsx';
 import App from './App.jsx';
 
+// Accounts and sign-in belong to one address.
+if (location.hostname === 'www.sparefixer.com') location.replace('https://sparefixer.com' + location.pathname + location.search + location.hash);
+
 // Links from the old site used #/shop style addresses.
 const OLD = { shop: '/products', sellers: '/shops', workshops: '/mechanics', blog: '/guides', sell: '/sell', wishlist: '/wishlist', about: '/about', track: '/account/orders', cart: '/cart', compare: '/compare', admin: '/admin', seller: '/seller', account: '/account' };
 const old = location.hash.match(/^#\/([a-z]+)/);

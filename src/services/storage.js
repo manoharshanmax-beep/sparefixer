@@ -1,5 +1,6 @@
-// The only file that touches browser storage. To add a backend later,
-// keep these function names and replace what is inside them with API calls.
+// The only file that saves anything. Shops, products, the admin's edits and photos go to the Sparefixer
+// server (worker/) when the site runs on it. Orders, carts and customer accounts stay in this browser.
+// A copy without the server, like `npm run dev`, keeps everything in this browser.
 const PREFIX = 'sparefixer:';
 
 export function load(key, fallback) {
@@ -31,10 +32,44 @@ async function run(store, mode, action) {
     tx.onerror = tx.onabort = fail;
   });
 }
-export const all = (store) => run(store, 'readonly', (s) => s.getAll());
+// What this browser holds itself.
+export const local = {
+  all: (store) => run(store, 'readonly', (s) => s.getAll()),
+  put: (store, item) => run(store, 'readwrite', (s) => s.put(item)).then(() => item),
+  remove: (store, id) => run(store, 'readwrite', (s) => s.delete(id)),
+};
 export const get = (store, id) => run(store, 'readonly', (s) => s.get(id));
-export const put = (store, item) => run(store, 'readwrite', (s) => s.put(item)).then(() => item);
-export const remove = (store, id) => run(store, 'readwrite', (s) => s.delete(id));
+
+// ---- The server ----
+export const server = { on: false, me: null };
+const ONLINE = ['shops', 'products', 'overrides', 'reports'];
+export async function api(method, path, body) {
+  const file = body instanceof Blob;
+  const answer = await fetch('/api/' + path, { method, body: file ? body : body && JSON.stringify(body), headers: body && { 'content-type': file ? body.type : 'application/json' }, signal: AbortSignal.timeout(30000) })
+    .catch(() => { throw Error('No connection to Sparefixer. Check your internet and try again.'); });
+  const data = await answer.json().catch(() => null);
+  if (!answer.ok || !data) throw Object.assign(Error(data?.error || 'Sparefixer is not answering. Try again in a minute.'), { status: answer.status, missing: !data && (answer.ok || answer.status === 404) });
+  return data;
+}
+let loading;
+// Everything the visitor may see, or null when this copy of the site has no server.
+export const fromServer = (again) => (loading = (!again && loading) || api('GET', 'data').then((d) => { Object.assign(server, { on: true, me: d.me }); return d; }, (e) => {
+  if (e.missing) return null;
+  server.on = true;
+  return { down: e.message };
+}));
+
+export async function all(store) { const web = await fromServer(); return web && ONLINE.includes(store) ? web[store] || [] : local.all(store); }
+export async function put(store, item) {
+  await fromServer();
+  if (!server.on || !ONLINE.includes(store)) return local.put(store, item);
+  return (await (store === 'reports' ? api('POST', store, item) : api('PUT', `records/${store}/${encodeURIComponent(item.id)}`, item))).item;
+}
+export async function remove(store, id) {
+  await fromServer();
+  if (server.on && ONLINE.includes(store)) return api('DELETE', `records/${store}/${encodeURIComponent(id)}`);
+  return local.remove(store, id); // the server clears its own unused photos
+}
 
 export const newId = (prefix) => `${prefix}-${crypto.randomUUID ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10)}`;
 
@@ -47,6 +82,11 @@ export async function savePhoto(file, maxSide = 1280) {
   canvas.width = Math.round(image.width * scale);
   canvas.height = Math.round(image.height * scale);
   canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise((done) => canvas.toBlob(done, 'image/webp', 0.82));
-  return (await put('photos', { id: newId('photo'), blob })).id;
+  let blob = await new Promise((done) => canvas.toBlob(done, 'image/webp', 0.82));
+  if (blob.type !== 'image/webp') { // Safari cannot write WebP and would hand back a huge PNG
+    const c = canvas.getContext('2d');
+    c.globalCompositeOperation = 'destination-over'; c.fillStyle = '#fff'; c.fillRect(0, 0, canvas.width, canvas.height);
+    blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.82));
+  }
+  return (server.me && server.me.role !== 'customer' ? await api('POST', 'photos', blob) : await local.put('photos', { id: newId('photo'), blob })).id;
 }

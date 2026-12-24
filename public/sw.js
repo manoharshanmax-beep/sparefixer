@@ -1,5 +1,5 @@
 // Caches the app's own public files only. Accounts, orders and addresses are never sent here.
-const CACHE = 'sparefixer-v5', IMAGES = 'sparefixer-images-v5', MAX_IMAGES = 300;
+const CACHE = 'sparefixer-v6', IMAGES = 'sparefixer-images-v6', MAX_IMAGES = 300;
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/offline.html', '/manifest.json', '/images/icons/icon.svg'])).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => ![CACHE, IMAGES].includes(k)).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 

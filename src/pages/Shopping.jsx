@@ -118,7 +118,7 @@ export function Checkout() {
     order.total = order.lines.reduce((n, l) => n + l.price * l.qty, 0) + fee;
     try {
       await put('orders', order);
-      for (const l of lines) if (l.product.stock != null && l.product.sellerId) { const { shop, ...record } = l.product; await put('products', { ...record, stock: record.stock - l.qty }); }
+      if (!s.online) for (const l of lines) if (l.product.stock != null && l.product.sellerId) { const { shop, ...record } = l.product; await put('products', { ...record, stock: record.stock - l.qty }); }
       await notify(account.id, `Demo order ${order.id} placed`, `/account/orders/${order.id}`);
       for (const id of new Set(order.lines.map((l) => l.sellerId).filter(Boolean))) await notify(id, `New demo order ${order.id} from ${account.name}`, '/seller/orders');
       if (now) { sessionStorage.removeItem('sparefixer:buynow'); } else update((d) => ({ cart: d.cart.filter((c) => !lines.some((l) => l.key === c.key)) }));
@@ -126,7 +126,7 @@ export function Checkout() {
     } catch (e) { setProblem(e.message); setBusy(false); }
   };
   return (
-    <div className="wrap page stack-l"><div><h1>Checkout</h1><p className="soft">Ordering as {account.name}, {account.email}</p></div>
+    <div className="wrap page stack-l"><div><h1>Checkout</h1><p className="soft">Ordering as {account.name}, {account.email || account.phone}</p></div>
       <div className="two">
         <div className="stack">
           <section className="sheet stack"><div className="between"><h2>Deliver to</h2>{data.addresses.length > 0 && !adding && <button className="link" onClick={() => setAdding(true)}>Add new address</button>}</div>

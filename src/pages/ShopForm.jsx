@@ -23,17 +23,18 @@ const RULES = {
 const BLANK = { owner: '', name: '', kinds: [], about: '', phone: '', email: '', gst: '', logo: '', photos: [], cover: '', opens: '09:00', closes: '20:00', days: DAYS.slice(0, 6), services: [], types: [], brands: '', parts: '', address: '', landmark: '', city: '', district: '', state: 'Tamil Nadu', pin: '', point: null };
 
 export default function ShopForm() {
-  const { id } = useParams(), { shops, account, ready } = useStore();
-  const shop = id && shops.find((s) => s.id === id && s.sellerId === account.id);
+  const params = useParams(), id = params.id === 'new' ? '' : params.id, { shops, account, ready } = useStore(), boss = account.role === 'admin';
+  const shop = id && shops.find((s) => s.id === id && (boss || s.sellerId === account.id));
   useSeo(id ? 'Edit shop' : 'Add my shop', '', { index: false });
   if (!ready) return <Loading />;
-  if (id && !shop) return <NotFound title="We could not find that shop" text="It may belong to another seller account." to="/seller/shops" action="My shops" />;
+  if (id && !shop) return <NotFound title="We could not find that shop" text="It may belong to another seller account." to={boss ? '/admin/shops' : '/seller/shops'} action={boss ? 'All shops' : 'My shops'} />;
   return <Form key={id || 'new'} shop={shop} />;
 }
 function Form({ shop }) {
-  const { account, put, notify, toast } = useStore(), nav = useNavigate(), [q] = useSearchParams();
+  const { account, accounts, put, notify, toast, online } = useStore(), nav = useNavigate(), [q] = useSearchParams();
+  const boss = account.role === 'admin', back = boss ? '/admin/shops' : '/seller/shops';
   const [step, setStep] = useState(Math.min(4, +q.get('step') || 0)), [busy, setBusy] = useState(''), [note, setNote] = useState(null), [center, setCenter] = useState(shop?.point || { lat: 10.8, lng: 78.4 });
-  const form = useForm(shop ? { ...BLANK, ...shop } : { ...BLANK, owner: account.name, email: account.email, phone: account.phone || '' }, RULES);
+  const form = useForm(shop ? { ...BLANK, ...shop } : { ...BLANK, sellerId: q.get('owner') || account.id, ...(!boss && { owner: account.name, email: account.email, phone: account.phone || '' }) }, RULES);
   const v = form.values;
   const flip = (name, x) => form.set(name, v[name].includes(x) ? v[name].filter((y) => y !== x) : [...v[name], x]);
   const chips = (name, list) => <div className="chips">{list.map(([val, label]) => <label key={val} className="chip"><input type="checkbox" name={name} checked={v[name].includes(val)} onChange={() => flip(name, val)} />{label}</label>)}</div>;
@@ -60,17 +61,17 @@ function Form({ shop }) {
     for (let i = 0; i < 4; i++) if (!form.check(FIELDS[i])) { setStep(i); return; }
     setBusy('save');
     const id = shop?.id || newId('shop');
-    const record = { ...shop, ...v, id, name: v.name.trim(), gst: v.gst.trim().toUpperCase(), slug: `${slug(v.name)}-${id.slice(5)}`, sellerId: account.id, groups: [...new Set(v.kinds.map((k) => SHOP_KINDS.find((x) => x.id === k).group))], at: shop?.at || Date.now() };
-    try { await put('shops', record); if (!shop) await notify(account.id, `${record.name} is live in this browser`, `/shops/${record.slug}`); toast(shop ? 'Shop updated' : 'Shop published'); nav(shop ? '/seller/shops' : `/shops/${record.slug}?new=1`); } catch (e) { setNote(['bad', e.message]); setBusy(''); }
+    const record = { ...shop, ...v, id, name: v.name.trim(), gst: v.gst.trim().toUpperCase(), slug: `${slug(v.name)}-${id.slice(5)}`, sellerId: boss ? v.sellerId : account.id, groups: [...new Set(v.kinds.map((k) => SHOP_KINDS.find((x) => x.id === k).group))], at: shop?.at || Date.now() };
+    try { await put('shops', record); if (!shop) await notify(record.sellerId, `${record.name} is live${online ? '' : ' in this browser'}`, `/shops/${record.slug}`); toast(shop ? 'Shop updated' : 'Shop published'); nav(shop ? back : `/shops/${record.slug}?new=1`); } catch (e) { setNote(['bad', e.message]); setBusy(''); }
   };
   return (
-    <div className="stack"><h1>{shop ? `Edit ${shop.name}` : 'Add my shop'}</h1>
+    <div className="stack"><h1>{shop ? `Edit ${shop.name}` : boss ? 'Add a shop' : 'Add my shop'}</h1>
       <ol className="chips" aria-label="Progress">{STEPS.map((s, i) => <li key={s}><button className="chip" aria-current={i === step ? 'step' : undefined} onClick={() => go(i)}>{i + 1}. {s}</button></li>)}</ol>
       <div className="sheet form">
-        {step === 0 && <><div className="cols"><Field label="Owner name" name="owner" form={form} autoComplete="name" /><Field label="Shop name" name="name" form={form} /></div>
+        {step === 0 && <>{boss && <Field label="Account that looks after this shop" name="sellerId" as="select" form={form} hint="Its owner can sign in and change the shop, parts, prices and photos. You can always change everything.">{accounts.filter((a) => a.role !== 'customer').map((a) => <option key={a.id} value={a.id}>{a.id === account.id ? `${a.name} (you)` : `${a.name}, ${a.email}`}</option>)}</Field>}<div className="cols"><Field label="Owner name" name="owner" form={form} autoComplete="name" /><Field label="Shop name" name="name" form={form} /></div>
           <fieldset className="stack-s"><legend className="legend" style={{ marginBottom: 8 }}>Shop category</legend>{chips('kinds', SHOP_KINDS.map((k) => [k.id, k.label]))}{err('kinds')}</fieldset>
           <Field label="About the shop" name="about" as="textarea" form={form} hint="What you repair or sell, and what you are known for." />
-          <div className="cols"><Field label="Mobile number" name="phone" type="tel" form={form} autoComplete="tel" /><Field label="Business email (optional)" name="email" type="email" form={form} /><Field label="GST number (optional)" name="gst" form={form} hint="Not checked in this demo." /></div></>}
+          <div className="cols"><Field label="Mobile number" name="phone" type="tel" form={form} autoComplete="tel" /><Field label="Business email (optional)" name="email" type="email" form={form} /><Field label="GST number (optional)" name="gst" form={form} hint={online ? 'Only you and Sparefixer see this.' : 'Not checked in this demo.'} /></div></>}
         {step === 1 && <><div className="stack-s"><h2>Shop photos</h2><p className="soft">Start with the shop front, so customers recognise it from the road.</p><PhotoUpload photos={v.photos} cover={v.cover} onCover={(c) => form.set('cover', c)} onChange={(photos, cover) => form.setValues((s) => ({ ...s, photos, cover: cover || '' }))} label="shop photo" /></div>
           <div className="stack-s"><h2>Logo (optional)</h2><PhotoUpload max={1} photos={v.logo ? [v.logo] : []} onChange={([logo]) => form.set('logo', logo || '')} label="logo" /></div></>}
         {step === 2 && <><div className="cols"><Field label="Opens at" name="opens" type="time" form={form} /><Field label="Closes at" name="closes" type="time" form={form} hint="Use the same time for both if you never close." /></div>
@@ -82,8 +83,8 @@ function Form({ shop }) {
           {note && <Note kind={note[0]}>{note[1]}</Note>}<div style={{ height: 340, borderRadius: 6, overflow: 'hidden' }}><MapView center={center} zoom={v.point ? 16 : 7} pickable pin={v.point} onPin={(p) => form.set('point', p)} /></div>{v.point ? <p className="small soft num">Pin at {v.point.lat.toFixed(6)}, {v.point.lng.toFixed(6)}</p> : <p className="small soft">Tap the map to place the pin.</p>}{err('point')}
           <Field label="Address" name="address" form={form} autoComplete="street-address" /><div className="cols"><Field label="Landmark (optional)" name="landmark" form={form} /><Field label="Town or city" name="city" form={form} /><Field label="District (optional)" name="district" form={form} /></div><div className="cols"><Field label="State" name="state" as="select" form={form}>{STATES.map((s) => <option key={s}>{s}</option>)}</Field><Field label="PIN code" name="pin" form={form} inputMode="numeric" maxLength={6} /></div></>}
         {step === 4 && <><div className="row" style={{ alignItems: 'start' }}><div className="photo cover" style={{ width: 200, aspectRatio: 1.5 }}><Stored id={v.cover} alt="Cover" missing="No photo added" /></div><div><h2>{v.name}</h2><p className="soft">{v.kinds.map((k) => SHOP_KINDS.find((x) => x.id === k).label).join(', ')}</p><p>{v.address}, {v.city}, {v.state} {v.pin}</p><p>{v.phone}</p><p className="soft">{v.days.join(', ')}, {clock(v.opens)} to {clock(v.closes)}</p></div></div>
-          {!v.photos.length && <Note kind="warn">Shops with a photo of the front are easier to find. You can add one later.</Note>}<Note>Your shop will appear in Shops, search and Sparefixer Maps for every demo account in this browser. Other devices will see it once the backend is added.</Note>{note?.[0] === 'bad' && <Note kind="bad">{note[1]}</Note>}</>}
-        <div className="between"><span>{step > 0 ? <button className="btn quiet" onClick={() => go(step - 1)}>Back</button> : <Link className="btn quiet" to="/seller/shops">Cancel</Link>}</span>{step < 4 ? <button className="btn" onClick={() => go(step + 1)}>Continue</button> : <button className="btn" disabled={busy === 'save'} onClick={publish}>{shop ? 'Save changes' : 'Publish my shop'}</button>}</div>
+          {!v.photos.length && <Note kind="warn">Shops with a photo of the front are easier to find. You can add one later.</Note>}<Note>{online ? 'The shop will appear in Shops, search and Sparefixer Maps for everyone, on every phone and computer. Its name, address, phone, email and photos are public.' : 'Your shop will appear in Shops, search and Sparefixer Maps for every demo account in this browser. Other devices will not see it.'}</Note>{note?.[0] === 'bad' && <Note kind="bad">{note[1]}</Note>}</>}
+        <div className="between"><span>{step > 0 ? <button className="btn quiet" onClick={() => go(step - 1)}>Back</button> : <Link className="btn quiet" to={back}>Cancel</Link>}</span>{step < 4 ? <button className="btn" onClick={() => go(step + 1)}>Continue</button> : <button className="btn" disabled={busy === 'save'} onClick={publish}>{shop ? 'Save changes' : boss ? 'Publish shop' : 'Publish my shop'}</button>}</div>
       </div></div>
   );
 }

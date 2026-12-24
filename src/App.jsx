@@ -40,7 +40,7 @@ const ROUTES = (
       <Route path="order-confirmed/:id" element={page(shopping, 'Confirmed')} />
 
       <Route path="login" element={page(account, 'Login')} />
-      <Route path="register" element={page(account, 'Register')} />
+      <Route path="register" element={page(account, 'Login')} />
       <Route path="notifications" element={page(account, 'Notifications')} />
       <Route path="account" element={page(account, 'AccountLayout')}>
         <Route index element={page(account, 'Profile')} />
@@ -67,7 +67,7 @@ const ROUTES = (
         <Route path="analytics" element={page(seller, 'Analytics')} />
         <Route path="settings" element={page(seller, 'SellerSettings')} />
       </Route>
-      <Route path="admin/:tab?" element={page(() => import('./pages/Admin.jsx'), 'default')} />
+      <Route path="admin/:tab?/:id?" element={page(() => import('./pages/Admin.jsx'), 'default')} />
 
       <Route path="about" element={page(info, 'About')} />
       <Route path="contact" element={page(info, 'Contact')} />

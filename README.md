@@ -1,6 +1,6 @@
 # Sparefixer
 
-Frontend for sparefixer.com: find spare parts by vehicle, compare them, find shops and mechanics nearby, and run a shop. Built with React and Vite. There is no server. Accounts, orders and shops are demonstrations kept in the visitor's own browser.
+Frontend for sparefixer.com: find spare parts by vehicle, compare them, find shops and mechanics nearby, and run a shop. Built with React and Vite, with a small server in `worker/` that keeps shops, parts, photos and accounts. Orders and payments are still a demo kept in the visitor's own browser, and so are customer accounts until codes by SMS are switched on.
 
 ## Run it
 
@@ -13,22 +13,45 @@ npm test          # checks fit, price, search and import rules
 npm run build     # makes the finished site in dist/
 npm run preview   # opens the finished site at http://localhost:4173
 npm run coverage  # rewrites COVERAGE.md
+npx wrangler dev  # the site with its server and an empty test database, at http://localhost:8787
 ```
+
+`npm run dev` and `npm run preview` have no server. There the site falls back to demo accounts and shops in your browser.
 
 ## Put it online
 
 The site must be **built** first. Publishing the source folder as it is will show a blank page.
 
-- **Cloudflare (runs sparefixer.com):** Cloudflare Workers builds and publishes every push to `main` by itself. Settings are in `wrangler.jsonc`.
+- **Cloudflare (runs sparefixer.com):** Cloudflare Workers builds and publishes every push to `main` by itself. Settings are in `wrangler.jsonc`. The database is made by Cloudflare on the first publish and stays when you publish again.
 - **GitHub Pages (a second copy):** in the repository's Settings, Pages, Source is **GitHub Actions**, and `.github/workflows/pages.yml` publishes every push to `main`.
 - **Vercel:** import the repository. `vercel.json` has the settings.
 
 Location only works on HTTPS or on localhost.
 
+Going back to a version from before the server needs an extra step: Cloudflare refuses a publish that drops the database class, to protect the data.
+
+## The admin
+
+Open `/admin` on sparefixer.com. The first time, it asks for the setup code and lets you choose your email and password. The code works once and is not in this project, only its fingerprint in `worker/setup.js`. Lost the admin password? The top of that file says what to do.
+
+- Admin, Accounts: add, edit, block or remove shop owners and other admins. They sign in at `/sell`.
+- Admin, Shops: add, edit, hide or delete any shop, and open its parts and prices.
+- Admin, Activity: who changed what. Admin, Import and export: download a backup.
+
+## Sign-in with a code by SMS
+
+The sign-in window (`src/components/LoginDialog.jsx`, the code form is `Otp.jsx`) asks who you are: customer, seller or admin. Until an SMS service is connected, customers get a demo code on the screen and sellers use email and password. To send real codes:
+
+1. Make an account at [StartMessaging](https://startmessaging.com), add money and create an API key.
+2. In Cloudflare open the Worker that runs sparefixer.com, then Settings, Variables and Secrets, and add a **Secret** named `SMS_KEY` with that key. Never put the key in this project.
+
+That is all: customers then have real accounts, and sellers can use the mobile number on their account. The admin always needs the password. Another service can be used by changing the one `fetch` in `sendCode` in `worker/index.js`. A number gets at most 4 codes in 30 minutes, a visitor 10 an hour, and the whole site 300 a day.
+
 ## Where things are
 
 | To change | Open |
 |---|---|
+| Logo | `src/data/logo.js` (shapes), icons in `public/images/icons/` |
 | Colours, spacing, type | `src/styles/app.css` (the values are at the top) |
 | Header, menu, footer | `src/components/Layout.jsx` |
 | Homepage | `src/pages/Home.jsx` |
@@ -44,6 +67,8 @@ Location only works on HTTPS or on localhost.
 | Part details: what it does, signs of wear, what to match, which vehicles use it | `src/data/partTypes.js` |
 | Shops and Mechanics lists, and the map page | `src/components/ShopFinder.jsx` |
 | Page addresses | `src/App.jsx` |
+| What the server accepts, and who may do what | `worker/rules.js` (covered by `npm test`) |
+| The server itself | `worker/index.js` |
 | Everything that is saved | `src/services/storage.js` and `src/context/Store.jsx` |
 
 ## The data files in `public/data`
@@ -76,12 +101,10 @@ Every kind of part is also a real 3D model. It is drawn by three.js, which is do
 
 ## What is real and what is a demo
 
-Real: part numbers, printed MRPs, maker fitment wording, public shop listings, distances, search, filters.
-Demo: accounts, orders, payments, seller stock, reviews and admin tools. They work, but only inside one browser. The seller and admin areas are **not protected**. Real access control needs a server.
+Real: part numbers, printed MRPs, maker fitment wording, public shop listings, distances, search, filters. On sparefixer.com also the shops, parts and photos that owners add, their accounts and passwords, reports, and everything the admin changes.
+Demo, inside one browser only: customer accounts, orders, payments, reviews and notifications.
 
-## Adding the backend later
-
-Pages never touch storage directly. Replace the functions in `src/services/storage.js` (`all`, `get`, `put`, `remove`, `savePhoto`) with calls to Supabase or your API, and replace `signIn` and `register` in `src/context/Store.jsx` with real authentication. Prices, stock and totals must then be checked on the server.
+To make orders real, save them in `worker/index.js` too, and check prices, stock and totals there.
 
 ## Outside services
 

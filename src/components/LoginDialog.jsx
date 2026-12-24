@@ -1,13 +1,59 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowLeft, ChevronRight, ShieldUser, ShoppingBag, Store } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
-import { Dialog, Field, Note, isEmail, need, useForm } from './ui.jsx';
+import { api } from '../services/storage.js';
+import { MARK, WORD } from '../data/logo.js';
+import { Dialog, Field, Loading, Note, isEmail, isPhone, need, useForm } from './ui.jsx';
+import Otp from './Otp.jsx';
 
 export const ROLES = { customer: 'Customer', seller: 'Spare parts seller', mechanic: 'Mechanic', provider: 'Service provider', centre: 'Authorised service centre', admin: 'Administrator' };
 export const isSeller = (a) => ['seller', 'mechanic', 'provider', 'centre'].includes(a?.role);
 
+// The whole logo as it is on the business card, in brushed steel.
+const LogoStamp = () => <svg className="stamp" viewBox="0 0 525 243" aria-hidden="true"><defs><linearGradient id="steel" x1="0" y1="0" x2=".35" y2="1"><stop stopColor="var(--steel-1)" /><stop offset="1" stopColor="var(--steel-2)" /></linearGradient></defs>{[MARK, WORD].map(([steel, red]) => <g key={red}><path fill="url(#steel)" d={steel} /><path fill="var(--red)" d={red} /></g>)}</svg>;
+
 export function DemoNote() {
-  return <Note>This is a demo account kept only in this browser. We do not ask for a password, and Google, OTP and email sign-in will arrive with the real backend.</Note>;
+  return <Note>This is a demo account kept only in this browser. We do not ask for a password.</Note>;
+}
+// Real sign-in for sellers and the admin. The server checks the password.
+export function PasswordForm({ onDone }) {
+  const { login, toast } = useStore(), [busy, setBusy] = useState(false), [problem, setProblem] = useState('');
+  const form = useForm({ email: '', password: '' }, { email: isEmail, password: need('your password') });
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!form.check()) return;
+    setBusy(true); setProblem('');
+    try { const a = await login('login', form.values); toast(`Signed in as ${a.name}`); onDone?.(a); } catch (err) { setProblem(err.message); setBusy(false); }
+  };
+  return <form className="form" onSubmit={submit} noValidate><Field label="Email" name="email" type="email" form={form} autoComplete="username" /><Field label="Password" name="password" type="password" form={form} autoComplete="current-password" />{problem && <Note kind="bad">{problem}</Note>}<button className="btn" disabled={busy}>{busy ? 'Signing in' : 'Sign in'}</button></form>;
+}
+export const longEnough = (v) => (String(v).length < 10 ? 'Use at least 10 characters' : '');
+const again = (v, all) => (v === all.password ? '' : 'The two passwords are different');
+// Creates the one admin account, with the setup code that came with the website.
+export function SetupForm({ onDone }) {
+  const { login, toast } = useStore(), [busy, setBusy] = useState(false), [problem, setProblem] = useState('');
+  const form = useForm({ code: '', name: '', email: '', password: '', repeat: '' }, { code: need('the setup code'), name: need('your name'), email: isEmail, password: longEnough, repeat: again });
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!form.check()) return;
+    setBusy(true); setProblem('');
+    const { repeat, ...fields } = form.values;
+    try { const a = await login('setup', fields); toast('Your admin account is ready'); onDone?.(a); } catch (err) { setProblem(err.message); setBusy(false); }
+  };
+  return <form className="form" onSubmit={submit} noValidate><Field label="Setup code" name="code" form={form} autoComplete="off" autoCapitalize="characters" spellCheck="false" hint="It works once. After that, only your email and password open the admin area." /><div className="cols"><Field label="Your name" name="name" form={form} autoComplete="name" /><Field label="Email" name="email" type="email" form={form} autoComplete="username" /></div><div className="cols"><Field label="Choose a password" name="password" type="password" form={form} autoComplete="new-password" hint="At least 10 characters. Do not share it." /><Field label="Type it again" name="repeat" type="password" form={form} autoComplete="new-password" /></div>{problem && <Note kind="bad">{problem}</Note>}<button className="btn" disabled={busy}>{busy ? 'Creating your account' : 'Create my admin account'}</button></form>;
+}
+export function ChangePassword() {
+  const { toast } = useStore(), [busy, setBusy] = useState(false), start = { old: '', password: '', repeat: '' };
+  const form = useForm(start, { old: need('your current password'), password: longEnough, repeat: again });
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!form.check()) return;
+    setBusy(true);
+    try { await api('POST', 'password', { old: form.values.old, password: form.values.password }); form.setValues(start); toast('Password changed. Other devices are signed out.'); } catch (err) { form.setErrors({ old: err.message }); }
+    setBusy(false);
+  };
+  return <form className="sheet form" onSubmit={submit} noValidate><h2>Change password</h2><div className="cols"><Field label="Current password" name="old" type="password" form={form} autoComplete="current-password" /><Field label="New password" name="password" type="password" form={form} autoComplete="new-password" /><Field label="New password again" name="repeat" type="password" form={form} autoComplete="new-password" /></div><button className="btn" style={{ justifySelf: 'start' }} disabled={busy}>Change password</button></form>;
 }
 export function LoginForm({ onDone, role = 'customer', roles = ['customer'] }) {
   const { accounts, signIn, register, toast } = useStore();
@@ -36,11 +82,54 @@ export function LoginForm({ onDone, role = 'customer', roles = ['customer'] }) {
     </form>
   );
 }
-export default function LoginDialog({ onClose, onDone, reason }) {
+const WHO = { customer: [ShoppingBag, 'Customer', 'Buy parts and save your vehicles'], seller: [Store, 'Seller', 'Shops, garages and service centres'], admin: [ShieldUser, 'Admin', 'Look after the whole site'] };
+const ten = (v) => String(v || '').replace(/\D/g, '').slice(-10);
+const spaced = (n, at) => `${n.slice(0, at)} ${n.slice(at)}`;
+// The floating sign-in window: who are you, then a code by SMS or a password.
+export default function LoginDialog({ onClose, onDone, reason, start }) {
+  const { ready, online, sms, setup, accounts, signIn, register, refresh, toast } = useStore();
+  const [who, setWho] = useState(start || (reason ? 'customer' : '')), [sent, setSent] = useState(null), [password, setPassword] = useState(false);
+  const send = async (phone) => {
+    if (sms) await api('POST', 'code', { phone, role: who });
+    // Without an SMS service a customer account is a demo in this browser, so its code is simply shown.
+    setSent({ phone, role: who, at: Date.now(), demo: sms ? '' : String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0') });
+  };
+  const check = async (code) => {
+    if (sms) return (await api('POST', 'verify', { phone: sent.phone, role: who, code })).me;
+    if (code !== sent.demo) throw Error('Wrong code. Check it and type it again.');
+    return accounts.find((a) => a.role === 'customer' && ten(a.phone) === sent.phone) || { name: 'Customer ' + sent.phone.slice(-4), phone: sent.phone, role: 'customer' };
+  };
+  const enter = async (a, shown) => {
+    if (sms) await Promise.all([refresh(true), shown]);
+    else { await shown; if (a.id) signIn(a); else a = register(a); }
+    toast(`Signed in as ${a.name}`); onDone?.(a);
+  };
+  const back = () => (sent ? setSent(null) : setWho('')), mine = accounts.filter((a) => a.role === 'customer');
+  const body = !ready ? <Loading rows={2} />
+    : !who ? <div className="who">{Object.entries(WHO).map(([k, [I, name, what]]) => <button key={k} onClick={() => setWho(k)}><I size={22} aria-hidden="true" /><span><b>{name}</b><span className="small soft">{what}</span></span><ChevronRight size={18} aria-hidden="true" /></button>)}</div>
+    : sent ? <><p className="soft" style={{ textAlign: 'center' }}>{sms ? 'Sent by SMS to' : 'For'} <b className="num">+91 {spaced(sent.phone, 5)}</b>. <button className="link" onClick={back}>Change number</button></p>
+        {sent.demo && <Note>SMS is not switched on yet, so here is your demo code: <b className="num">{spaced(sent.demo, 3)}</b></Note>}
+        <Otp key={sent.at} check={check} onRight={enter} onResend={() => send(sent.phone).catch((e) => toast(e.message))} /></>
+    : who === 'customer' ? <>{reason && <p className="soft">{reason}</p>}<PhoneForm send={send} demo={!sms} />
+        {!sms && mine.length > 0 && <div className="stack-s"><p className="small soft">Or use an account already in this browser</p>{mine.map((a) => <button key={a.id} className="pick" onClick={() => { signIn(a); toast(`Signed in as ${a.name}`); onDone?.(a); }}><span><b>{a.name}</b><br /><span className="small soft">{a.email || a.phone}</span></span></button>)}</div>}</>
+    : who === 'seller' ? (!online ? <LoginForm role="seller" roles={['seller', 'mechanic', 'provider', 'centre']} onDone={onDone} />
+      : <>{sms && !password ? <PhoneForm send={send} /> : <PasswordForm onDone={onDone} />}{sms && <button className="btn quiet" onClick={() => setPassword(!password)}>{password ? 'Get a code by SMS instead' : 'Use email and password instead'}</button>}
+        <p className="small soft">No shop account yet? <Link className="link" to="/sell" onClick={onClose}>See how to join</Link></p></>)
+    : online ? <><PasswordForm onDone={onDone} />{setup && <p className="small soft">First time here? <Link className="link" to="/admin" onClick={onClose}>Create the admin account</Link></p>}</>
+      : <Link className="btn" to="/admin" onClick={onClose}>Open the admin demo</Link>;
   return (
-    <Dialog title="Sign in to continue" onClose={onClose}>
-      <div className="stack">{reason && <p className="soft">{reason}</p>}<LoginForm onDone={onDone} />
-        <p className="small soft">Selling parts or running a workshop? <Link className="link" to="/sell" onClick={onClose}>Create a seller account</Link></p></div>
+    <Dialog className="glass" top={<LogoStamp />} title={sent ? 'Enter the code' : who ? `${WHO[who][1]} sign-in` : 'Who is signing in?'} onClose={onClose}>
+      <div className="stack step" key={who + sent?.at + password}>{body}{who && !sent && <button className="btn quiet" onClick={back}><ArrowLeft size={16} aria-hidden="true" />Someone else</button>}</div>
     </Dialog>
   );
+}
+function PhoneForm({ send, demo }) {
+  const form = useForm({ phone: '' }, { phone: isPhone }), [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!form.check()) return;
+    setBusy(true);
+    try { await send(ten(form.values.phone)); } catch (err) { form.setErrors({ phone: err.message }); setBusy(false); }
+  };
+  return <form className="form" onSubmit={submit} noValidate><Field label="Mobile number" name="phone" type="tel" form={form} autoComplete="tel" placeholder="98765 43210" autoFocus hint={demo ? 'A demo for now: no SMS is sent, the code is shown here.' : 'We send a 6-digit code to this number by SMS.'} /><button className="btn" disabled={busy}>{busy ? 'Sending the code' : 'Get my code'}</button></form>;
 }

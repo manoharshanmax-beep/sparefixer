@@ -12,6 +12,7 @@ import { logoFile, TYPES } from '../src/data/types.js';
 import { applies, PART_TYPES, partTypeByName } from '../src/data/partTypes.js';
 import { POINTS } from '../src/data/hero.js';
 import { SEE_THROUGH } from '../src/data/seeThrough.js';
+import { clean, cleanAccount, mobile, visible } from '../worker/rules.js';
 
 const root = new URL('../public/', import.meta.url), read = (n) => JSON.parse(readFileSync(new URL(`data/${n}.json`, root)));
 const vehicles = read('vehicles'), parts = read('parts').items.map((p) => ({ ...p, sub: subOf(p) }));
@@ -96,4 +97,24 @@ for (const [kind, groups] of Object.entries(SEE_THROUGH)) {
   assert.deepEqual(listed.map(([pic]) => pic).sort(), scenes[0].nodes.map((i) => nodes[i].name).filter((n) => !['shell', 'lines', 'body'].includes(n)).sort());
   assert(has(`hero/see-${kind}.webp`));
 }
+// The server: who may change what, and what visitors get to see.
+{
+  const boss = { id: 'acc-1', role: 'admin' }, ravi = { id: 'acc-2', role: 'seller' }, mala = { id: 'acc-3', role: 'mechanic' }, no = (f, status = 400) => assert.throws(f, (e) => e.status === status);
+  const form = { name: 'Ravi Motors', owner: 'Ravi', gst: 'SECRET', phone: '9876543210', opens: '09:00', closes: '20:00', address: '1 Main Road', city: 'Madurai', state: 'Tamil Nadu', pin: '625001', point: { lat: 9.9, lng: 78.1 }, photos: ['web-1a', 'https://bad.example/x.png'] };
+  const shop = clean('shops', 'shop-1111', { ...form, sellerId: 'acc-1', hidden: true, role: 'admin' }, ravi);
+  assert.deepEqual([shop.sellerId, shop.hidden, shop.role, shop.photos, shop.slug], ['acc-2', false, undefined, ['web-1a'], 'ravi-motors-1111']);
+  assert.equal(clean('shops', 'shop-1111', { ...form, sellerId: 'acc-3', hidden: true }, boss, shop).sellerId, 'acc-3');
+  no(() => clean('shops', 'shop-1111', form, mala, shop), 403); no(() => clean('shops', 'shop-1111', { ...form, point: null }, ravi)); no(() => clean('accounts', 'acc-1', {}, boss), 404); no(() => clean('settings', 'site', {}, ravi), 403);
+  const part = { name: 'Brake pad', brand: 'Bosch', partNo: 'F002', cat: 'brakes', price: 500, rules: [{ k: 'car|Tata|Nexon', y0: 2018, fuel: 'Diesel', x: {} }], shopId: 'shop-1111' };
+  assert.deepEqual(clean('products', 'sp-1', part, boss, null, shop).rules, [{ k: 'car|Tata|Nexon', y0: 2018, fuel: 'Diesel' }]); assert.equal(clean('products', 'sp-1', part, boss, null, shop).sellerId, 'acc-2');
+  no(() => clean('products', 'sp-1', part, mala, null, shop), 403); no(() => clean('products', 'sp-1', { ...part, price: '500' }, ravi, null, shop));
+  // Every fitment detail in our own catalogue survives being saved online.
+  for (const p of parts) assert.deepEqual(clean('products', 'sp-1', { ...part, rules: p.rules }, ravi, null, shop).rules, p.rules);
+  no(() => cleanAccount({ name: 'Ravi', email: 'ravi@x.in', role: 'boss', password: 'long enough 1' })); no(() => cleanAccount({ name: 'Ravi', email: 'ravi@x.in', role: 'seller', password: 'short' }));
+  assert.deepEqual(['+91 98765 43210', '098765-43210', '919876543210', '9198765432'].map(mobile), ['9876543210', '9876543210', '9876543210', '9198765432']); for (const v of ['', '12345', '5876543210', '+1 2025550123', "9876543210' OR 1"]) no(() => mobile(v));
+  no(() => clean('shops', 'shop-3333', form, { id: 'acc-4', role: 'customer' }), 403);
+  const all = { shops: [shop, { ...shop, id: 'shop-2222', hidden: true }], products: [{ id: 'a', shopId: 'shop-1111' }, { id: 'b', shopId: 'shop-2222' }] }, seen = visible(all, null);
+  assert.deepEqual([seen.shops.length, seen.products.length, seen.shops[0].gst, seen.shops[0].owner], [1, 1, undefined, undefined]); assert.equal(visible(all, ravi).shops[1].gst, 'SECRET');
+}
+
 console.log(`All checks passed: ${parts.length} part numbers, ${PART_TYPES.length} part types.`);

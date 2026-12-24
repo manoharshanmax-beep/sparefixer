@@ -1,35 +1,46 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, useParams } from 'react-router-dom';
 import { useStore } from '../context/Store.jsx';
 import { CATEGORIES, categoryOf } from '../data/categories.js';
 import { logoFile, TYPES, typeOf } from '../data/types.js';
 import { addModel, inr, loadVehicles, normPart, productPath, useData } from '../services/catalogue.js';
-import { newId } from '../services/storage.js';
+import { api, get, local, newId } from '../services/storage.js';
 import { orderTotal, STATUSES, withPrices } from '../services/orders.js';
 import { cost, dateText, download, inSentence, plural, toCsv } from '../services/text.js';
 import { addressText } from '../components/AddressForm.jsx';
-import { DemoNote, isSeller, ROLES } from '../components/LoginDialog.jsx';
+import { ChangePassword, DemoNote, isSeller, longEnough, PasswordForm, ROLES, SetupForm } from '../components/LoginDialog.jsx';
 import { kindLabel } from '../components/Shops.jsx';
 import PhotoUpload from '../components/PhotoUpload.jsx';
-import { Confirm, Dialog, Empty, Field, Loading, MakeLogo, need, Note, priceOk, ProductPhoto, useForm, useSeo } from '../components/ui.jsx';
+import { Confirm, Dialog, Empty, Field, isEmail, isPhone, Loading, MakeLogo, need, Note, priceOk, ProductPhoto, useForm, useSeo } from '../components/ui.jsx';
 import NotFound from './NotFound.jsx';
+import ShopForm from './ShopForm.jsx';
 
-const TABS = { overview: ['Overview', Overview], orders: ['Orders', Orders], users: ['Customers', Users], sellers: ['Sellers', Sellers], shops: ['Shops', Shops], products: ['Products', Products], vehicles: ['Vehicles', Vehicles], makers: ['Manufacturers', Makers], categories: ['Categories', Categories], images: ['Images', Images], reports: ['Reports', Reports], catalogue: ['Import and export', Transfer], settings: ['Website settings', Settings] };
+const TABS = { overview: ['Overview', Overview], orders: ['Orders', Orders], shops: ['Shops', Shops], accounts: ['Accounts', Accounts], customers: ['Customers', Customers], products: ['Products', Products], vehicles: ['Vehicles', Vehicles], makers: ['Manufacturers', Makers], categories: ['Categories', Categories], images: ['Images', Images], reports: ['Reports', Reports], activity: ['Activity', Activity], catalogue: ['Import and export', Transfer], settings: ['Website settings', Settings] };
 export default function Admin() {
-  const { tab = 'overview' } = useParams(), { account, accounts, register, signIn, ready, orders } = useStore(), fresh = orders.filter((o) => o.status === 'Placed').length;
+  const { tab = 'overview', id } = useParams(), { account, ready, orders, online } = useStore(), fresh = orders.filter((o) => o.status === 'Placed').length;
   useSeo('Admin dashboard', '', { index: false });
-  if (account?.role !== 'admin') return <div className="wrap page"><div className="sheet stack" style={{ maxWidth: 560 }}><h1>Admin demo</h1><p className="soft">Manage the shops, products and accounts stored in this browser. This is a preview of the admin area, not a secure login. Real access control needs the backend.</p><DemoNote /><button className="btn" onClick={() => { const a = accounts.find((x) => x.role === 'admin'); if (a) signIn(a); else register({ name: 'Demo admin', email: 'admin@demo.sparefixer.com', role: 'admin' }); }}>Open as demo admin</button></div></div>;
-  if (!TABS[tab]) return <NotFound to="/admin" action="Admin overview" />;
-  const View = TABS[tab][1];
-  return <div className="wrap page"><div className="dash"><nav className="dash-nav" aria-label="Admin">{Object.entries(TABS).map(([id, [label]]) => <NavLink key={id} to={id === 'overview' ? '/admin' : `/admin/${id}`} end>{label}{id === 'orders' && fresh > 0 && <span className="tag warn">{fresh} new</span>}</NavLink>)}</nav><div className="stack"><h1>{TABS[tab][0]}</h1>{ready ? <View /> : <Loading />}</div></div></div>;
+  if (!ready) return <div className="wrap page"><Loading /></div>;
+  if (account?.role !== 'admin') return <div className="wrap page"><div className="sheet stack" style={{ maxWidth: 560 }}><Gate /></div></div>;
+  const tabs = Object.entries(TABS).filter(([t]) => t !== 'activity' || online);
+  if (!tabs.some(([t]) => t === tab) || (id && tab !== 'shops')) return <NotFound to="/admin" action="Admin overview" />;
+  const [title, View] = TABS[tab];
+  return <div className="wrap page"><div className="dash"><nav className="dash-nav" aria-label="Admin">{tabs.map(([t, [label]]) => <NavLink key={t} to={t === 'overview' ? '/admin' : `/admin/${t}`} end={t === 'overview'}>{label}{t === 'orders' && fresh > 0 && <span className="tag warn">{fresh} new</span>}</NavLink>)}</nav>{id ? <ShopForm key={id} /> : <div className="stack"><h1>{title}</h1><View /></div>}</div></div>;
+}
+// What anyone else sees at /admin.
+function Gate() {
+  const { account, accounts, register, signIn, signOut, online, setup } = useStore(), [making, setMaking] = useState(setup);
+  if (!online) return <><h1>Admin demo</h1><p className="soft">Manage the shops, products and accounts stored in this browser. This copy of the site has no server, so this is a preview and not a secure login.</p><DemoNote /><button className="btn" onClick={() => { const a = accounts.find((x) => x.role === 'admin'); if (a) signIn(a); else register({ name: 'Demo admin', email: 'admin@demo.sparefixer.com', role: 'admin' }); }}>Open as demo admin</button></>;
+  if (account) return <><h1>Admin only</h1><p className="soft">You are signed in as {account.name}, which is not an admin account.</p><button className="btn" onClick={signOut}>Sign out and use another account</button></>;
+  if (making) return <><h1>Create the admin account</h1><p className="soft">This is done once. The admin can add and change every shop, part and account on Sparefixer.</p><SetupForm /><button className="btn quiet" onClick={() => setMaking(false)}>I already have an admin account</button></>;
+  return <><h1>Admin sign-in</h1><PasswordForm />{setup && <button className="btn quiet" onClick={() => setMaking(true)}>Use a setup code instead</button>}</>;
 }
 const Table = ({ head, children }) => <div className="sheet scroll-x" style={{ padding: 8 }}><table className="table"><thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
 const Find = ({ q, setQ, label }) => <input className="input" type="search" style={{ maxWidth: 320 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder={label} aria-label={label} />;
 
 function Overview() {
-  const { accounts, shops, published, orders, reports, products } = useStore();
+  const { accounts, shops, published, orders, reports, products, online } = useStore();
   const by = CATEGORIES.map((c) => [c.name, published.filter((p) => p.cat === c.id).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
-  return <><p className="soft">Counted from this browser’s demo data and the bundled catalogue.</p><div className="stats"><div><b>{accounts.filter((a) => a.role === 'customer').length}</b>Customers</div><div><b>{accounts.filter(isSeller).length}</b>Sellers</div><div><b>{shops.length}</b>Shops</div><div><b>{published.length}</b>Published products</div><div><b>{orders.length}</b>Demo orders</div><div><b>{reports.length}</b>Open reports</div></div>
+  return <><p className="soft">{online ? 'Shops, accounts, parts and reports are live on the site. Orders are a demo from this browser.' : 'Counted from this browser’s demo data and the bundled catalogue.'}</p><div className="row"><Link className="btn" to="/admin/shops/new">Add shop</Link><Link className="btn line" to="/admin/accounts">Manage accounts</Link></div><div className="stats"><div><b>{shops.length}</b>Shops</div><div><b>{accounts.filter(isSeller).length}</b>Shop accounts</div><div><b>{published.length}</b>Published products</div><div><b>{orders.length}</b>Demo orders</div><div><b>{reports.length}</b>Open reports</div></div>
     <Note kind="warn">{plural(products.filter((p) => !p.img && !p.photos?.length).length, 'part')} still use our picture of the part type instead of a real photo. <Link className="link" to="/admin/images">See what is missing</Link></Note><section className="sheet stack"><h2>Published products by category</h2><div className="bars">{by.map(([k, n]) => <div key={k}><span>{k}</span><i style={{ width: `${(n / by[0][1]) * 100}%` }} /><span className="num">{n}</span></div>)}</div></section></>;
 }
 function Orders() {
@@ -54,17 +65,64 @@ function OrderCard({ o }) {
       {next && <div className="row"><button className="btn sm" onClick={go}>{fresh ? 'Confirm order' : `Mark ${next.toLowerCase()}`}</button>{fresh && <button className="btn line sm" onClick={() => moveOrder(o, 'Cancelled')}>Decline order</button>}</div>}</section>
   );
 }
-function AccountTable({ list, empty }) {
-  const { shops, orders, removeAccount, account, toast } = useStore(), [ask, setAsk] = useState(null);
-  if (!list.length) return <Empty title={empty}>Demo accounts created in this browser will be listed here.</Empty>;
-  return <><Table head={['Name', 'Account type', 'Created', 'Shops', 'Orders', '']}>{list.map((a) => <tr key={a.id}><td>{a.name}<br /><span className="small soft">{a.email}</span></td><td>{ROLES[a.role]}</td><td>{dateText(a.at)}</td><td>{shops.filter((s) => s.sellerId === a.id).length}</td><td>{orders.filter((o) => o.accountId === a.id).length}</td><td className="r">{a.id !== account.id && <button className="link" onClick={() => setAsk(a)}>Remove</button>}</td></tr>)}</Table>{ask && <Confirm title={`Remove ${ask.name}?`} text="The demo account and its cart, addresses and vehicles will be deleted. Its shops and orders stay." action="Remove account" onClose={() => setAsk(null)} onYes={() => { removeAccount(ask.id); toast('Account removed'); }} />}</>;
+function Customers() {
+  const { accounts, orders, removeAccount, toast, online, sms } = useStore(), [ask, setAsk] = useState(null), list = accounts.filter((a) => a.role === 'customer');
+  return <>{online && !sms && <p className="soft measure">Customer accounts are still a demo, so you only see the ones made in this browser. They go online once codes by SMS are switched on.</p>}
+    {list.length ? <Table head={['Name', 'Created', 'Orders', '']}>{list.map((a) => <tr key={a.id}><td>{a.name}<br /><span className="small soft">{a.email || a.phone}</span></td><td>{dateText(a.at)}</td><td>{orders.filter((o) => o.accountId === a.id).length}</td><td className="r"><button className="link" onClick={() => setAsk(a)}>Remove</button></td></tr>)}</Table> : <Empty title="No customers yet">Demo accounts created in this browser will be listed here.</Empty>}
+    {ask && <Confirm title={`Remove ${ask.name}?`} text="The account will be deleted and signed out. Its orders stay." action="Remove account" onClose={() => setAsk(null)} onYes={async () => { await removeAccount(ask.id); toast('Account removed'); }} />}</>;
 }
-function Users() { const { accounts } = useStore(); return <AccountTable list={accounts.filter((a) => !isSeller(a))} empty="No customers yet" />; }
-function Sellers() { const { accounts } = useStore(); return <AccountTable list={accounts.filter(isSeller)} empty="No sellers yet" />; }
+// Under the name, so a phone shows them without scrolling sideways.
+const Acts = ({ children }) => <div className="row-s" style={{ gap: 16, marginTop: 8, whiteSpace: 'nowrap' }}>{children}</div>;
+// Sellers, mechanics, service centres and admins.
+function Accounts() {
+  const { accounts, shops, removeAccount, saveAccount, account, toast, online } = useStore(), [ask, setAsk] = useState(null), [edit, setEdit] = useState(null), list = accounts.filter((a) => a.role !== 'customer');
+  const block = (a) => saveAccount(a.id, { ...a, blocked: !a.blocked }).then(() => toast(a.blocked ? `${a.name} can sign in again` : `${a.name} is blocked and signed out`), (e) => toast(e.message));
+  return <><div className="between"><p className="soft measure">{online ? 'Add an account for a shop owner, then give them the email and password. They sign in from “Sell on Sparefixer”.' : 'Demo seller accounts in this browser.'}</p>{online && <button className="btn" onClick={() => setEdit({})}>Add account</button>}</div>
+    <Table head={['Name', 'Status', 'Account type', 'Shops', 'Created']}>{list.map((a) => <tr key={a.id}><td>{a.name}{a.id === account.id && ' (you)'}<br /><span className="small soft">{a.email}{a.phone && `, ${a.phone}`}</span><Acts><Link className="link" to={`/admin/shops/new?owner=${a.id}`}>Add shop</Link>{online && <button className="link" onClick={() => setEdit(a)}>Edit</button>}{a.id !== account.id && <>{online && <button className="link" onClick={() => block(a)}>{a.blocked ? 'Unblock' : 'Block'}</button>}<button className="link" onClick={() => setAsk(a)}>Remove</button></>}</Acts></td><td>{a.blocked ? <span className="tag bad">Blocked</span> : <span className="tag ok">Active</span>}</td><td>{ROLES[a.role]}</td><td>{shops.filter((s) => s.sellerId === a.id).length}</td><td>{dateText(a.at)}</td></tr>)}</Table>
+    {edit && <Dialog title={edit.id ? `Edit ${edit.name}` : 'Add account'} onClose={() => setEdit(null)}><AccountForm acc={edit} onDone={() => setEdit(null)} /></Dialog>}
+    {ask && <Confirm title={`Remove ${ask.name}?`} text={online ? 'They cannot sign in any more. Their shops and parts stay on the site and move to your account.' : 'The demo account will be deleted. Its shops stay.'} action="Remove account" onClose={() => setAsk(null)} onYes={async () => { await removeAccount(ask.id); toast('Account removed'); }} />}</>;
+}
+function AccountForm({ acc, onDone }) {
+  const { saveAccount, toast } = useStore(), [busy, setBusy] = useState(false), [problem, setProblem] = useState('');
+  const form = useForm({ role: 'seller', name: '', email: '', phone: '', ...acc, password: '' }, { name: need('the name'), email: isEmail, phone: (v) => (v ? isPhone(v) : ''), password: (v) => (acc.id && !v ? '' : longEnough(v)) });
+  const save = async (e) => {
+    e.preventDefault();
+    if (!form.check()) return;
+    setBusy(true); setProblem('');
+    try { await saveAccount(acc.id, form.values); toast(acc.id ? 'Account saved' : `Account added for ${form.values.name}`); onDone(); } catch (err) { setProblem(err.message); setBusy(false); }
+  };
+  return <form className="form" onSubmit={save} noValidate autoComplete="off"><Field label="Account type" name="role" as="select" form={form}>{Object.entries(ROLES).filter(([r]) => r !== 'customer').map(([r, label]) => <option key={r} value={r}>{label}</option>)}</Field>{form.values.role === 'admin' && <Note kind="warn">An administrator can change everything on the site, including your account.</Note>}<Field label="Name" name="name" form={form} /><Field label="Email" name="email" type="email" form={form} /><Field label="Mobile (optional)" name="phone" type="tel" form={form} hint="Used for sign-in with a code by SMS, once that is switched on." /><Field label={acc.id ? 'New password (optional)' : 'First password'} name="password" form={form} autoComplete="off" spellCheck="false" hint={acc.id ? 'Leave empty to keep the current one. A new one signs them out everywhere.' : 'At least 10 characters. Tell it to the owner, who can change it after signing in.'} />{problem && <Note kind="bad">{problem}</Note>}<button className="btn" disabled={busy}>{acc.id ? 'Save account' : 'Add account'}</button></form>;
+}
 function Shops() {
-  const { shops, accounts, products, put, toast, notify } = useStore();
-  if (!shops.length) return <Empty title="No shops registered">Shops added by seller accounts appear here for moderation.</Empty>;
-  return <Table head={['Shop', 'Owner account', 'Products', 'Status', '']}>{shops.map((s) => <tr key={s.id}><td><Link className="link" to={`/shops/${s.slug}`}>{s.name}</Link><br /><span className="small soft">{kindLabel(s)}, {s.city}</span></td><td>{accounts.find((a) => a.id === s.sellerId)?.name || 'Removed'}</td><td>{products.filter((p) => p.shopId === s.id).length}</td><td>{s.hidden ? <span className="tag bad">Hidden</span> : s.closed ? <span className="tag">Closed by seller</span> : <span className="tag ok">Visible</span>}</td><td className="r"><button className="link" onClick={async () => { await put('shops', { ...s, hidden: !s.hidden }); await notify(s.sellerId, `${s.name} was ${s.hidden ? 'made visible' : 'hidden'} by the admin`, '/seller/shops'); toast(s.hidden ? 'Shop is visible again' : 'Shop hidden'); }}>{s.hidden ? 'Show' : 'Hide'}</button></td></tr>)}</Table>;
+  const { shops, accounts, products, put, drop, toast, notify } = useStore(), [q, setQ] = useState(''), [ask, setAsk] = useState(null);
+  const count = (s) => products.filter((p) => p.shopId === s.id).length, list = shops.filter((s) => !q || normPart(s.name + s.city).includes(normPart(q))).sort((a, b) => b.at - a.at);
+  const flip = async (s) => { await put('shops', { ...s, hidden: !s.hidden }); await notify(s.sellerId, `${s.name} was ${s.hidden ? 'made visible' : 'hidden'} by the admin`, '/seller/shops'); toast(s.hidden ? 'Shop is visible again' : 'Shop hidden'); };
+  return <><div className="between"><Find q={q} setQ={setQ} label="Find by name or town" /><Link className="btn" to="/admin/shops/new">Add shop</Link></div><Leftovers />
+    {list.length ? <Table head={['Shop', 'Status', 'Owner account', 'Parts']}>{list.map((s) => <tr key={s.id}><td><b>{s.name}</b><br /><span className="small soft">{kindLabel(s)}, {s.city}</span><Acts><Link className="link" to={`/shops/${s.slug}`}>Open</Link><Link className="link" to={`/admin/shops/${s.id}`}>Edit</Link><Link className="link" to={`/seller/products?shop=${s.id}`}>Parts</Link><button className="link" onClick={() => flip(s)}>{s.hidden ? 'Show' : 'Hide'}</button><button className="link" onClick={() => setAsk(s)}>Delete</button></Acts></td><td>{s.hidden ? <span className="tag bad">Hidden</span> : s.closed ? <span className="tag">Closed by seller</span> : <span className="tag ok">Visible</span>}</td><td>{accounts.find((a) => a.id === s.sellerId)?.name || 'Removed'}</td><td>{count(s)}</td></tr>)}</Table>
+      : <Empty title={q ? 'No shops match' : 'No shops yet'} action={q ? undefined : 'Add shop'} to="/admin/shops/new">{q ? 'Try the town, or part of the name.' : 'Shops you or shop owners add appear here.'}</Empty>}
+    {ask && <Confirm title={`Delete ${ask.name}?`} text={`Its page, map pin and ${plural(count(ask), 'part')} will be removed for everyone. This cannot be undone. To take it off the site for a while, use Hide.`} action="Delete shop" onClose={() => setAsk(null)} onYes={async () => { for (const p of products.filter((x) => x.shopId === ask.id)) await drop('products', p.id); await drop('shops', ask.id); toast('Shop deleted'); }} />}</>;
+}
+// Shops added in this browser before the site kept them online.
+function Leftovers() {
+  const { online, put, account, toast } = useStore(), [old, setOld] = useState([]), [busy, setBusy] = useState(false);
+  useEffect(() => { if (online) local.all('shops').then(setOld, () => {}); }, [online]);
+  if (!old.length) return null;
+  const move = async () => {
+    setBusy(true);
+    const sent = async (id) => { const p = id && await get('photos', id); return p ? (await api('POST', 'photos', p.blob)).id : ''; };
+    try {
+      const parts = await local.all('products');
+      for (const s of old) {
+        const ids = Object.fromEntries(await Promise.all([...new Set([...s.photos, s.cover, s.logo])].map(async (id) => [id, await sent(id)])));
+        await put('shops', { ...s, sellerId: account.id, photos: s.photos.map((id) => ids[id]), cover: ids[s.cover], logo: ids[s.logo] });
+        for (const p of parts.filter((x) => x.shopId === s.id)) { await put('products', { ...p, photos: await Promise.all((p.photos || []).map(sent)) }); await local.remove('products', p.id); }
+        await local.remove('shops', s.id); setOld((l) => l.filter((x) => x.id !== s.id));
+      }
+      toast('Those shops are online now');
+    } catch (e) { toast(e.message); }
+    setBusy(false);
+  };
+  return <Note kind="warn">{plural(old.length, 'shop')} added earlier ({old.map((s) => s.name).join(', ')}) {old.length > 1 ? 'are' : 'is'} saved only in this browser. <button className="link" disabled={busy} onClick={move}>{busy ? 'Moving' : 'Put online'}</button></Note>;
 }
 function Products() {
   const { products, put, toast, edits } = useStore(), [q, setQ] = useState(''), [edit, setEdit] = useState(null);
@@ -103,7 +161,7 @@ function Images() {
   const { data: vehicles } = useData(loadVehicles), { put, toast, edits, products } = useStore(), [q, setQ] = useState('');
   const list = useMemo(() => products.filter((p) => !p.sellerId && !p.img && !p.photos?.length && (!q || normPart(p.name + p.brand + p.partNo).includes(normPart(q)))), [products, q]);
   const models = vehicles ? Object.values(vehicles).flatMap((t) => Object.entries(t).flatMap(([mk, ms]) => ms.filter((m) => !m.g.some((g) => g[3])).map((m) => `${mk} ${m.m}`))) : [];
-  return <><p className="soft measure">These parts show our picture of the part type. Add a real photo and it becomes the main picture in this browser.</p><div className="between"><Find q={q} setQ={setQ} label="Find by name or number" /><span className="small soft">{plural(list.length, 'part')}{list.length > 30 && ', showing 30'}</span></div>
+  return <><p className="soft measure">These parts show our picture of the part type. Add a real photo and it becomes the main picture.</p><div className="between"><Find q={q} setQ={setQ} label="Find by name or number" /><span className="small soft">{plural(list.length, 'part')}{list.length > 30 && ', showing 30'}</span></div>
     <Table head={['Part', 'Part number', 'Add a photo']}>{list.slice(0, 30).map((p) => <tr key={p.id}><td>{p.name}<br /><span className="small soft">{p.brand}, {categoryOf(p.cat).name}</span></td><td className="code">{p.partNo}</td><td><PhotoUpload photos={[]} max={1} label="photo" onChange={async (photos) => { if (!photos.length) return; const e = edits.get('part:' + p.id); await put('overrides', { ...e, id: 'part:' + p.id, fields: { ...e?.fields, photos } }); toast(`Photo added to ${p.partNo}`); }} /></td></tr>)}</Table>
     <section className="sheet stack-s"><h2>Vehicle models without a photo ({models.length})</h2><p className="small soft">Add the file to public/images/vehicles and its path to vehicles.json.</p><p className="small">{models.join(', ')}</p></section></>;
 }
@@ -114,16 +172,24 @@ function Reports() {
 }
 const SAVED = ['shops', 'products', 'orders', 'reviews', 'reports', 'overrides'];
 function Transfer() {
-  const store = useStore(), { products, put, toast } = store, [error, setError] = useState('');
+  const store = useStore(), { products, put, toast, online } = store, [error, setError] = useState('');
   const load = async (file) => {
     if (!file) return; setError('');
-    try { const data = JSON.parse(await file.text()); if (data.app !== 'sparefixer') throw Error('This is not a Sparefixer export file.'); let n = 0; for (const s of SAVED) for (const x of Array.isArray(data[s]) ? data[s] : []) if (x && typeof x.id === 'string') { await put(s, x); n++; } toast(`${plural(n, 'record')} imported`); } catch (e) { setError(e instanceof SyntaxError ? 'That is not a valid JSON file.' : e.message); }
+    try { const data = JSON.parse(await file.text()); if (data.app !== 'sparefixer') throw Error('This is not a Sparefixer export file.'); let n = 0; for (const s of SAVED.filter((x) => !online || x !== 'reports')) for (const x of Array.isArray(data[s]) ? data[s] : []) if (x && typeof x.id === 'string') { await put(s, x); n++; } toast(`${plural(n, 'record')} imported`); } catch (e) { setError(e instanceof SyntaxError ? 'That is not a valid JSON file.' : e.message); }
   };
   return <><section className="sheet stack-s"><h2>Catalogue</h2><p className="soft">Every product with its number, category, price and vehicles.</p><button className="btn line" style={{ justifySelf: 'start' }} onClick={() => download('sparefixer-catalogue.csv', toCsv(['id', 'name', 'brand', 'partNo', 'category', 'type', 'price', 'mrp', 'stock', 'vehicles', 'source'], products.map((p) => ({ ...p, category: categoryOf(p.cat).name, type: p.kind, vehicles: [...new Set((p.rules || []).map((r) => r.k.split('|').slice(1).join(' ')))].join('; ') }))), 'text/csv')}>Export catalogue CSV</button></section>
-    <section className="sheet stack-s"><h2>This browser’s data</h2><p className="soft">Shops, seller products, orders, reviews and edits. Photos are not included.</p><div className="row"><button className="btn line" onClick={() => download('sparefixer-data.json', JSON.stringify({ app: 'sparefixer', at: Date.now(), ...Object.fromEntries(SAVED.map((s) => [s, store[s === 'products' ? 'products' : s].filter((x) => s !== 'products' || x.sellerId).map(({ shop, ...x }) => (s === 'products' ? x : { ...x, ...(shop && { shop }) }))])) }), 'application/json')}>Export JSON</button><label className="btn line" style={{ cursor: 'pointer' }}>Import JSON<input type="file" accept=".json" className="sr" onChange={(e) => { load(e.target.files[0]); e.target.value = ''; }} /></label></div>{error && <p className="err" role="alert">{error}</p>}</section></>;
+    <section className="sheet stack-s"><h2>{online ? 'Backup' : 'This browser’s data'}</h2><p className="soft">Shops, seller products, orders, reviews and edits. Photos and accounts are not included.</p><div className="row"><button className="btn line" onClick={() => download('sparefixer-data.json', JSON.stringify({ app: 'sparefixer', at: Date.now(), ...Object.fromEntries(SAVED.map((s) => [s, store[s === 'products' ? 'products' : s].filter((x) => s !== 'products' || x.sellerId).map(({ shop, ...x }) => (s === 'products' ? x : { ...x, ...(shop && { shop }) }))])) }), 'application/json')}>Export JSON</button><label className="btn line" style={{ cursor: 'pointer' }}>Import JSON<input type="file" accept=".json" className="sr" onChange={(e) => { load(e.target.files[0]); e.target.value = ''; }} /></label></div>{error && <p className="err" role="alert">{error}</p>}</section></>;
 }
 function Settings() {
-  const { settings, setSettings, toast } = useStore();
+  const { settings, setSettings, toast, online } = useStore();
   const form = useForm({ notice: '', deliveryFee: '', ...settings }, { deliveryFee: (v) => (v === '' || (+v >= 0 && +v < 1e5) ? '' : 'Enter zero or more, or leave it empty') });
-  return <form className="sheet form" onSubmit={(e) => { e.preventDefault(); if (form.check()) { setSettings(form.values); toast('Settings saved'); } }}><Field label="Notice above the header" name="notice" form={form} hint="Leave empty to use the standard demo notice." /><Field label="Delivery charge per order (₹)" name="deliveryFee" inputMode="numeric" form={form} hint="Empty shows “Not set yet”. Zero shows “Free”." /><button className="btn" style={{ justifySelf: 'start' }}>Save settings</button></form>;
+  return <><form className="sheet form" onSubmit={async (e) => { e.preventDefault(); if (!form.check()) return; try { await setSettings({ notice: form.values.notice, deliveryFee: form.values.deliveryFee }); toast('Settings saved'); } catch { /* the store has shown why */ } }}><Field label="Notice above the header" name="notice" form={form} hint="Leave empty to use the standard demo notice." /><Field label="Delivery charge per order (₹)" name="deliveryFee" inputMode="numeric" form={form} hint="Empty shows “Not set yet”. Zero shows “Free”." /><button className="btn" style={{ justifySelf: 'start' }}>Save settings</button></form>{online && <ChangePassword />}</>;
+}
+// Who changed what, newest first.
+function Activity() {
+  const [log, setLog] = useState(null), [problem, setProblem] = useState('');
+  useEffect(() => { api('GET', 'log').then((d) => setLog(d.log), (e) => setProblem(e.message)); }, []);
+  if (problem) return <Note kind="bad">{problem}</Note>;
+  if (!log) return <Loading />;
+  return <><p className="soft">The last 300 changes to shops, parts, accounts and settings.</p><Table head={['When', 'Who', 'What']}>{log.map((x, i) => <tr key={i}><td className="num">{new Date(x.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</td><td>{x.who}</td><td>{x.what[0].toUpperCase() + x.what.slice(1)}</td></tr>)}</Table></>;
 }

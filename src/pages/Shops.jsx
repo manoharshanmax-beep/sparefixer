@@ -29,7 +29,7 @@ export function ShopProfile() {
   const { slug } = useParams(), s = useStore();
   const shop = s.shops.find((x) => x.slug === slug);
   if (!s.ready) return <div className="wrap page"><Loading /></div>;
-  if (!shop || (shop.hidden && shop.sellerId !== s.accountId && s.account?.role !== 'admin')) return <NotFound title="We could not find that shop" text="Demo shops can only be opened in the browser where they were registered." to="/shops" action="Find shops near you" />;
+  if (!shop || (shop.hidden && shop.sellerId !== s.accountId && s.account?.role !== 'admin')) return <NotFound title="We could not find that shop" text={s.online ? 'It may have been removed or hidden.' : 'Demo shops can only be opened in the browser where they were registered.'} to="/shops" action="Find shops near you" />;
   return <Profile shop={shop} s={s} />;
 }
 function Profile({ shop, s }) {
@@ -40,18 +40,18 @@ function Profile({ shop, s }) {
   const list = q.trim() ? searchParts(q, own, null).results : own;
   const rate = ratingOf(reviews, shop.id), mine = reviews.filter((r) => r.shopId === shop.id);
   useSeo(shop.name, `${shop.name}, ${kindLabel(shop).toLowerCase()} in ${shop.city}.`, { index: false });
-  const gallery = shop.photos.filter((x) => x !== shop.cover), owner = accountId === shop.sellerId;
+  const gallery = shop.photos.filter((x) => x !== shop.cover), boss = s.account?.role === 'admin', owner = boss || accountId === shop.sellerId;
   return (
     <div className="wrap page stack-l" style={{ gap: 48 }}>
       <div className="stack">
-        {owner && <div className={`note ${params.get('new') ? 'ok' : ''} owner`}><div><b>{params.get('new') ? 'Your shop is live' : 'This is your shop page'}</b><p>{params.get('new') ? 'It has its own page now, and it shows on the Shops page and on the map. Next, list the parts you stock.' : `Customers see it exactly like this.${shop.cover ? '' : ' Add a photo of the shop front so they recognise it from the road.'}`}</p></div><div className="row"><Link className="btn sm" to="/seller/products/quick"><Plus size={16} />Add parts</Link><Link className="btn line sm" to="/shops">See it on the Shops page</Link><Link className="btn line sm" to={`/seller/shops/${shop.id}/edit`}>Edit shop</Link></div></div>}
-        {shop.hidden && <Note kind="warn">This shop is hidden by the admin. Only you can see this page.</Note>}
+        {owner && <div className={`note ${params.get('new') ? 'ok' : ''} owner`}><div><b>{params.get('new') ? (boss ? 'The shop is live' : 'Your shop is live') : boss ? 'You manage this shop as admin' : 'This is your shop page'}</b><p>{params.get('new') ? 'It has its own page now, and it shows on the Shops page and on the map. Next, list the parts you stock.' : `Customers see it exactly like this.${shop.cover ? '' : ' Add a photo of the shop front so they recognise it from the road.'}`}</p></div><div className="row"><Link className="btn sm" to={`/seller/products/quick?shop=${shop.id}`}><Plus size={16} />Add parts</Link><Link className="btn line sm" to="/shops">See it on the Shops page</Link><Link className="btn line sm" to={boss ? `/admin/shops/${shop.id}` : `/seller/shops/${shop.id}/edit`}>Edit shop</Link></div></div>}
+        {shop.hidden && <Note kind="warn">This shop is hidden{boss ? '' : ' by the admin'}. {boss ? 'Only you and its owner' : 'Only you'} can see this page.</Note>}
         <div className="store-head">
           <div className="photo cover store-cover"><ShopFront shop={shop} /></div>
           <div className="store-card">{shop.logo && <span className="photo store-logo"><Stored id={shop.logo} alt={`${shop.name} logo`} /></span>}
             <div><h1>{shop.name}</h1><p className="soft">{kindLabel(shop)}, {shop.city}</p></div>
             <div className="row-s" style={{ flexWrap: 'wrap' }}><OpenState shop={shop} />{rate ? <span className="row-s small"><Stars value={rate.value} />{rate.value} from {rate.count}</span> : <span className="small faint">Not yet rated</span>}</div>
-            <div className="store-acts"><a className="btn" href={telOf(shop.phone)}><Phone size={17} />Call shop</a><Link className="btn line" to={mapPath(shop)}><MapPin size={17} />See on map</Link><a className="btn line" href={directionsUrl(shop.point)} target="_blank" rel="noopener noreferrer"><Navigation size={17} />Directions</a>{shop.services.length > 0 && !owner && <button className="btn line" onClick={() => setVisit(true)}>Request a visit</button>}</div>
+            <div className="store-acts"><a className="btn" href={telOf(shop.phone)}><Phone size={17} />Call shop</a><Link className="btn line" to={mapPath(shop)}><MapPin size={17} />See on map</Link><a className="btn line" href={directionsUrl(shop.point)} target="_blank" rel="noopener noreferrer"><Navigation size={17} />Directions</a>{shop.services.length > 0 && !owner && !s.online && <button className="btn line" onClick={() => setVisit(true)}>Request a visit</button>}</div>
             <div className="row-s" style={{ marginLeft: -10 }}><button className="btn quiet sm" aria-pressed={save.isSaved(shop.id)} onClick={() => save.flip(shop)}><Bookmark size={17} fill={save.isSaved(shop.id) ? 'currentColor' : 'none'} />{save.isSaved(shop.id) ? 'Saved' : 'Save shop'}</button><button className="btn quiet sm" onClick={() => setReport(true)}><Flag size={17} />Report</button></div></div>
         </div>
       </div>
@@ -65,7 +65,7 @@ function Profile({ shop, s }) {
       </div>
         <aside className="sheet stack"><h2 className="h3">Find the shop</h2><div style={{ height: 200, borderRadius: 8, overflow: 'hidden' }}><MapView center={shop.point} zoom={15} pin={shop.point} /></div><p>{[shop.address, shop.landmark, shop.city, shop.district, shop.state, shop.pin].filter(Boolean).join(', ')}{place && <><br /><span className="soft small">{distanceText(metres(place, shop.point))} straight line from {place.label.toLowerCase()}</span></>}</p>
           <dl className="dl"><dt>Phone</dt><dd><a className="link" href={telOf(shop.phone)}>{shop.phone}</a></dd>{shop.email && <><dt>Email</dt><dd>{shop.email}</dd></>}{DAYS.map((d) => [<dt key={d}>{d}</dt>, <dd key={d + 1}>{shop.days.includes(d) ? `${clock(shop.opens)} to ${clock(shop.closes)}` : 'Closed'}</dd>])}</dl></aside></div>
-      <Note>This is a demo shop registered in this browser. Its details have not been verified by Sparefixer.</Note>
+      <Note>{s.online ? 'These details come from the shop. Call before you travel.' : 'This is a demo shop registered in this browser. Its details have not been verified by Sparefixer.'}</Note>
       {report && <Dialog title="Report this shop" onClose={() => setReport(false)}><ReportForm about={{ kind: 'shop', ref: shop.id, label: shop.name }} onDone={() => setReport(false)} /></Dialog>}
       {visit && <Dialog title={`Request a visit to ${shop.name}`} onClose={() => setVisit(false)}><VisitForm shop={shop} onDone={() => setVisit(false)} /></Dialog>}
       {shot && <Dialog className="wide" title={shop.name} onClose={() => setShot(null)}><div className="photo"><Stored id={shot} alt={`${shop.name} photo`} /></div></Dialog>}

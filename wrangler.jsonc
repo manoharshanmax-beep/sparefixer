@@ -1,7 +1,11 @@
-// How Cloudflare serves sparefixer.com: the built site, with every unknown address opened by the app itself.
+// How Cloudflare runs sparefixer.com: the built site, every unknown address opened by the app, and worker/ for /api.
 {
   "name": "sparefixer-website",
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
   "build": { "command": "npm run build" },
-  "assets": { "directory": "./dist", "html_handling": "none", "not_found_handling": "single-page-application" }
+  "assets": { "directory": "./dist", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  // The database. Cloudflare creates it on the first publish.
+  "durable_objects": { "bindings": [{ "name": "DATA", "class_name": "SiteData" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SiteData"] }]
 }

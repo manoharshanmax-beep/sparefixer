@@ -2,34 +2,29 @@ import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, Car, ChevronDown, GitCompareArrows, Heart, LayoutDashboard, LogOut, MapPin, Menu, Moon, Package, Plus, Settings, ShoppingCart, Store as Shop, Sun, User, X } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
+import { MARK, WORD } from '../data/logo.js';
 import { vehicleName } from '../services/fitment.js';
 import { pageArrived, startGlide } from '../services/glide.js';
 import { startLean } from '../services/lean.js';
 import { Dialog, Loading, Plate } from './ui.jsx';
 import Search from './Search.jsx';
 import VehiclePicker from './VehiclePicker.jsx';
-import LoginDialog, { isSeller } from './LoginDialog.jsx';
+import LoginDialog, { isSeller, ROLES } from './LoginDialog.jsx';
 import PlacePicker from './PlacePicker.jsx';
 
-export function Logo() {
-  return (
-    <Link to="/" className="logo" aria-label="Sparefixer home">
-      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3.5 34.3 11.75v16.5L20 36.5 5.7 28.25V11.75z" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinejoin="round" /><circle cx="20" cy="20" r="5.6" fill="none" stroke="currentColor" strokeWidth="2.6" /><path d="M20 8.6a11.4 11.4 0 0 1 9.9 5.7l-4.9 2.8A5.7 5.7 0 0 0 20 14.3z" fill="#ff5a1f" /></svg>
-      Sparefixer
-    </Link>
-  );
-}
+const Shapes = ({ of: [steel, red], view }) => <svg viewBox={view} aria-hidden="true"><path fill="currentColor" d={steel} /><path fill="var(--red)" d={red} /></svg>;
+export const Logo = () => <Link to="/" className="logo" aria-label="Sparefixer home"><Shapes of={MARK} view="188 3 246 174" /><Shapes of={WORD} view="0 181 525 58" /></Link>;
 const NAV = [['/parts', 'Look for parts'], ['/products', 'All products'], ['/brands', 'Vehicle brands'], ['/categories', 'Categories'], ['/shops', 'Shops'], ['/mechanics', 'Mechanics'], ['/maps', 'Maps']];
 
 function AccountMenu({ close }) {
-  const { account, signOut, notices } = useStore();
+  const { account, signOut, notices, real } = useStore();
   const nav = useNavigate();
   const unread = notices.filter((n) => n.to === account.id && !n.read).length;
   const items = account.role === 'admin' ? [['/admin', LayoutDashboard, 'Admin dashboard']]
     : [...(isSeller(account) ? [['/seller', LayoutDashboard, 'Seller dashboard'], ['/seller/shops/new', Plus, 'Add my shop']] : []), ['/account', User, 'My account'], ['/account/orders', Package, 'My orders'], ['/account/vehicles', Car, 'My vehicles'], ['/account/shops', Shop, 'Saved shops']];
   return (
     <div className="menu" onClick={close}>
-      <p className="small soft" style={{ padding: '8px 10px' }}>{account.name}<br />Demo account</p><hr />
+      <p className="small soft" style={{ padding: '8px 10px' }}>{account.name}<br />{real ? ROLES[account.role] : 'Demo account'}</p><hr />
       {items.map(([to, I, label]) => <Link key={to} to={to}><I size={17} />{label}</Link>)}
       <Link to="/notifications"><Bell size={17} />Notifications{unread > 0 && ` (${unread})`}</Link><hr />
       <button onClick={() => { signOut(); nav('/'); }}><LogOut size={17} />Sign out</button>
@@ -38,13 +33,13 @@ function AccountMenu({ close }) {
 }
 
 function Drawer({ close }) {
-  const { account, theme, setTheme } = useStore();
+  const { account, theme, setTheme, setDialog } = useStore();
   return (
     <Dialog title="Menu" className="drawer" onClose={close}>
       <nav onClick={(e) => e.target.closest('a') && close()}>
         {NAV.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}<Link to="/service-centres">Service centres</Link>
         <h2>Your account</h2>
-        <Link to={account ? '/account' : '/login'}>{account ? 'My account' : 'Sign in'}</Link><Link to="/account/vehicles">My vehicles</Link><Link to="/wishlist">Wishlist</Link><Link to="/compare">Compare</Link><Link to="/account/orders">My orders</Link>
+        {account ? <Link to="/account">My account</Link> : <button onClick={() => { close(); setDialog({ name: 'login' }); }}>Sign in</button>}<Link to="/account/vehicles">My vehicles</Link><Link to="/wishlist">Wishlist</Link><Link to="/compare">Compare</Link><Link to="/account/orders">My orders</Link>
         <h2>Sparefixer</h2>
         <Link to={isSeller(account) ? '/seller' : '/sell'}>{isSeller(account) ? 'Seller dashboard' : 'Sell on Sparefixer'}</Link><Link to="/guides">Guides</Link><Link to="/help">Help centre</Link><Link to="/contact">Contact us</Link>
         <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}{theme === 'dark' ? 'Light theme' : 'Dark theme'}</button>
@@ -62,6 +57,7 @@ function CompareTray() {
 
 export default function Layout() {
   const s = useStore();
+  const nav = useNavigate();
   const { account, vehicle, data, dialog, setDialog, place, theme, setTheme, toasts } = s;
   const [menu, setMenu] = useState(''); // 'account', 'drawer', 'place'
   const { pathname, search } = useLocation();
@@ -91,14 +87,14 @@ export default function Layout() {
               <Link className="icon-btn wish" to="/compare" aria-label={`Compare, ${data.compare.length} parts`}><GitCompareArrows size={21} />{data.compare.length > 0 && <span className="count" aria-hidden="true">{data.compare.length}</span>}</Link>
               <Link className="icon-btn" to="/cart" aria-label={`Cart, ${cartCount} items`}><ShoppingCart size={21} />{cartCount > 0 && <span className="count" aria-hidden="true" key={cartCount}>{cartCount}</span>}</Link>
               {account ? <div className="account-wrap" style={{ position: 'relative' }}><button className="icon-btn" aria-label={`Account menu for ${account.name}`} aria-expanded={menu === 'account'} onClick={() => setMenu(menu ? '' : 'account')}><User size={21} /></button>{menu === 'account' && <AccountMenu close={() => setMenu('')} />}</div>
-                : <Link className="icon-btn" to="/login" aria-label="Sign in"><User size={21} /></Link>}
+                : <button className="icon-btn" onClick={() => setDialog({ name: 'login' })} aria-label="Sign in"><User size={21} /></button>}
             </div>
           </div>
           <nav className="nav" aria-label="Main">
             {NAV.map(([to, label]) => <NavLink key={to} to={to}>{label}</NavLink>)}
             <button className="push row-s" onClick={() => setMenu('place')}><MapPin size={16} />{place ? place.label : 'Set your location'}<ChevronDown size={14} /></button>
             <button aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}</button>
-            {!isSeller(account) ? <NavLink to="/sell">Become a seller</NavLink> : <NavLink to="/seller">Seller dashboard</NavLink>}
+            {account?.role === 'admin' ? <NavLink to="/admin">Admin dashboard</NavLink> : !isSeller(account) ? <NavLink to="/sell">Become a seller</NavLink> : <NavLink to="/seller">Seller dashboard</NavLink>}
           </nav>
         </div>
       </header>
@@ -108,7 +104,7 @@ export default function Layout() {
       {menu === 'drawer' && <Drawer close={() => setMenu('')} />}
       {menu === 'place' && <Dialog title="Where are you?" onClose={() => setMenu('')}><PlacePicker onDone={() => setMenu('')} /></Dialog>}
       {dialog?.name === 'vehicle' && <VehicleDialog />}
-      {dialog?.name === 'login' && <LoginDialog reason={dialog.reason} onClose={() => { setDialog(null); dialog.onCancel?.(); }} onDone={() => setDialog(null)} />}
+      {dialog?.name === 'login' && <LoginDialog reason={dialog.reason} start={dialog.who} onClose={() => { setDialog(null); dialog.onCancel?.(); }} onDone={(a) => { setDialog(null); if (dialog.next) nav(dialog.next); else if (!dialog.reason && a.role !== 'customer') nav(a.role === 'admin' ? '/admin' : '/seller'); }} />}
       <div className="toasts" role="status" aria-live="polite">{toasts.map((t) => <div key={t.id} className="toast"><span>{t.text}</span>{t.action && <Link to={t.action.to}>{t.action.label}</Link>}</div>)}</div>
     </>
   );
@@ -131,7 +127,7 @@ function VehicleDialog() {
 }
 
 function Footer() {
-  const { setDialog, account } = useStore();
+  const { setDialog, account, online } = useStore();
   const col = (title, links) => <div><h2>{title}</h2><ul>{links.map(([to, label]) => <li key={to}><Link to={to}>{label}</Link></li>)}</ul></div>;
   return (
     <footer className="foot"><div className="wrap">
@@ -139,7 +135,7 @@ function Footer() {
         <div><Logo /><p className="measure" style={{ maxWidth: '34ch' }}>Find the right part. Fix it right. Spare parts, shops and mechanics for vehicles on Indian roads.</p></div>
         {col('Find parts', [['/parts', 'Look for parts'], ['/products', 'All products'], ['/brands', 'Vehicle brands'], ['/categories', 'Categories'], ['/guides', 'Guides']])}
         {col('Near you', [['/shops', 'Shops'], ['/mechanics', 'Mechanics'], ['/service-centres', 'Service centres'], ['/maps', 'Sparefixer Maps']])}
-        {col('Company', [['/about', 'About us'], ['/contact', 'Contact us'], [isSeller(account) ? '/seller' : '/sell', 'Sell on Sparefixer'], ['/admin', 'Admin demo']])}
+        {col('Company', [['/about', 'About us'], ['/contact', 'Contact us'], [isSeller(account) ? '/seller' : '/sell', 'Sell on Sparefixer'], ['/admin', online ? 'Admin' : 'Admin demo']])}
         {col('Help', [['/help', 'Help centre'], ['/faq', 'Common questions'], ['/account/orders', 'Track an order'], ['/shipping', 'Shipping and delivery'], ['/returns', 'Returns and refunds']])}
       </div>
       <div className="foot-end"><span>© 2026 Sparefixer. Maker names and logos belong to their owners and are used to identify vehicles and parts.</span><span className="row"><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><a href="https://www.instagram.com/sparefixer/" rel="noopener">Instagram</a></span></div>

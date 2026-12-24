@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Bell, Car, Heart, MapPin, Package, Store as Shop, User } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
@@ -7,25 +7,18 @@ import { newId } from '../services/storage.js';
 import { vehicleDetail } from '../services/fitment.js';
 import { orderTotal, STATUSES } from '../services/orders.js';
 import { cost, dateText } from '../services/text.js';
-import { LoginForm, ROLES, isSeller } from '../components/LoginDialog.jsx';
+import { ChangePassword, ROLES } from '../components/LoginDialog.jsx';
 import AddressForm, { addressText } from '../components/AddressForm.jsx';
 import { mapPath, ShopRow } from '../components/Shops.jsx';
 import { Confirm, Empty, Field, Loading, Note, Plate, Stars, isEmail, need, useForm, useSeo } from '../components/ui.jsx';
 import { PAID_BY } from './Shopping.jsx';
 import NotFound from './NotFound.jsx';
 
-const home = (a) => (a.role === 'admin' ? '/admin' : isSeller(a) ? '/seller' : '/account');
+// Old links to /login and /register open the sign-in window over the homepage.
 export function Login() {
-  const { account } = useStore(), nav = useNavigate(), [q] = useSearchParams();
-  useSeo('Sign in', '', { index: false });
-  const next = q.get('next')?.startsWith('/') && !q.get('next').startsWith('//') ? q.get('next') : null;
-  if (account) return <div className="wrap page"><Empty top title={`You are signed in as ${account.name}`} action="Go to my account" to={home(account)} /></div>;
-  return <div className="wrap page"><div className="sheet stack" style={{ maxWidth: 480 }}><h1>Sign in</h1><LoginForm onDone={(a) => nav(next || home(a))} /><p className="small soft">Need a seller or mechanic account? <Link className="link" to="/register">Choose an account type</Link></p></div></div>;
-}
-export function Register() {
-  const nav = useNavigate();
-  useSeo('Create an account', '', { index: false });
-  return <div className="wrap page"><div className="sheet stack" style={{ maxWidth: 480 }}><h1>Create an account</h1><LoginForm roles={['customer', 'seller', 'mechanic', 'provider', 'centre']} onDone={(a) => nav(isSeller(a) ? '/seller/shops/new' : '/account')} /></div></div>;
+  const { setDialog } = useStore(), nav = useNavigate(), [q] = useSearchParams();
+  useEffect(() => { const next = q.get('next'); setDialog({ name: 'login', next: /^\/(?!\/)/.test(next) ? next : undefined }); nav('/', { replace: true }); }, []); // eslint-disable-line
+  return null;
 }
 
 export function AccountLayout() {
@@ -39,12 +32,12 @@ export function NeedAccount({ children }) {
   return children;
 }
 export function Profile() {
-  const { account, editAccount, toast, accounts, removeAccount, signOut } = useStore();
+  const { account, editAccount, toast, accounts, removeAccount, signOut, real } = useStore(), bySms = real && account.role === 'customer';
   const [ask, setAsk] = useState(false), nav = useNavigate();
   useSeo('My account', '', { index: false });
-  const form = useForm({ name: account?.name || '', email: account?.email || '', phone: account?.phone || '' }, { name: need('your name'), email: (v) => isEmail(v) || (accounts.some((a) => a.id !== account.id && a.email === v.trim().toLowerCase()) ? 'Another demo account uses this email' : '') });
-  return <NeedAccount>{account && <div className="stack"><h1>Profile</h1><form className="sheet form" noValidate onSubmit={(e) => { e.preventDefault(); if (form.check()) { editAccount(account.id, { ...form.values, email: form.values.email.trim().toLowerCase() }); toast('Profile saved'); } }}><div className="cols"><Field label="Name" name="name" form={form} /><Field label="Email" name="email" type="email" form={form} /><Field label="Mobile (optional)" name="phone" type="tel" form={form} /></div><p className="small soft">{ROLES[account.role]} demo account, created {dateText(account.at)}</p><button className="btn" style={{ justifySelf: 'start' }}>Save profile</button></form>
-    <button className="btn bad sm" style={{ justifySelf: 'start' }} onClick={() => setAsk(true)}>Delete this demo account</button>{ask && <Confirm title="Delete this demo account?" text="Its cart, wishlist, addresses and vehicles will be removed from this browser." action="Delete account" onClose={() => setAsk(false)} onYes={() => { signOut(); removeAccount(account.id); nav('/'); }} />}</div>}</NeedAccount>;
+  const form = useForm({ name: account?.name || '', email: account?.email || '', phone: account?.phone || '' }, { name: need('your name'), email: (v) => (!v && account.role === 'customer' ? '' : isEmail(v)) || (v && accounts.some((a) => a.id !== account.id && a.email === v.trim().toLowerCase()) ? 'Another demo account uses this email' : '') });
+  return <NeedAccount>{account && <div className="stack"><h1>Profile</h1><form className="sheet form" noValidate onSubmit={async (e) => { e.preventDefault(); if (!form.check()) return; try { await editAccount(account.id, { ...form.values, email: form.values.email.trim().toLowerCase() }); toast('Profile saved'); } catch { /* the store has shown why */ } }}><div className="cols"><Field label="Name" name="name" form={form} />{!bySms && <Field label={account.role === 'customer' ? 'Email (optional)' : 'Email'} name="email" type="email" form={form} readOnly={real} hint={real ? 'Ask Sparefixer to change this.' : ''} />}<Field label="Mobile" name="phone" type="tel" form={form} readOnly={bySms} hint={bySms ? 'You sign in with this number.' : ''} /></div><p className="small soft">{ROLES[account.role]}{real ? '' : ' demo'} account, created {dateText(account.at)}</p><button className="btn" style={{ justifySelf: 'start' }}>Save profile</button></form>
+    {real ? <>{!bySms && <ChangePassword />}<p className="soft">To close this account, <Link className="link" to="/contact">contact Sparefixer</Link>.</p></> : <button className="btn bad sm" style={{ justifySelf: 'start' }} onClick={() => setAsk(true)}>Delete this demo account</button>}{ask && <Confirm title="Delete this demo account?" text="Its cart, wishlist, addresses and vehicles will be removed from this browser." action="Delete account" onClose={() => setAsk(false)} onYes={() => { signOut(); removeAccount(account.id); nav('/'); }} />}</div>}</NeedAccount>;
 }
 export function Vehicles() {
   const { data, vehicle, pickVehicle, dropVehicle, setDialog, toast } = useStore();
