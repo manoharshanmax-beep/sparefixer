@@ -1,3 +1,4 @@
+import { AREA } from '../data/delivery.js';
 import { Link, useParams } from 'react-router-dom';
 import { GUIDES } from '../data/guides.js';
 import { GuideCards, Note, PartPic, useSeo } from '../components/ui.jsx';
@@ -17,7 +18,9 @@ export const Contact = () => <Page title="Contact us" seo="Email, phone and Inst
 const QA = [
   ['Why can I not see prices?', 'Prices appear after you choose your vehicle, and only for parts listed for it. This stops people buying a part that does not fit.'],
   ['What does “check the part number” mean?', 'The maker lists the part for your model, but the same model can use different parts by engine, gearbox or production month. Compare the number with the one on your old part before you buy.'],
-  ['Is the price shown what I will pay?', 'Most catalogue parts show the MRP printed in the maker’s list, and some of those lists are from an earlier year. Shops set their own selling price, which is labelled “Seller price”.'],
+  ['Is the price shown what I will pay?', 'Most catalogue parts show the MRP printed in the maker’s list, and some of those lists are from an earlier year. Shops set their own selling price, which is labelled “Seller price”. Every price is confirmed by phone before a part is sent.'],
+  ['Can I buy a part that has no price?', 'Yes. Add it to your cart like any other part. Its price is confirmed by phone before anything is sent, and you can cancel.'],
+  ['How do I pay, and where do you deliver?', `Cash on delivery, in the ${AREA} area.`],
   ['Are orders real?', 'Not yet. Checkout is a demonstration. No payment is taken and nothing is delivered.'],
   ['Are the pictures real photos?', 'The large pictures are our own 3D pictures of a typical part of that kind, so yours may look different. When we hold the maker’s photo of that exact number, it is the second picture on the product page. Photos added by a shop come first.'],
   ['Why does my vehicle have only a few part numbers?', 'Every vehicle here lists the kinds of parts it uses. A part number appears only when a maker’s own list names your model. For the rest, take your old part to a shop and match its number.'],
@@ -42,7 +45,7 @@ export const Terms = () => <Page title="Terms and conditions"><Draft />
   <h2>Fitment information</h2><p>Fit details are copied from makers’ published lists and can contain errors or be out of date. Always match the part number and check with a qualified mechanic before fitting safety parts such as brakes and steering.</p>
   <h2>Names and logos</h2><p>Vehicle and part makers’ names and logos belong to their owners and are used to identify products. Their use does not mean they endorse Sparefixer.</p>
   <h2>To confirm</h2><p>Seller agreement, commission, liability, governing law and dispute process.</p></Page>;
-export const Shipping = () => <Page title="Shipping and delivery"><Draft /><p>Delivery is not available yet. Demo orders do not ship.</p><h2>To confirm</h2><p>Areas served, delivery times, charges, who ships the part (Sparefixer or the shop), and what happens when a delivery fails.</p><p>To get a part today, <Link className="link" to="/shops">find a parts shop near you</Link>.</p></Page>;
+export const Shipping = () => <Page title="Shipping and delivery"><Draft /><p>Sparefixer is set up to deliver in the {AREA} area, with cash on delivery. The shop is still a demo, so orders placed now do not ship.</p><h2>To confirm</h2><p>Delivery times, charges, who ships the part (Sparefixer or the shop), and what happens when a delivery fails.</p><p>To get a part today, <Link className="link" to="/shops">find a parts shop near you</Link>.</p></Page>;
 export const Returns = () => <Page title="Returns and refunds"><Draft /><p>Demo orders take no payment, so there is nothing to refund. You can cancel a demo order from <Link className="link" to="/account/orders">My orders</Link> before it ships.</p><h2>To confirm</h2><p>Return window, condition of returned parts, parts that cannot be returned (for example fitted electrical parts), who pays return shipping, and refund times.</p></Page>;
 export function Guides() { useSeo('Guides', 'Short guides on choosing, checking and fitting spare parts.'); return <div className="wrap page stack-l"><h1>Guides</h1><GuideCards list={GUIDES} /></div>; }
 export function Guide() { const g = GUIDES.find((x) => x.id === useParams().id); if (!g) return <NotFound title="We could not find that guide" to="/guides" action="All guides" />; return <Page title={g.title} seo={g.excerpt}><p style={{ fontSize: 18 }}>{g.excerpt}</p><div className="stage guide-pic"><PartPic pic={g.pic} eager /></div>{g.body.map((b) => <p key={b}>{b}</p>)}<p><Link className="link" to="/parts">Look for parts for your vehicle</Link></p></Page>; }

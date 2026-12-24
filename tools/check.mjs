@@ -1,9 +1,10 @@
 // npm test: checks the rules that decide fit, price, search and import.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { canOrder, finishVehicle, fitFor, nextQuestion, priceFor } from '../src/services/fitment.js';
+import { canOrder, finishVehicle, fitFor, nextQuestion, orderable, priceFor } from '../src/services/fitment.js';
 import { distance, findVehicle, searchParts } from '../src/services/search.js';
-import { parseCsv, toCsv } from '../src/services/text.js';
+import { parseCsv, toCsv, totalText } from '../src/services/text.js';
+import { delivers } from '../src/data/delivery.js';
 import { OSM } from '../src/services/osm.js';
 import { CATEGORIES, subOf } from '../src/data/categories.js';
 import { logoFile, TYPES } from '../src/data/types.js';
@@ -36,6 +37,11 @@ assert.equal(priceFor(pads, swift24).state, 'mrp');
 assert.equal(priceFor({ ...pads, mrp: null }, swift24).state, 'unavailable');
 assert.equal(priceFor({ universal: true, price: 400 }, null).amount, 400);
 assert.equal(fitFor({ rules: [{ k: 'car|Tata|Tiago', d: 'Tiago diesel' }] }, { type: 'car', make: 'Tata', model: 'Tiago', fuel: 'Petrol' }).state, 'no');
+// Buying: a part with no price can be ordered, one that is not listed for the vehicle or is out of stock cannot.
+const cartLine = (state, total = null, product = { stock: null }) => ({ product, total, price: { state } });
+assert(orderable(cartLine('mrp', 500)) && orderable(cartLine('unavailable')) && !orderable(cartLine('unlisted')) && !orderable(cartLine('unavailable', null, { stock: 0 })) && !orderable(cartLine('gone', null, undefined)));
+assert.deepEqual([totalText(500, 0), totalText(500, 2), totalText(0, 1)], ['₹500', '₹500 + 2 to confirm', 'To be confirmed']);
+assert(['625001', '626203', '628501'].every(delivers) && !['600001', '625531', '', undefined].some(delivers));
 assert(canOrder({ stock: null }) && !canOrder({ stock: 0 }) && !canOrder({ stock: 5, paused: true }));
 
 // Catalogue integrity.

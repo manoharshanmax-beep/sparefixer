@@ -34,6 +34,8 @@ Location only works on HTTPS or on localhost.
 | Homepage | `src/pages/Home.jsx` |
 | Product card, price and fit wording | `src/components/ProductCard.jsx` |
 | Fit and price rules | `src/services/fitment.js` |
+| Delivery area (PIN codes) | `src/data/delivery.js` |
+| Cart and checkout | `src/pages/Shopping.jsx` |
 | Search | `src/services/search.js` |
 | Distance, GPS, map listings | `src/services/location.js` |
 | Policy, FAQ, contact text | `src/pages/Info.jsx` |

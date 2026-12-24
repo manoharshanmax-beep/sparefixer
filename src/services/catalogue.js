@@ -41,7 +41,7 @@ export function useData(loader) {
   return { ...state, loading: !state.data && !state.error, retry: () => { set({}); setTries((n) => n + 1); } };
 }
 
-export const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
+export { inr } from './text.js';
 export const productPath = (p) => `/product/${[p.brand, p.name, p.partNo].join(' ').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}--${p.id}`;
 export const normPart = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 export const samePart = (a, b) => normPart(a.brand) === normPart(b.brand) && normPart(a.partNo) && normPart(a.partNo) === normPart(b.partNo);

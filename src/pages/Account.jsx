@@ -5,12 +5,12 @@ import { useStore } from '../context/Store.jsx';
 import { inr } from '../services/catalogue.js';
 import { newId } from '../services/storage.js';
 import { vehicleDetail } from '../services/fitment.js';
-import { dateText } from '../services/text.js';
+import { cost, dateText, totalText } from '../services/text.js';
 import { LoginForm, ROLES, isSeller } from '../components/LoginDialog.jsx';
 import AddressForm, { addressText } from '../components/AddressForm.jsx';
 import { mapPath, ShopRow } from '../components/Shops.jsx';
 import { Confirm, Empty, Field, Loading, Note, Plate, Stars, isEmail, need, useForm, useSeo } from '../components/ui.jsx';
-import { PAY } from './Shopping.jsx';
+import { PAID_BY } from './Shopping.jsx';
 import NotFound from './NotFound.jsx';
 
 const home = (a) => (a.role === 'admin' ? '/admin' : isSeller(a) ? '/seller' : '/account');
@@ -71,7 +71,7 @@ export function Orders() {
   const { orders, accountId, ready } = useStore();
   useSeo('My orders', '', { index: false });
   const mine = orders.filter((o) => o.accountId === accountId).sort((a, b) => b.at - a.at);
-  return <NeedAccount><div className="stack"><h1>My orders</h1>{!ready ? <Loading /> : mine.length ? <div className="sheet rows" style={{ paddingBlock: 4 }}>{mine.map((o) => <div key={o.id} className="between" style={{ paddingBlock: 16 }}><div><Link className="link code" to={`/account/orders/${o.id}`}>{o.id}</Link><p className="small soft">{dateText(o.at)}, {o.lines.map((l) => l.name).join(', ')}</p></div><div className="row"><span className="tag">{o.status}</span><b className="num">{inr(o.total)}</b><Link className="btn line sm" to={`/account/orders/${o.id}`}>View order</Link></div></div>)}</div> : <Empty title="No orders yet" action="Look for parts" to="/parts">Demo orders you place will be listed here.</Empty>}</div></NeedAccount>;
+  return <NeedAccount><div className="stack"><h1>My orders</h1>{!ready ? <Loading /> : mine.length ? <div className="sheet rows" style={{ paddingBlock: 4 }}>{mine.map((o) => <div key={o.id} className="between" style={{ paddingBlock: 16 }}><div><Link className="link code" to={`/account/orders/${o.id}`}>{o.id}</Link><p className="small soft">{dateText(o.at)}, {o.lines.map((l) => l.name).join(', ')}</p></div><div className="row"><span className="tag">{o.status}</span><b className="num">{totalText(o.total, o.lines.filter((l) => !l.price).length)}</b><Link className="btn line sm" to={`/account/orders/${o.id}`}>View order</Link></div></div>)}</div> : <Empty title="No orders yet" action="Look for parts" to="/parts">Demo orders you place will be listed here.</Empty>}</div></NeedAccount>;
 }
 export const STATUSES = ['Placed', 'Packed', 'Shipped', 'Delivered'];
 export function OrderDetails() {
@@ -86,10 +86,10 @@ export function OrderDetails() {
   const cancel = async () => { await cancelOrder(o); for (const s of new Set(o.lines.map((l) => l.sellerId).filter(Boolean))) await notify(s, `Order ${o.id} was cancelled by the customer`, '/seller/orders'); toast('Order cancelled'); };
   return (
     <div className="stack"><div className="between"><div><h1>Order {o.id}</h1><p className="soft">Demo order placed {dateText(o.at)}</p></div>{step >= 0 && step < 2 && <button className="btn bad sm" onClick={() => setAsk(true)}>Cancel order</button>}</div>
-      <div className="two"><div className="stack"><div className="sheet rows" style={{ paddingBlock: 4 }}>{o.lines.map((l) => <div key={l.productId} style={{ paddingBlock: 14 }} className="stack-s"><div className="between"><span><b>{l.name}</b><br /><span className="small soft">{l.brand} <span className="code">{l.partNo}</span>, quantity {l.qty}<br />For {l.vehicle}. Seller: {l.shop}</span></span><span className="num">{inr(l.price * l.qty)}</span></div>{o.status === 'Delivered' && !reviews.some((r) => r.productId === l.productId && r.accountId === accountId) && <Review onSave={async (r) => { await put('reviews', { id: newId('review'), productId: l.productId, shopId: l.shopId, accountId, name: account.name, at: Date.now(), ...r }); toast('Review saved'); }} />}</div>)}</div>
+      <div className="two"><div className="stack"><div className="sheet rows" style={{ paddingBlock: 4 }}>{o.lines.map((l) => <div key={l.productId} style={{ paddingBlock: 14 }} className="stack-s"><div className="between"><span><b>{l.name}</b><br /><span className="small soft">{l.brand} <span className="code">{l.partNo}</span>, quantity {l.qty}<br />For {l.vehicle}. Seller: {l.shop}</span></span><span className="num">{cost(l.price * l.qty)}</span></div>{o.status === 'Delivered' && !reviews.some((r) => r.productId === l.productId && r.accountId === accountId) && <Review onSave={async (r) => { await put('reviews', { id: newId('review'), productId: l.productId, shopId: l.shopId, accountId, name: account.name, at: Date.now(), ...r }); toast('Review saved'); }} />}</div>)}</div>
         <div className="sheet stack-s"><h3>Delivery address</h3><p className="soft">{o.address.name}<br />{addressText(o.address)}<br />{o.address.phone}</p></div></div>
         <aside className="stack"><div className="sheet stack-s"><h2>Progress</h2>{o.status === 'Cancelled' ? <Note kind="bad">Cancelled {dateText(o.log.at(-1).at)}</Note> : <ol className="steps">{STATUSES.map((s, i) => { const at = o.log.find((x) => x.status === s)?.at; return <li key={s} className={i <= step ? 'done' : ''}><span>{s}{at && <><br /><span className="small faint">{dateText(at)}</span></>}</span></li>; })}</ol>}<p className="small faint">Sellers move demo orders along from their dashboard.</p></div>
-          <div className="sheet"><p className="total"><span>Payment</span><span>{PAY.find((p) => p[0] === o.payment)[1]} (demo)</span></p><p className="total"><span>Delivery</span><span className="num">{o.fee ? inr(o.fee) : 'Not charged'}</span></p><p className="total big"><span>Total</span><span className="num">{inr(o.total)}</span></p></div></aside></div>
+          <div className="sheet"><p className="total"><span>Payment</span><span>{PAID_BY[o.payment]} (demo)</span></p><p className="total"><span>Delivery</span><span className="num">{o.fee ? inr(o.fee) : 'Not charged'}</span></p><p className="total big"><span>Total</span><span className="num">{totalText(o.total, o.lines.filter((l) => !l.price).length)}</span></p></div></aside></div>
       {ask && <Confirm title="Cancel this order?" text="The seller will be told. You can place it again later." action="Cancel order" onYes={cancel} onClose={() => setAsk(false)} />}</div>
   );
 }

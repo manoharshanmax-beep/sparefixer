@@ -35,3 +35,8 @@ export function download(name, text, type = 'text/plain') {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+
+export const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
+// A part can be ordered before its price is known. `open` is how many lines still need one.
+export const cost = (n) => (n ? inr(n) : 'To be confirmed');
+export const totalText = (sum, open) => (!open ? inr(sum) : sum ? `${inr(sum)} + ${open} to confirm` : cost());

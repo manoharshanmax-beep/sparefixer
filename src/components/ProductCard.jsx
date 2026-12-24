@@ -30,7 +30,7 @@ export function Price({ product, vehicle, big }) {
   const cls = `price ${big ? 'big' : ''}`;
   if (p.state === 'locked') return <div className={cls}><button className="row-s small link" style={{ alignItems: 'start' }} onClick={() => setDialog({ name: 'vehicle' })}><LockKeyhole size={15} style={{ flex: 'none', marginTop: 2 }} aria-hidden="true" />Select your vehicle to check compatibility and price</button></div>;
   if (p.state === 'unlisted') return <div className={cls}><small>Price is shown for listed vehicles only</small></div>;
-  if (p.state === 'unavailable') return <div className={cls}><small>Price unavailable</small></div>;
+  if (p.state === 'unavailable') return <div className={cls}><small>Price confirmed by phone</small></div>;
   return (
     <div className={cls}><b>{inr(p.amount)}</b><br />
       <small>{p.state === 'mrp' ? 'Printed MRP' : p.mrp ? <><s>{inr(p.mrp)}</s> MRP</> : 'Seller price'}</small>
@@ -45,7 +45,6 @@ export function useBuyNow() {
     if (!v && !product.universal) return setDialog({ name: 'vehicle', then: (picked) => buy(product, qty, picked) });
     const price = priceFor(product, v);
     if (price.state === 'unlisted') return toast(`This part is not listed for your ${vehicleName(v)}.`);
-    if (!price.amount) return toast('This part has no price yet, so it cannot be ordered.');
     if (!canOrder(product)) return toast('This part is out of stock.');
     sessionStorage.setItem('sparefixer:buynow', JSON.stringify({ key: 'buynow', id: product.id, qty, vehicle: product.universal ? null : v }));
     nav('/checkout?buy=now');
@@ -71,7 +70,7 @@ export default function ProductCard({ product: p, model }) {
       <div><h3><Link to={to}>{p.name}</Link></h3><p className="meta">{p.brand} <span className="code">{p.partNo}</span></p></div>
       <Fit product={p} vehicle={vehicle} model={model} />
       <div className="buy"><Price product={p} vehicle={vehicle} />
-        {!canOrder(p) ? <span className="small faint">{stockText(p)}</span> : price.amount ? <button className="btn sm" onClick={() => addToCart(p)}>Add to cart</button> : price.state !== 'locked' && <Link className="btn line sm" to={to}>View part</Link>}</div>
+        {!canOrder(p) ? <span className="small faint">{stockText(p)}</span> : price.state === 'unlisted' ? <Link className="btn line sm" to={to}>View part</Link> : <button className="btn sm" onClick={() => addToCart(p)}>Add to cart</button>}</div>
       {p.shop && <p className="small soft">{stockText(p)} at {p.shop.name}, {p.shop.city}</p>}
     </article>
   );

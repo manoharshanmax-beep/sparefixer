@@ -53,6 +53,8 @@ export function stockText(p) {
   return p.stock <= 5 ? `Only ${p.stock} left` : 'In stock';
 }
 export const canOrder = (p) => !(p.paused || (p.stock != null && p.stock <= 0));
+// A cart line can be ordered when the part is listed for its vehicle and in stock. A missing price is confirmed by phone.
+export const orderable = (line) => !!line.product && canOrder(line.product) && (line.total > 0 || line.price.state === 'unavailable');
 
 // ---- Questions the vehicle picker still has to ask ----
 const parseVariant = (s) => ({
