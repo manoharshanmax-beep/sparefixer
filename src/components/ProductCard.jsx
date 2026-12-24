@@ -24,13 +24,15 @@ function listed(p, model) {
   return names.length ? `For ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` and ${names.length - 2} more` : ''}` : 'Compatibility not listed';
 }
 
+// A catalogue part that a shop sells shows that shop's price instead of the printed MRP.
+export const asSold = (p, best) => (best && !p.shopId ? { ...p, price: best.price, mrp: best.mrp || p.mrp } : p);
 export function Price({ product, vehicle, big }) {
-  const { setDialog } = useStore();
-  const p = priceFor(product, vehicle);
+  const { setDialog, bestOffer, live } = useStore();
+  const p = priceFor(asSold(product, bestOffer?.(product)), vehicle);
   const cls = `price ${big ? 'big' : ''}`;
   if (p.state === 'locked') return <div className={cls}><button className="row-s small link" style={{ alignItems: 'start' }} onClick={() => setDialog({ name: 'vehicle' })}><LockKeyhole size={15} style={{ flex: 'none', marginTop: 2 }} aria-hidden="true" />Select your vehicle to check compatibility and price</button></div>;
   if (p.state === 'unlisted') return <div className={cls}><small>Price is shown for listed vehicles only</small></div>;
-  if (p.state === 'unavailable') return <div className={cls}><small>Price confirmed by phone</small></div>;
+  if (p.state === 'unavailable') return <div className={cls}><small>{live ? 'Ask for the price' : 'Price confirmed by phone'}</small></div>;
   return (
     <div className={cls}><b>{inr(p.amount)}</b><br />
       <small>{p.state === 'mrp' ? 'Printed MRP' : p.mrp ? <><s>{inr(p.mrp)}</s> MRP</> : 'Seller price'}</small>
@@ -40,9 +42,11 @@ export function Price({ product, vehicle, big }) {
 
 export function useBuyNow() {
   const nav = useNavigate();
-  const { vehicle, setDialog, toast } = useStore();
-  return function buy(product, qty = 1, v = vehicle) {
-    if (!v && !product.universal) return setDialog({ name: 'vehicle', then: (picked) => buy(product, qty, picked) });
+  const { vehicle, setDialog, toast, bestOffer } = useStore();
+  return function buy(part, qty = 1, v = vehicle) {
+    const product = bestOffer?.(part) || part;
+    if (bestOffer && (v || product.universal) && !product.shopId) return setDialog({ name: 'ask', product, vehicle: v });
+    if (!v && !product.universal) return setDialog({ name: 'vehicle', then: (picked) => buy(part, qty, picked) });
     const price = priceFor(product, v);
     if (price.state === 'unlisted') return toast(`This part is not listed for your ${vehicleName(v)}.`);
     if (!canOrder(product)) return toast('This part is out of stock.');
@@ -56,7 +60,7 @@ export function useCompare() {
 }
 
 export default function ProductCard({ product: p, model }) {
-  const { vehicle, data, toggle, toast, addToCart } = useStore();
+  const { vehicle, data, toggle, toast, addToCart, bestOffer } = useStore(), offer = bestOffer?.(p);
   const compare = useCompare();
   const saved = data.wishlist.includes(p.id), comparing = data.compare.includes(p.id);
   const price = priceFor(p, vehicle), to = productPath(p);
@@ -70,7 +74,8 @@ export default function ProductCard({ product: p, model }) {
       <div><h3><Link to={to}>{p.name}</Link></h3><p className="meta">{p.brand} <span className="code">{p.partNo}</span></p></div>
       <Fit product={p} vehicle={vehicle} model={model} />
       <div className="buy"><Price product={p} vehicle={vehicle} />
-        {!canOrder(p) ? <span className="small faint">{stockText(p)}</span> : price.state === 'unlisted' ? <Link className="btn line sm" to={to}>View part</Link> : <button className="btn sm" onClick={() => addToCart(p)}>Add to cart</button>}</div>
+        {!canOrder(p) ? <span className="small faint">{stockText(p)}</span> : price.state === 'unlisted' ? <Link className="btn line sm" to={to}>View part</Link> : bestOffer && !offer ? <button className="btn line sm" onClick={() => addToCart(p)}>Ask for price</button> : <button className="btn sm" onClick={() => addToCart(p)}>Add to cart</button>}</div>
+      {!p.shop && offer && <p className="small soft">{price.state !== 'locked' && price.state !== 'unlisted' && `${inr(offer.price)} `}at {offer.shop.name}, {offer.shop.city}</p>}
       {p.shop && <p className="small soft">{stockText(p)} at {p.shop.name}, {p.shop.city}</p>}
     </article>
   );

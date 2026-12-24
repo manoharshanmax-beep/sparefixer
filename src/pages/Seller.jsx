@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { Bell, Boxes, ChartNoAxesColumn, ClipboardList, LayoutDashboard, Package, Plus, Settings, Star, Store as Shop } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
@@ -14,7 +14,11 @@ import FitEditor from '../components/FitEditor.jsx';
 import PhotoUpload from '../components/PhotoUpload.jsx';
 import { Confirm, Empty, Field, Loading, need, Note, priceOk, ProductPhoto, ShopScene, Stars, useForm, useSeo } from '../components/ui.jsx';
 import { STATUSES } from '../services/orders.js';
+import { LIVE } from '../services/live.js';
 import NotFound from './NotFound.jsx';
+
+// With the marketplace server a file is read and checked there, Excel too.
+const ImportFile = LIVE ? lazy(() => import('../live/Seller.jsx').then((m) => ({ default: m.ImportFile }))) : null;
 
 export function Sell() {
   const { account, online, ready, setDialog } = useStore(), nav = useNavigate();
@@ -80,7 +84,7 @@ export function fromRow(r, vehicles) {
   return { name: String(r.name).trim(), brand: String(r.brand).trim(), partNo: String(r.partNo).trim().replace(/^'/, ''), oem: r.oem || '', cat: r.cat, kind: r.kind === 'OEM' ? 'OEM' : 'Aftermarket', price: num(r.price), mrp: num(r.mrp), stock: num(r.stock, true), warranty: r.warranty || '', about: r.about || '', universal, rules };
 }
 export function SellerProducts() {
-  const { own, shop } = useSeller(), { put, drop, toast } = useStore();
+  const { own, shop } = useSeller(), { put, drop, toast, loadMine } = useStore();
   const [ask, setAsk] = useState(null), [report, setReport] = useState(null), [q, setQ] = useState('');
   useSeo('My products', '', { index: false });
   if (!shop) return <NeedShop />;
@@ -98,9 +102,10 @@ export function SellerProducts() {
   };
   const list = own.filter((p) => !q || normPart(p.name + p.brand + p.partNo).includes(normPart(q)));
   return <div className="stack"><div className="between"><div><h1>Products</h1><p className="soft">{shop.name}</p></div><div className="row"><Link className="btn" to="/seller/products/quick">Add parts</Link><Link className="btn line" to="/seller/products/new">Add one not in the catalogue</Link></div></div>
-    <div className="row"><input className="input" type="search" style={{ maxWidth: 260 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a product" aria-label="Find a product" /><label className="btn line sm" style={{ cursor: 'pointer' }}>Import CSV or JSON<input type="file" accept=".csv,.json" className="sr" onChange={(e) => { importFile(e.target.files[0]); e.target.value = ''; }} /></label><button className="btn line sm" onClick={() => download('sparefixer-products.csv', toCsv(COLUMNS, own.length ? own.map(toRow) : [{ name: 'Brake pad set', brand: 'Bosch', partNo: 'EXAMPLE-1', cat: 'brakes', kind: 'Aftermarket', fits: 'car|Maruti Suzuki|Swift|2018-2021' }]), 'text/csv')}>{own.length ? 'Export CSV' : 'Download CSV template'}</button>{own.length > 0 && <button className="btn line sm" onClick={() => download('sparefixer-products.json', JSON.stringify(own.map((p) => Object.fromEntries(COLUMNS.map((c) => [c, toRow(p)[c] ?? '']))), null, 2), 'application/json')}>Export JSON</button>}</div>
+    <div className="row"><input className="input" type="search" style={{ maxWidth: 260 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a product" aria-label="Find a product" />{!LIVE && <label className="btn line sm" style={{ cursor: 'pointer' }}>Import CSV or JSON<input type="file" accept=".csv,.json" className="sr" onChange={(e) => { importFile(e.target.files[0]); e.target.value = ''; }} /></label>}<button className="btn line sm" onClick={() => download('sparefixer-products.csv', toCsv(COLUMNS, own.length ? own.map(toRow) : [{ name: 'Brake pad set', brand: 'Bosch', partNo: 'EXAMPLE-1', cat: 'brakes', kind: 'Aftermarket', fits: 'car|Maruti Suzuki|Swift|2018-2021' }]), 'text/csv')}>{own.length ? 'Export CSV' : 'Download CSV template'}</button>{own.length > 0 && <button className="btn line sm" onClick={() => download('sparefixer-products.json', JSON.stringify(own.map((p) => Object.fromEntries(COLUMNS.map((c) => [c, toRow(p)[c] ?? '']))), null, 2), 'application/json')}>Export JSON</button>}</div>
+    {LIVE && <Suspense fallback={null}><ImportFile key={shop.id} path={`/seller/shops/${shop.id}/import`} done={loadMine} /></Suspense>}
     {report && <Note kind={report.bad.length ? 'warn' : 'ok'}>{plural(report.ok, 'product')} imported. {report.bad.slice(0, 8).map((b) => <div key={b}>{b}</div>)}</Note>}
-    {list.length ? <div className="sheet scroll-x" style={{ padding: 8 }}><table className="table"><thead><tr><th>Product</th><th>Part number</th><th>Price</th><th>Stock</th><th>Status</th><th><span className="sr">Actions</span></th></tr></thead><tbody>{list.map((p) => <tr key={p.id}><td><div className="row-s"><span className="photo" style={{ width: 44, height: 44 }}><ProductPhoto product={p} /></span><span>{p.name}<br /><span className="small soft">{p.brand}</span></span></div></td><td className="code">{p.partNo}</td><td className="num">{p.price ? inr(p.price) : 'Not set'}</td><td>{stockText(p)}</td><td>{p.hidden ? <span className="tag bad">Hidden by admin</span> : <span className="tag ok">Published</span>}</td><td className="r"><div className="row-s"><Link className="link" to={`/seller/products/${p.id}`}>Edit</Link><button className="link" onClick={() => setAsk(p)}>Remove</button></div></td></tr>)}</tbody></table></div> : <Empty title={q ? 'No products match' : 'No products yet'} action={q ? undefined : 'Add parts'} to="/seller/products/quick">{q ? 'Try the part number.' : 'Parts you add appear on your shop page and in searches for the vehicles they fit.'}</Empty>}
+    {list.length ? <div className="sheet scroll-x" style={{ padding: 8 }}><table className="table"><thead><tr><th>Product</th><th>Part number</th><th>Price</th><th>Stock</th><th>Status</th><th><span className="sr">Actions</span></th></tr></thead><tbody>{list.map((p) => <tr key={p.id}><td><div className="row-s"><span className="photo" style={{ width: 44, height: 44, flex: 'none' }}><ProductPhoto product={p} /></span><span>{p.name}<br /><span className="small soft">{p.brand}</span></span></div></td><td className="code">{p.partNo}</td><td className="num">{p.price ? inr(p.price) : 'Not set'}</td><td>{stockText(p)}</td><td>{p.hidden ? <span className="tag bad">Hidden by admin</span> : <span className="tag ok">Published</span>}</td><td className="r"><div className="row-s"><Link className="link" to={`/seller/products/${p.id}`}>Edit</Link><button className="link" onClick={() => setAsk(p)}>Remove</button></div></td></tr>)}</tbody></table></div> : <Empty title={q ? 'No products match' : 'No products yet'} action={q ? undefined : 'Add parts'} to="/seller/products/quick">{q ? 'Try the part number.' : 'Parts you add appear on your shop page and in searches for the vehicles they fit.'}</Empty>}
     {ask && <Confirm title={`Remove ${ask.name}?`} text="It will disappear from your shop page and from search." action="Remove product" onClose={() => setAsk(null)} onYes={async () => { await drop('products', ask.id); toast('Product removed'); }} />}</div>;
 }
 const NeedShop = () => <Empty top title="Add your shop first" action="Add my shop" to="/seller/shops/new">Products belong to a shop, so customers know where to find them.</Empty>;
@@ -129,7 +134,7 @@ function QuickRow({ p, added }) {
     if (stock !== '' && !(Number.isInteger(+stock) && +stock >= 0 && +stock < 1e6)) return setBad('Stock must be a whole number');
     setBad('');
     const { id, name, brand, partNo, cat, sub, kind, mrp, about, rules } = p;
-    await put('products', { id: newId('sp'), name, brand, partNo, cat, sub, kind, mrp: mrp ?? null, about, rules: rules.map(({ source, s, ...r }) => r), price: +price, stock: stock === '' ? null : +stock, photos: [], universal: false, sellerId: shop.sellerId, shopId: shop.id, at: Date.now(), from: id });
+    try { await put('products', { id: newId('sp'), name, brand, partNo, cat, sub, kind, mrp: mrp ?? null, about, rules: rules.map(({ source, s, ...r }) => r), price: +price, stock: stock === '' ? null : +stock, photos: [], universal: false, sellerId: shop.sellerId, shopId: shop.id, at: Date.now(), from: id }); } catch (err) { return setBad(err.message); }
     toast(`${p.name} is on your shop page`, { label: 'See my shop', to: `/shops/${shop.slug}` });
   };
   return <form className="quick" onSubmit={add} noValidate><span className="tile-pic"><ProductPhoto product={p} /></span><div><b>{p.name}</b><p className="small soft">{p.brand} <span className="code">{p.partNo}</span></p><p className="small faint">For {models.slice(0, 3).join(', ')}{models.length > 3 && ` and ${models.length - 3} more`}</p>{bad && <p className="err" role="alert">{bad}</p>}</div>

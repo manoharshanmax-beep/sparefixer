@@ -4,6 +4,8 @@ import { History, Search as SearchIcon, X } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { loadVehicles, productPath } from '../services/catalogue.js';
 import { likeness, suggest, words } from '../services/search.js';
+import { LIVE } from '../services/live.js';
+import { call } from '../live/api.js';
 import { ProductPhoto } from './ui.jsx';
 
 function Mark({ text, query }) {
@@ -17,7 +19,7 @@ export default function Search({ initial = '' }) {
   const [settled, setSettled] = useState(''); // text after typing pauses
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState(-1);
-  const [vehicles, setVehicles] = useState(null);
+  const [vehicles, setVehicles] = useState(null), [popular, setPopular] = useState([]);
   const box = useRef(null), input = useRef(null), id = useId(), nav = useNavigate();
   useEffect(() => setText(initial), [initial]);
   useEffect(() => { const t = setTimeout(() => setSettled(text.trim()), 160); return () => clearTimeout(t); }, [text]);
@@ -28,9 +30,9 @@ export default function Search({ initial = '' }) {
   }, []);
   const items = useMemo(() => {
     if (!open) return [];
-    if (!settled) return data.searches.map((s) => ({ kind: 'recent', label: s, to: `/search?q=${encodeURIComponent(s)}` }));
+    if (!settled) return (data.searches.length ? data.searches : popular).map((s) => ({ kind: 'recent', label: s, to: `/search?q=${encodeURIComponent(s)}` }));
     return suggest(settled, { products: published, vehicles, shops: visibleShops });
-  }, [open, settled, published, vehicles, visibleShops, data.searches]);
+  }, [open, settled, published, vehicles, visibleShops, data.searches, popular]);
 
   const go = (item) => { setOpen(false); setAt(-1); input.current?.blur(); nav(item.product ? productPath(item.product) : item.to); };
   const submit = (e) => {
@@ -49,13 +51,13 @@ export default function Search({ initial = '' }) {
     <div className="searchbox" ref={box} role="search">
       <form onSubmit={submit}>
         <input ref={input} type="search" value={text} placeholder="Part, part number or vehicle" aria-label="Search parts, part numbers, vehicles and shops" role="combobox" aria-expanded={open && items.length > 0} aria-controls={id} aria-autocomplete="list" aria-activedescendant={at >= 0 ? `${id}-${at}` : undefined} autoComplete="off"
-          onFocus={() => { setOpen(true); if (!vehicles) loadVehicles().then(setVehicles, () => {}); }} onChange={(e) => { setText(e.target.value); setOpen(true); setAt(-1); }} onKeyDown={keys} />
+          onFocus={() => { setOpen(true); if (LIVE && !popular.length) call('GET', '/popular').then((l) => setPopular(l.map((x) => x.query)), () => {}); if (!vehicles) loadVehicles().then(setVehicles, () => {}); }} onChange={(e) => { setText(e.target.value); setOpen(true); setAt(-1); }} onKeyDown={keys} />
         {text && <button type="button" className="clear" aria-label="Clear search" onClick={() => { setText(''); input.current.focus(); }}><X size={18} /></button>}
         <button className="go" aria-label="Search"><SearchIcon size={20} /></button>
       </form>
       {open && items.length > 0 && (
         <div className="suggest">
-          {!settled && <div className="between"><p>Recent searches</p><button className="btn quiet sm" onClick={() => update({ searches: [] })}>Clear</button></div>}
+          {!settled && <div className="between"><p>{data.searches.length ? 'Recent searches' : 'Popular searches'}</p>{data.searches.length > 0 && <button className="btn quiet sm" onClick={() => update({ searches: [] })}>Clear</button>}</div>}
           <div id={id} role="listbox" aria-label="Suggestions">
             {items.map((x, i) => (
               <div key={i} id={`${id}-${i}`} role="option" aria-selected={i === at} onPointerEnter={() => setAt(i)} onClick={() => go(x)}>

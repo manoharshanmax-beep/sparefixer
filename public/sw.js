@@ -26,3 +26,10 @@ self.addEventListener('fetch', (e) => {
   else if (url.pathname.startsWith('/images/')) e.respondWith(fromCache(IMAGES, request));
   else if (url.pathname.startsWith('/data/')) e.respondWith(freshFirst(request));
 });
+
+// Push notifications, sent by the marketplace server through Firebase.
+self.addEventListener('push', (e) => {
+  const m = e.data?.json() || {}, n = m.notification || {};
+  e.waitUntil(self.registration.showNotification(n.title || 'Sparefixer', { body: n.body || '', icon: '/images/icons/icon-192.png', data: { link: m.fcmOptions?.link || m.webpush?.fcm_options?.link || '/notifications' } }));
+});
+self.addEventListener('notificationclick', (e) => { e.notification.close(); const to = new URL(e.notification.data?.link || '/', location.origin); if (to.origin === location.origin) e.waitUntil(clients.openWindow(to.href)); });

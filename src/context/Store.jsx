@@ -11,7 +11,7 @@ import { fitFor, priceFor, vehicleName } from '../services/fitment.js';
 import { moved } from '../services/orders.js';
 
 const { api } = db;
-const Store = createContext(null);
+export const Store = createContext(null);
 export const useStore = () => useContext(Store);
 
 const BLANK = { vehicles: [], vehicleId: null, cart: [], later: [], wishlist: [], compare: [], addresses: [], savedShops: [], recent: [], searches: [] };

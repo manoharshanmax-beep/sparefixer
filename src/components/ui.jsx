@@ -37,7 +37,7 @@ export function Img({ src, alt, missing = 'Photo not available', eager, ...rest 
   return <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setBad(true)} {...rest} />;
 }
 // A photo someone added: online, or kept in IndexedDB on this device.
-export const Stored = (p) => (p.id?.startsWith('web-') ? <Img src={'/api/photos/' + p.id} alt={p.alt} missing={p.missing} /> : <OnDevice {...p} />);
+export const Stored = (p) => (p.id?.startsWith('http') ? <Img src={p.id} alt={p.alt} missing={p.missing} /> : p.id?.startsWith('web-') ? <Img src={'/api/photos/' + p.id} alt={p.alt} missing={p.missing} /> : <OnDevice {...p} />);
 function OnDevice({ id, alt, missing }) {
   const [url, setUrl] = useState(null);
   useEffect(() => {

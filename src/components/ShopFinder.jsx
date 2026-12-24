@@ -6,6 +6,8 @@ import { GROUPS } from '../data/categories.js';
 import { isOpen } from '../services/hours.js';
 import { directionsUrl, distanceText, drivingRoute, gps, metres, publicListings } from '../services/location.js';
 import { plural, searchable } from '../services/text.js';
+import { LIVE } from '../services/live.js';
+import { call } from '../live/api.js';
 import { kindLabel, mapPath, OpenState, ShopCard, ShopFront, ShopRow, RemoveShop, telOf, useSaveShop, withoutRemoved } from './Shops.jsx';
 import PlacePicker from './PlacePicker.jsx';
 import { Dialog, Loading, Note } from './ui.jsx';
@@ -13,8 +15,8 @@ const MapView = lazy(() => import('./MapView.jsx'));
 
 const RADII = [1, 5, 10, 25, 50];
 // Everything near a point: registered shops and public listings, nearest first.
-// `own` keeps registered shops in the list however far away they are, and before a location is known:
-// 'far' for those in these groups, 'all' for every kind of business.
+// `own` lists registered shops before a location is known: 'far' for those in these groups, 'all' for every kind of business.
+// Once there is a location, nothing outside the chosen distance is shown, whoever it belongs to.
 function useNearby(groups, at, own) {
   const { place, setPlace, visibleShops, overrides } = useStore();
   const [finding, setFinding] = useState(false), [problem, setProblem] = useState('');
@@ -38,11 +40,19 @@ function useNearby(groups, at, own) {
     publicListings(point, radius, (r) => on && setFound(r));
     return () => { on = false; };
   }, [point?.lat, point?.lng, radius]); // eslint-disable-line
+  // With the marketplace server, the database itself measures which registered shops are inside the circle.
+  const [near, setNear] = useState(null);
+  useEffect(() => {
+    if (!LIVE || !point) return;
+    let on = true;
+    call('GET', `/shops/near?lat=${point.lat}&lng=${point.lng}&km=${Math.min(100, radius / 1000)}`).then((l) => on && setNear(l), () => on && setNear(null));
+    return () => { on = false; };
+  }, [point?.lat, point?.lng, radius, visibleShops]); // eslint-disable-line
   const from = place || point;
   const all = useMemo(() => {
-    const ours = visibleShops.filter((s) => own || (point && metres(point, s.point) <= radius));
+    const ours = (near || visibleShops).filter((s) => (point ? metres(point, s.point) <= radius * 1.005 && (near || metres(point, s.point) <= radius) : own));
     return [...ours, ...((point && found?.list) || [])].filter((s) => (own === 'all' && !s.listing) || s.groups.some((g) => groups.includes(g))).map((s) => ({ ...s, metres: from ? metres(from, s.point) : null })).sort((a, b) => a.metres - b.metres);
-  }, [visibleShops, found, point, radius, from, groups, own]);
+  }, [visibleShops, near, found, point, radius, from, groups, own]);
   const list = useMemo(() => all.filter((s) => (!only.length || s.groups.some((g) => only.includes(g))) && (!openNow || isOpen(s) === true)), [all, only, openNow]);
   return { place, point, radius, from, all, list, found, km, setKm, only, setOnly, openNow, setOpenNow, area, setArea, finding, problem, setProblem, locate, groups };
 }

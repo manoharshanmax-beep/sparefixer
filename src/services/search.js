@@ -31,17 +31,21 @@ export function likeness(q, w) {
   return distance(q, w, max) <= max ? 0.6 : 0;
 }
 
+// A word that names a part is never taken for the start of a vehicle's name: "air filter" is not an Aircross, "disc" is not a Discover.
+const PART_WORDS = new Set(CATEGORIES.flatMap((c) => [c.name, ...c.subs.map(([label]) => label)]).flatMap(words).map(stem));
+const names = (w, m) => { const s = likeness(w, m); return s === 1 || (s >= 0.6 && !STOP.has(w) && !PART_WORDS.has(stem(w))); };
+
 // Finds a vehicle mentioned in the text: { type, make, model, year, used: Set of words }.
 export function findVehicle(query, vehicles) {
   const q = words(query);
   const year = q.map(Number).find((n) => n >= 1990 && n <= 2035);
   let best = null;
   for (const type in vehicles) for (const make in vehicles[type]) {
-    const makeWords = words(make);
-    const madeBy = q.filter((w) => makeWords.some((m) => likeness(w, m) >= 0.6 && m.length > 2));
+    const makeWords = words(make).filter((m) => !PART_WORDS.has(stem(m))); // "starter motor" is not Force Motors
+    const madeBy = q.filter((w) => makeWords.some((m) => m.length > 2 && names(w, m)));
     for (const model of vehicles[type][make]) {
       const mw = words(model.m);
-      const hits = mw.map((m) => q.find((w) => likeness(w, m) === 1 || (m.length > 4 && likeness(w, m) >= 0.6 && !STOP.has(w))));
+      const hits = mw.map((m) => q.find((w) => likeness(w, m) === 1 || (m.length > 4 && names(w, m))));
       if (!hits.every(Boolean)) continue;
       const exact = mw.filter((m, i) => hits[i] === m).length;
       if (mw.join('').length < 3 && !madeBy.length) continue;

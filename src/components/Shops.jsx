@@ -9,7 +9,8 @@ import { plural } from '../services/text.js';
 import { Confirm, PartPic, Stars, Stored } from './ui.jsx';
 
 export const kindLabel = (s) => (s.kinds ? s.kinds.map((k) => SHOP_KINDS.find((x) => x.id === k)?.label).filter(Boolean).join(', ') : s.groups.map((g) => GROUPS[g]).join(', '));
-export const ratingOf = (reviews, id) => { const r = reviews.filter((x) => x.shopId === id); return r.length ? { value: Math.round((r.reduce((n, x) => n + x.stars, 0) / r.length) * 10) / 10, count: r.length } : null; };
+// The marketplace server sends the rating with the shop.
+export const ratingOf = (reviews, id, shop) => { if (shop?.ratings != null) return shop.ratings ? { value: +shop.rating, count: shop.ratings } : null; const r = reviews.filter((x) => x.shopId === id); return r.length ? { value: Math.round((r.reduce((n, x) => n + x.stars, 0) / r.length) * 10) / 10, count: r.length } : null; };
 export function OpenState({ shop }) {
   if (shop.closed) return <span className="tag bad">Temporarily closed</span>;
   const o = isOpen(shop);
@@ -77,7 +78,7 @@ export function ShopFront({ shop: s }) {
 
 // A registered shop on the Shops page.
 export function ShopCard({ shop: s, to, onOpen }) {
-  const { reviews, published } = useStore(), r = ratingOf(reviews, s.id), n = published.filter((p) => p.shopId === s.id).length;
+  const { reviews, published } = useStore(), r = ratingOf(reviews, s.id, s), n = published.filter((p) => p.shopId === s.id).length;
   return (
     <article className="shop-card" id={'row-' + s.id}>
       <div className="photo cover"><ShopFront shop={s} /></div>

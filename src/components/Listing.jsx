@@ -7,7 +7,7 @@ import { typeOf } from '../data/types.js';
 import { fitFor, priceFor, vehicleName } from '../services/fitment.js';
 import { metres } from '../services/location.js';
 import { plural } from '../services/text.js';
-import ProductCard from './ProductCard.jsx';
+import ProductCard, { asSold } from './ProductCard.jsx';
 import { Dialog, Empty, LoadError, Loading, Plate } from './ui.jsx';
 
 const PER_PAGE = 24;
@@ -21,7 +21,7 @@ function Group({ title, children, open }) { return <details open={open}><summary
 export const mixed = (list) => { const seen = {}; return list.map((p) => [seen[p.sub] = (seen[p.sub] || 0) + 1, p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]); };
 
 export default function Listing({ products, empty, fixed = {}, sortDefault = '' }) {
-  const { vehicle, setDialog, place, reviews, catalogue } = useStore();
+  const { bestOffer, vehicle, setDialog, place, reviews, catalogue } = useStore();
   const [q, setQ] = useSearchParams();
   const [drawer, setDrawer] = useState(false);
   const many = (k) => q.getAll(k);
@@ -31,7 +31,7 @@ export default function Listing({ products, empty, fixed = {}, sortDefault = '' 
   // Your vehicle's parts by default (fit=0 shows the rest). A search shows every match unless asked (fit=1).
   const fitOn = !!vehicle && (fixed.keepOrder ? q.get('fit') === '1' : q.get('fit') !== '0'), fitFlip = () => one('fit', fixed.keepOrder ? (fitOn ? '' : '1') : fitOn ? '0' : '');
   const far = (p) => (place && p.shop?.point ? metres(place, p.shop.point) : Infinity);
-  const amount = (p) => priceFor(p, vehicle).amount;
+  const amount = (p) => priceFor(asSold(p, bestOffer?.(p)), vehicle).amount;
 
   const tests = {
     fit: (p) => !fitOn || fitFor(p, vehicle).state !== 'no',

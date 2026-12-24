@@ -1,0 +1,48 @@
+{
+  "name": "sparefixer-backend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file=.env src/server.ts",
+    "start": "tsx src/server.ts",
+    "local": "tsx --env-file-if-exists=.env.local local/start.ts",
+    "check": "tsc --noEmit",
+    "test": "node --import tsx --test --test-concurrency=1 --test-force-exit \"tests/*.test.ts\"",
+    "migrate": "tsx --env-file-if-exists=.env src/cli.ts migrate",
+    "seed": "tsx --env-file-if-exists=.env src/cli.ts seed",
+    "make-admin": "tsx --env-file-if-exists=.env src/cli.ts make-admin",
+    "import-site": "tsx --env-file-if-exists=.env src/cli.ts import-site",
+    "docs": "tsx src/cli.ts docs"
+  },
+  "dependencies": {
+    "compression": "^1.8.2",
+    "express": "^5.3.0",
+    "jose": "^6.3.1",
+    "pdfkit": "^0.21.0",
+    "pg": "^8.23.1",
+    "read-excel-file": "^9.3.32",
+    "redis": "^6.4.0",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.16",
+    "ws": "^8.23.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-postgis": "^0.3.4",
+    "@electric-sql/pglite-socket": "^0.3.5",
+    "@supabase/auth-js": "^2.121.0",
+    "@supabase/lite": "^0.11.0",
+    "@types/compression": "^1.8.1",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.8",
+    "@types/pdfkit": "^0.17.7",
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
+    "typescript": "^5.9.3"
+  }
+}

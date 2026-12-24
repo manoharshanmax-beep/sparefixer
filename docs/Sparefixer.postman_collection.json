@@ -1,0 +1,4713 @@
+{
+ "info": {
+  "name": "Sparefixer API",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+  "description": "Set the variable `token` to a Supabase access token. Import docs/Sparefixer.postman_collection.json into Postman."
+ },
+ "auth": {
+  "type": "bearer",
+  "bearer": [
+   {
+    "key": "token",
+    "value": "{{token}}",
+    "type": "string"
+   }
+  ]
+ },
+ "variable": [
+  {
+   "key": "api",
+   "value": "http://localhost:4000/v1"
+  },
+  {
+   "key": "token",
+   "value": ""
+  }
+ ],
+ "item": [
+  {
+   "name": "Site",
+   "item": [
+    {
+     "name": "Settings the website needs before anything else",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/site",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "site"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Whether the server and its database answer",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/health",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "health"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Vehicles",
+   "item": [
+    {
+     "name": "Every vehicle, with its generations, engines and variants",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/vehicles",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "vehicles"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Save a vehicle. Combinations that do not exist are refused",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/vehicles",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "vehicles"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"type\": \"\",\n  \"make\": \"\",\n  \"model\": \"\",\n  \"year\": 1950\n}"
+      }
+     }
+    },
+    {
+     "name": "Choose the vehicle you are buying for",
+     "request": {
+      "method": "PUT",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/vehicles/default",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "vehicles",
+        "default"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"id\": \"00000000-0000-4000-8000-000000000000\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Remove a saved vehicle",
+     "request": {
+      "method": "DELETE",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/vehicles/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "vehicles",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Parts",
+   "item": [
+    {
+     "name": "The whole parts catalogue in compact form",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/catalogue",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "catalogue"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Shops’ prices and stock, for every shop, one shop or one offer",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/offers",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "offers"
+       ],
+       "query": [
+        {
+         "key": "shop",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "id",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Search and filter parts. With a vehicle, only parts listed for it unless `all` is set",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/products",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "products"
+       ],
+       "query": [
+        {
+         "key": "page",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "size",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "q",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "vehicle",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "category",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "sub",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "maker",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "kind",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "inStock",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "min",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "max",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "lat",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "lng",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "km",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "sort",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "all",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "One part, and every shop that sells it",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/products/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "products",
+        ":id"
+       ],
+       "query": [
+        {
+         "key": "vehicle",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "lat",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "lng",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Search",
+   "item": [
+    {
+     "name": "Suggestions while typing",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/suggest",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "suggest"
+       ],
+       "query": [
+        {
+         "key": "q",
+         "value": "",
+         "disabled": false
+        }
+       ],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "What people searched for most in the last 30 days",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/popular",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "popular"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Clear your search history",
+     "request": {
+      "method": "DELETE",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/searches",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "searches"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Shops",
+   "item": [
+    {
+     "name": "Every shop on Sparefixer",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/shops",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "shops"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Shops inside a circle, nearest first. Nothing outside it is returned",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/shops/near",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "shops",
+        "near"
+       ],
+       "query": [
+        {
+         "key": "lat",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "lng",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "km",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "groups",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "q",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "limit",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "One shop, by its page address or id",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/shops/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "shops",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "A driving route between two points",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/directions",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "directions"
+       ],
+       "query": [
+        {
+         "key": "from",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "to",
+         "value": "",
+         "disabled": false
+        }
+       ],
+       "variable": []
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Bookings",
+   "item": [
+    {
+     "name": "Free times at a workshop on one day",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/shops/:id/times",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "shops",
+        ":id",
+        "times"
+       ],
+       "query": [
+        {
+         "key": "day",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "service",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Your bookings",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/bookings",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "bookings"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Book a time at a workshop",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/bookings",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "bookings"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"shopId\": \"00000000-0000-4000-8000-000000000000\",\n  \"startsAt\": \"\",\n  \"phone\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Move a booking: confirmed, declined, in_progress, completed, no_show or cancelled",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/bookings/:id/:step",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "bookings",
+        ":id",
+        ":step"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        },
+        {
+         "key": "step",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{}"
+      }
+     }
+    },
+    {
+     "name": "Bookings at a workshop",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id/bookings",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id",
+        "bookings"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Open or close bookings, and set services, prices and bays",
+     "request": {
+      "method": "PUT",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id/workshop",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id",
+        "workshop"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"open\": true,\n  \"bays\": 1,\n  \"slot\": 15,\n  \"services\": []\n}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Reviews",
+   "item": [
+    {
+     "name": "Reviews by customers who bought the part or used the workshop",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/reviews",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "reviews"
+       ],
+       "query": [
+        {
+         "key": "product",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "shop",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Review a part you received, or a workshop that finished your work",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/reviews",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "reviews"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"stars\": 1\n}"
+      }
+     }
+    },
+    {
+     "name": "Report a wrong part or shop",
+     "request": {
+      "method": "POST",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/reports",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "reports"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"kind\": \"product\",\n  \"ref\": \"\",\n  \"label\": \"\",\n  \"reason\": \"\",\n  \"text\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Reviews you wrote",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/reviews",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "reviews"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Reviews of a shop",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id/reviews",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id",
+        "reviews"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Answer a review",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/reviews/:id/reply",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "reviews",
+        ":id",
+        "reply"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"text\": \"\"\n}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Account",
+   "item": [
+    {
+     "name": "Your account and everything saved in it",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Change your profile",
+     "request": {
+      "method": "PATCH",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{}"
+      }
+     }
+    },
+    {
+     "name": "Delete your account. Orders and invoices stay on record without your details",
+     "request": {
+      "method": "DELETE",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"sure\": \"delete my account\"\n}"
+      }
+     }
+    },
+    {
+     "name": "End every session of your account at once",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/sign-out-everywhere",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "sign-out-everywhere"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Add an address",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/addresses",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "addresses"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"\",\n  \"phone\": \"\",\n  \"line\": \"\",\n  \"city\": \"\",\n  \"state\": \"\",\n  \"pin\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Change an address",
+     "request": {
+      "method": "PUT",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/addresses/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "addresses",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"\",\n  \"phone\": \"\",\n  \"line\": \"\",\n  \"city\": \"\",\n  \"state\": \"\",\n  \"pin\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Remove an address",
+     "request": {
+      "method": "DELETE",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/addresses/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "addresses",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Files",
+   "item": [
+    {
+     "name": "Upload a photo (JPG, PNG, WebP or AVIF, up to 10 MB). It is made smaller and its location data is removed",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/photos",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "photos"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "body": {
+       "mode": "file"
+      }
+     }
+    },
+    {
+     "name": "Upload a private paper (PDF or photo, up to 10 MB)",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/papers",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "papers"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "body": {
+       "mode": "file"
+      }
+     }
+    },
+    {
+     "name": "A link to a private paper that works for five minutes",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/papers/:id/link",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "papers",
+        ":id",
+        "link"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Cart",
+   "item": [
+    {
+     "name": "Your cart and what you saved for later",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/cart",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "cart"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Put a part in the cart with this quantity, or change it",
+     "request": {
+      "method": "PUT",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/cart",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "cart"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"offerId\": \"00000000-0000-4000-8000-000000000000\",\n  \"qty\": 1\n}"
+      }
+     }
+    },
+    {
+     "name": "Bring in a guest’s cart after signing in. Safe to send twice",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/cart/merge",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "cart",
+        "merge"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"items\": []\n}"
+      }
+     }
+    },
+    {
+     "name": "Take a part out of the cart",
+     "request": {
+      "method": "DELETE",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/cart/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "cart",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Saved",
+   "item": [
+    {
+     "name": "Add a part to your wishlist, compare list or recently viewed",
+     "request": {
+      "method": "PUT",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/lists/:list/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "lists",
+        ":list",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "list",
+         "value": ""
+        },
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Take a part off a list",
+     "request": {
+      "method": "DELETE",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/lists/:list/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "lists",
+        ":list",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "list",
+         "value": ""
+        },
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Empty a list",
+     "request": {
+      "method": "DELETE",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/lists/:list",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "lists",
+        ":list"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "list",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Save a shop or mechanic",
+     "request": {
+      "method": "PUT",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/places/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "places",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{}"
+      }
+     }
+    },
+    {
+     "name": "Remove a saved shop or mechanic",
+     "request": {
+      "method": "DELETE",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/places/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "places",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Notifications",
+   "item": [
+    {
+     "name": "Your notifications",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/notices",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "notices"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Mark some or all as read",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/notices/read",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "notices",
+        "read"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{}"
+      }
+     }
+    },
+    {
+     "name": "Send push notifications to this device",
+     "request": {
+      "method": "PUT",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/push",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "push"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"token\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Stop push notifications to this device",
+     "request": {
+      "method": "DELETE",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/push",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "push"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"token\": \"\"\n}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Orders",
+   "item": [
+    {
+     "name": "What an order would cost now. Prices, stock, fit, coupon and delivery are checked. `items: null` means your cart",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/checkout/quote",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "checkout",
+        "quote"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{}"
+      }
+     }
+    },
+    {
+     "name": "Place an order. Sending the same `key` again returns the same order",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/orders",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "orders"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"addressId\": \"00000000-0000-4000-8000-000000000000\",\n  \"key\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Your orders",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/orders",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "orders"
+       ],
+       "query": [
+        {
+         "key": "page",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "size",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "One order with its parts, payments, returns and progress",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/orders/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "orders",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Cancel what has not been sent yet. The stock goes back and money is returned",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/orders/:id/cancel",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "orders",
+        ":id",
+        "cancel"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{}"
+      }
+     }
+    },
+    {
+     "name": "The invoice of one shop’s part of an order, as a PDF",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/invoices/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "invoices",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Payments",
+   "item": [
+    {
+     "name": "Pay for an order that is waiting, or try again after a failure",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/orders/:id/pay",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "orders",
+        ":id",
+        "pay"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Confirm a payment with Razorpay’s signed answer",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/orders/:id/paid",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "orders",
+        ":id",
+        "paid"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"razorpay_order_id\": \"\",\n  \"razorpay_payment_id\": \"\",\n  \"razorpay_signature\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Your payments, refunds and invoices",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/payments",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "payments"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Delivery",
+   "item": [
+    {
+     "name": "Where the delivery partner is, only while the parts are on the way",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/orders/:id/where",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "orders",
+        ":id",
+        "where"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Your delivery partner account",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/delivery/me",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "delivery",
+        "me"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Ask to become a delivery partner",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/delivery/apply",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "delivery",
+        "apply"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"\",\n  \"phone\": \"\",\n  \"vehicleKind\": \"bicycle\",\n  \"city\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Your deliveries, the ones waiting for a partner, and your earnings",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/delivery/jobs",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "delivery",
+        "jobs"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Say whether you are working now",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/delivery/available",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "delivery",
+        "available"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"available\": true\n}"
+      }
+     }
+    },
+    {
+     "name": "Take a delivery",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/delivery/jobs/:id/accept",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "delivery",
+        "jobs",
+        ":id",
+        "accept"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Give a delivery back before picking it up",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/delivery/jobs/:id/decline",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "delivery",
+        "jobs",
+        ":id",
+        "decline"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Picked up, out for delivery, delivered (with the customer’s code) or failed",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/delivery/jobs/:id/move",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "delivery",
+        "jobs",
+        ":id",
+        "move"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"to\": \"picked_up\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Share where you are. Refused unless the delivery is on the way",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/delivery/jobs/:id/position",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "delivery",
+        "jobs",
+        ":id",
+        "position"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"lat\": -90,\n  \"lng\": -180\n}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Returns",
+   "item": [
+    {
+     "name": "Your returns",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/returns",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "returns"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Ask to return a delivered part",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/returns",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "returns"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"itemId\": \"00000000-0000-4000-8000-000000000000\",\n  \"qty\": 1,\n  \"reason\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Keep the part after all",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/returns/:id/cancel",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "returns",
+        ":id",
+        "cancel"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Returns for a shop",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id/returns",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id",
+        "returns"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Move a return: approved, rejected or received",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/returns/:id/:step",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "returns",
+        ":id",
+        ":step"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        },
+        {
+         "key": "step",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Enquiries",
+   "item": [
+    {
+     "name": "Questions you asked shops",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/enquiries",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "enquiries"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Ask a shop about stock or a price. Without a shop it goes to Sparefixer",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/enquiries",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "enquiries"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"kind\": \"stock\",\n  \"text\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Answer in a question. Shops can add a price",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/enquiries/:id/messages",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "enquiries",
+        ":id",
+        "messages"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"text\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Questions from customers",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id/enquiries",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id",
+        "enquiries"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Support",
+   "item": [
+    {
+     "name": "Your support tickets",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/tickets",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "tickets"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Ask Sparefixer for help, or complain",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/tickets",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "tickets"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"subject\": \"\",\n  \"text\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Write in a ticket",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/tickets/:id/messages",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "tickets",
+        ":id",
+        "messages"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"text\": \"\"\n}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Seller",
+   "item": [
+    {
+     "name": "The shops you own or work in",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Register a shop, garage or service centre. It is public once an administrator approves it",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"\",\n  \"phone\": \"\",\n  \"opens\": \"\",\n  \"closes\": \"\",\n  \"days\": [\n    \"Mon\"\n  ],\n  \"address\": \"\",\n  \"city\": \"\",\n  \"state\": \"\",\n  \"pin\": \"\",\n  \"point\": {\n    \"lat\": -90,\n    \"lng\": -180\n  }\n}"
+      }
+     }
+    },
+    {
+     "name": "Change a shop. Its position changes only when you move the pin",
+     "request": {
+      "method": "PUT",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"\",\n  \"phone\": \"\",\n  \"opens\": \"\",\n  \"closes\": \"\",\n  \"days\": [\n    \"Mon\"\n  ],\n  \"address\": \"\",\n  \"city\": \"\",\n  \"state\": \"\",\n  \"pin\": \"\",\n  \"point\": {\n    \"lat\": -90,\n    \"lng\": -180\n  }\n}"
+      }
+     }
+    },
+    {
+     "name": "Delete a shop",
+     "request": {
+      "method": "DELETE",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Close a shop for a while, or open it again",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id/closed",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id",
+        "closed"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"closed\": true\n}"
+      }
+     }
+    },
+    {
+     "name": "Sales, orders and stock at a glance",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id/numbers",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id",
+        "numbers"
+       ],
+       "query": [
+        {
+         "key": "days",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Staff of a shop",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id/staff",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id",
+        "staff"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Add someone, or change what they may do",
+     "request": {
+      "method": "PUT",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id/staff",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id",
+        "staff"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"contact\": \"\",\n  \"permissions\": [\n    \"inventory\"\n  ]\n}"
+      }
+     }
+    },
+    {
+     "name": "Remove someone from a shop",
+     "request": {
+      "method": "DELETE",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id/staff/:user",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id",
+        "staff",
+        ":user"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        },
+        {
+         "key": "user",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Your business papers",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/papers",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "papers"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Send a paper for verification",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/papers",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "papers"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"kind\": \"gst\",\n  \"fileId\": \"00000000-0000-4000-8000-000000000000\"\n}"
+      }
+     }
+    },
+    {
+     "name": "What the shop earned, commission and settlements",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id/earnings",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id",
+        "earnings"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Inventory",
+   "item": [
+    {
+     "name": "A shop’s parts, prices and stock",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id/stock",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id",
+        "stock"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Sell a part. Use `from` for a part in the catalogue, or `part` for a new one",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/stock",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "stock"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"shopId\": \"00000000-0000-4000-8000-000000000000\",\n  \"price\": 1,\n  \"stock\": 0\n}"
+      }
+     }
+    },
+    {
+     "name": "Change a part you sell",
+     "request": {
+      "method": "PUT",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/stock/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "stock",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"shopId\": \"00000000-0000-4000-8000-000000000000\",\n  \"price\": 1,\n  \"stock\": 0\n}"
+      }
+     }
+    },
+    {
+     "name": "Change only the price, stock or pause",
+     "request": {
+      "method": "PATCH",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/stock/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "stock",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{}"
+      }
+     }
+    },
+    {
+     "name": "Stop selling a part",
+     "request": {
+      "method": "DELETE",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/stock/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "stock",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Import prices and stock from CSV, Excel or JSON. With `dry=1` it only checks the file",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id/import",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id",
+        "import"
+       ],
+       "query": [
+        {
+         "key": "name",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "dry",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "body": {
+       "mode": "file"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Seller orders",
+   "item": [
+    {
+     "name": "Orders for a shop",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id/orders",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id",
+        "orders"
+       ],
+       "query": [
+        {
+         "key": "page",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "size",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "status",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Accept, pack, send or hand over an order",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/orders/:id/move",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "orders",
+        ":id",
+        "move"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"to\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Decline or cancel an order. The customer is told why and paid back",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/orders/:id/cancel",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "orders",
+        ":id",
+        "cancel"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"reason\": \"\"\n}"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Admin",
+   "item": [
+    {
+     "name": "Numbers for the whole site",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/admin/overview",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "overview"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Who changed what",
+     "request": {
+      "method": "GET",
+      "description": "Super administrator only.",
+      "url": {
+       "raw": "{{api}}/admin/audit",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "audit"
+       ],
+       "query": [
+        {
+         "key": "page",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "size",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Every shop, the ones waiting for approval first",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “shops” permission.",
+      "url": {
+       "raw": "{{api}}/admin/shops",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "shops"
+       ],
+       "query": [
+        {
+         "key": "status",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Approve, refuse or suspend a shop, give the verified badge, set its commission",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “shops” permission.",
+      "url": {
+       "raw": "{{api}}/admin/shops/:id/review",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "shops",
+        ":id",
+        "review"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"status\": \"approved\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Business papers of a shop’s owner",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “shops” permission.",
+      "url": {
+       "raw": "{{api}}/admin/shops/:id/papers",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "shops",
+        ":id",
+        "papers"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Public map listings taken off the site",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “shops” permission.",
+      "url": {
+       "raw": "{{api}}/admin/places",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "places"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Take a public map listing off the site",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “shops” permission.",
+      "url": {
+       "raw": "{{api}}/admin/places",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "places"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"id\": \"\",\n  \"name\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Put a map listing back",
+     "request": {
+      "method": "DELETE",
+      "description": "Administrators with the “shops” permission.",
+      "url": {
+       "raw": "{{api}}/admin/places/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "places",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Accounts",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “users” permission.",
+      "url": {
+       "raw": "{{api}}/admin/people",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "people"
+       ],
+       "query": [
+        {
+         "key": "page",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "size",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "q",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "role",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Invite someone by email. They choose their own password",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “users” permission.",
+      "url": {
+       "raw": "{{api}}/admin/people",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "people"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"\",\n  \"email\": \"name@example.com\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Block an account and sign it out, or unblock it",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “users” permission.",
+      "url": {
+       "raw": "{{api}}/admin/people/:id/blocked",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "people",
+        ":id",
+        "blocked"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"blocked\": true\n}"
+      }
+     }
+    },
+    {
+     "name": "End every session of an account",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “users” permission.",
+      "url": {
+       "raw": "{{api}}/admin/people/:id/sign-out",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "people",
+        ":id",
+        "sign-out"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Make someone an administrator with these permissions, or take it away",
+     "request": {
+      "method": "PUT",
+      "description": "Super administrator only.",
+      "url": {
+       "raw": "{{api}}/admin/people/:id/admin",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "people",
+        ":id",
+        "admin"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"permissions\": []\n}"
+      }
+     }
+    },
+    {
+     "name": "Send a notification to many people",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “content” permission.",
+      "url": {
+       "raw": "{{api}}/admin/notices",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "notices"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"to\": \"everyone\",\n  \"text\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Parts added by sellers that need a check",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “catalogue” permission.",
+      "url": {
+       "raw": "{{api}}/admin/parts/waiting",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "parts",
+        "waiting"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Add a checked part to the catalogue",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “catalogue” permission.",
+      "url": {
+       "raw": "{{api}}/admin/parts",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "parts"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"name\": \"\",\n  \"brand\": \"\",\n  \"partNo\": \"\",\n  \"cat\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Correct, check, hide or show a part",
+     "request": {
+      "method": "PATCH",
+      "description": "Administrators with the “catalogue” permission.",
+      "url": {
+       "raw": "{{api}}/admin/parts/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "parts",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{}"
+      }
+     }
+    },
+    {
+     "name": "Import catalogue parts from CSV, Excel or JSON. With `dry=1` it only checks the file",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “catalogue” permission.",
+      "url": {
+       "raw": "{{api}}/admin/parts/import",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "parts",
+        "import"
+       ],
+       "query": [
+        {
+         "key": "name",
+         "value": "",
+         "disabled": false
+        },
+        {
+         "key": "dry",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": []
+      },
+      "body": {
+       "mode": "file"
+      }
+     }
+    },
+    {
+     "name": "Categories",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “catalogue” permission.",
+      "url": {
+       "raw": "{{api}}/admin/categories",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "categories"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Rename or hide a category",
+     "request": {
+      "method": "PATCH",
+      "description": "Administrators with the “catalogue” permission.",
+      "url": {
+       "raw": "{{api}}/admin/categories/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "categories",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{}"
+      }
+     }
+    },
+    {
+     "name": "Parts makers",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “catalogue” permission.",
+      "url": {
+       "raw": "{{api}}/admin/makers",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "makers"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Rename a maker, mark it as checked or set its logo",
+     "request": {
+      "method": "PATCH",
+      "description": "Administrators with the “catalogue” permission.",
+      "url": {
+       "raw": "{{api}}/admin/makers/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "makers",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{}"
+      }
+     }
+    },
+    {
+     "name": "Vehicle models added here",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “catalogue” permission.",
+      "url": {
+       "raw": "{{api}}/admin/models",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "models"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Add a vehicle model",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “catalogue” permission.",
+      "url": {
+       "raw": "{{api}}/admin/models",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "models"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"type\": \"\",\n  \"make\": \"\",\n  \"model\": \"\",\n  \"from\": 1950,\n  \"to\": 1950\n}"
+      }
+     }
+    },
+    {
+     "name": "Remove a model that was added here",
+     "request": {
+      "method": "DELETE",
+      "description": "Administrators with the “catalogue” permission.",
+      "url": {
+       "raw": "{{api}}/admin/models/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "models",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Every order",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “orders” permission.",
+      "url": {
+       "raw": "{{api}}/admin/orders",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "orders"
+       ],
+       "query": [
+        {
+         "key": "page",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "size",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "status",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "q",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "One order",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “orders” permission.",
+      "url": {
+       "raw": "{{api}}/admin/orders/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "orders",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Every return",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “orders” permission.",
+      "url": {
+       "raw": "{{api}}/admin/returns",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "returns"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Payments, and messages from Razorpay that were not handled",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “payments” permission.",
+      "url": {
+       "raw": "{{api}}/admin/payments",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "payments"
+       ],
+       "query": [
+        {
+         "key": "page",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "size",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Refunds",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “payments” permission.",
+      "url": {
+       "raw": "{{api}}/admin/refunds",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "refunds"
+       ],
+       "query": [
+        {
+         "key": "status",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Record that a cash order was paid back, with its reference",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “payments” permission.",
+      "url": {
+       "raw": "{{api}}/admin/refunds/:id/paid",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "refunds",
+        ":id",
+        "paid"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"reference\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Try a failed online refund again",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “payments” permission.",
+      "url": {
+       "raw": "{{api}}/admin/refunds/:id/retry",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "refunds",
+        ":id",
+        "retry"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "What each shop is owed, and past settlements",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “payments” permission.",
+      "url": {
+       "raw": "{{api}}/admin/settlements",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "settlements"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Close a shop’s account up to now",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “payments” permission.",
+      "url": {
+       "raw": "{{api}}/admin/settlements",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "settlements"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"shopId\": \"00000000-0000-4000-8000-000000000000\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Record the bank transfer of a settlement",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “payments” permission.",
+      "url": {
+       "raw": "{{api}}/admin/settlements/:id/paid",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "settlements",
+        ":id",
+        "paid"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"reference\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Delivery partners",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “delivery” permission.",
+      "url": {
+       "raw": "{{api}}/admin/partners",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "partners"
+       ],
+       "query": [
+        {
+         "key": "status",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Approve, refuse or suspend a delivery partner",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “delivery” permission.",
+      "url": {
+       "raw": "{{api}}/admin/partners/:id/review",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "partners",
+        ":id",
+        "review"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"status\": \"approved\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Deliveries in progress",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “delivery” permission.",
+      "url": {
+       "raw": "{{api}}/admin/shipments",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "shipments"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Give a delivery to a partner",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “delivery” permission.",
+      "url": {
+       "raw": "{{api}}/admin/shipments/:id/partner",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "shipments",
+        ":id",
+        "partner"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"partnerId\": \"00000000-0000-4000-8000-000000000000\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Book Shiprocket for a packed order",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “delivery” permission.",
+      "url": {
+       "raw": "{{api}}/admin/shipments/:id/courier",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "shipments",
+        ":id",
+        "courier"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"weightKg\": 1,\n  \"length\": 1,\n  \"breadth\": 1,\n  \"height\": 1\n}"
+      }
+     }
+    },
+    {
+     "name": "Coupons",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “content” permission.",
+      "url": {
+       "raw": "{{api}}/admin/coupons",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "coupons"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Add a coupon",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “content” permission.",
+      "url": {
+       "raw": "{{api}}/admin/coupons",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "coupons"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"code\": \"\",\n  \"kind\": \"percent\",\n  \"value\": 1\n}"
+      }
+     }
+    },
+    {
+     "name": "Change a coupon",
+     "request": {
+      "method": "PUT",
+      "description": "Administrators with the “content” permission.",
+      "url": {
+       "raw": "{{api}}/admin/coupons/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "coupons",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"code\": \"\",\n  \"kind\": \"percent\",\n  \"value\": 1\n}"
+      }
+     }
+    },
+    {
+     "name": "Banners",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “content” permission.",
+      "url": {
+       "raw": "{{api}}/admin/banners",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "banners"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Add a banner",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “content” permission.",
+      "url": {
+       "raw": "{{api}}/admin/banners",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "banners"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"title\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Change a banner",
+     "request": {
+      "method": "PUT",
+      "description": "Administrators with the “content” permission.",
+      "url": {
+       "raw": "{{api}}/admin/banners/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "banners",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"title\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Delete a banner",
+     "request": {
+      "method": "DELETE",
+      "description": "Administrators with the “content” permission.",
+      "url": {
+       "raw": "{{api}}/admin/banners/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "banners",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Support tickets and complaints",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “support” permission.",
+      "url": {
+       "raw": "{{api}}/admin/tickets",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "tickets"
+       ],
+       "query": [
+        {
+         "key": "status",
+         "value": "",
+         "disabled": true
+        }
+       ],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Questions sent to Sparefixer",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “support” permission.",
+      "url": {
+       "raw": "{{api}}/admin/enquiries",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "enquiries"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Open reports about wrong parts and shops",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “support” permission.",
+      "url": {
+       "raw": "{{api}}/admin/reports",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "reports"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Close a report",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “support” permission.",
+      "url": {
+       "raw": "{{api}}/admin/reports/:id/close",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "reports",
+        ":id",
+        "close"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Every review",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “support” permission.",
+      "url": {
+       "raw": "{{api}}/admin/reviews",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "reviews"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Hide a review that breaks the rules, or show it again",
+     "request": {
+      "method": "POST",
+      "description": "Administrators with the “support” permission.",
+      "url": {
+       "raw": "{{api}}/admin/reviews/:id/hidden",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "reviews",
+        ":id",
+        "hidden"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"hidden\": true,\n  \"why\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Every setting",
+     "request": {
+      "method": "GET",
+      "description": "Administrators with the “settings” permission.",
+      "url": {
+       "raw": "{{api}}/admin/settings",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "settings"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Change settings",
+     "request": {
+      "method": "PATCH",
+      "description": "Administrators with the “settings” permission.",
+      "url": {
+       "raw": "{{api}}/admin/settings",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "settings"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{}"
+      }
+     }
+    },
+    {
+     "name": "The shop’s data in one JSON file",
+     "request": {
+      "method": "GET",
+      "description": "Super administrator only.",
+      "url": {
+       "raw": "{{api}}/admin/export",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "admin",
+        "export"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Webhooks",
+   "item": [
+    {
+     "name": "Payment and refund news from Razorpay",
+     "request": {
+      "method": "POST",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/hooks/razorpay",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "hooks",
+        "razorpay"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "body": {
+       "mode": "file"
+      }
+     }
+    },
+    {
+     "name": "Sends a sign-in code by SMS (called by Supabase Auth)",
+     "request": {
+      "method": "POST",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/hooks/send-sms",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "hooks",
+        "send-sms"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "body": {
+       "mode": "file"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

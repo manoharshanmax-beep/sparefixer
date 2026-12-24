@@ -1,13 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Bookmark, Flag, MapPin, Navigation, Phone, Plus } from 'lucide-react';
+import { BadgeCheck, Bookmark, CalendarClock, Flag, MapPin, MessageCircleQuestion, Navigation, Phone, Plus } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { DAYS } from '../data/categories.js';
 import { typeOf } from '../data/types.js';
 import { clock } from '../services/hours.js';
 import { directionsUrl, distanceText, metres } from '../services/location.js';
 import { searchParts } from '../services/search.js';
-import { dateText } from '../services/text.js';
+import { dateText, inr } from '../services/text.js';
 import MapPage, { NearList } from '../components/ShopFinder.jsx';
 import { isSeller } from '../components/LoginDialog.jsx';
 import ProductCard from '../components/ProductCard.jsx';
@@ -38,30 +38,31 @@ function Profile({ shop, s }) {
   const [q, setQ] = useState(params.get('q') || ''), [report, setReport] = useState(false), [visit, setVisit] = useState(false), [shot, setShot] = useState(null);
   const own = useMemo(() => published.filter((p) => p.shopId === shop.id), [published, shop.id]);
   const list = q.trim() ? searchParts(q, own, null).results : own;
-  const rate = ratingOf(reviews, shop.id), mine = reviews.filter((r) => r.shopId === shop.id);
+  useEffect(() => { s.loadReviews?.({ shop: shop.id }); }, [shop.id]); // eslint-disable-line
+  const rate = ratingOf(reviews, shop.id, shop), mine = reviews.filter((r) => r.shopId === shop.id);
   useSeo(shop.name, `${shop.name}, ${kindLabel(shop).toLowerCase()} in ${shop.city}.`, { index: false });
   const gallery = shop.photos.filter((x) => x !== shop.cover), boss = s.account?.role === 'admin', owner = boss || accountId === shop.sellerId;
   return (
     <div className="wrap page stack-l" style={{ gap: 48 }}>
       <div className="stack">
-        {owner && <div className={`note ${params.get('new') ? 'ok' : ''} owner`}><div><b>{params.get('new') ? (boss ? 'The shop is live' : 'Your shop is live') : boss ? 'You manage this shop as admin' : 'This is your shop page'}</b><p>{params.get('new') ? 'It has its own page now, and it shows on the Shops page and on the map. Next, list the parts you stock.' : `Customers see it exactly like this.${shop.cover ? '' : ' Add a photo of the shop front so they recognise it from the road.'}`}</p></div><div className="row"><Link className="btn sm" to={`/seller/products/quick?shop=${shop.id}`}><Plus size={16} />Add parts</Link><Link className="btn line sm" to="/shops">See it on the Shops page</Link><Link className="btn line sm" to={boss ? `/admin/shops/${shop.id}` : `/seller/shops/${shop.id}/edit`}>Edit shop</Link><RemoveShop shop={shop} className="btn line sm" onDone={() => nav('/admin/shops')} /></div></div>}
-        {shop.hidden && <Note kind="warn">This shop is hidden{boss ? '' : ' by the admin'}. {boss ? 'Only you and its owner' : 'Only you'} can see this page.</Note>}
+        {owner && <div className={`note ${params.get('new') ? 'ok' : ''} owner`}><div><b>{shop.status === 'pending' ? 'Waiting for approval' : params.get('new') ? (boss ? 'The shop is live' : 'Your shop is live') : boss ? 'You manage this shop as admin' : 'This is your shop page'}</b><p>{shop.status === 'pending' ? 'Sparefixer checks every new shop. Only you can see this page until then, and you can already list your parts.' : params.get('new') ? 'It has its own page now, and it shows on the Shops page and on the map. Next, list the parts you stock.' : `Customers see it exactly like this.${shop.cover ? '' : ' Add a photo of the shop front so they recognise it from the road.'}`}</p></div><div className="row"><Link className="btn sm" to={`/seller/products/quick?shop=${shop.id}`}><Plus size={16} />Add parts</Link><Link className="btn line sm" to="/shops">See it on the Shops page</Link><Link className="btn line sm" to={boss ? `/admin/shops/${shop.id}` : `/seller/shops/${shop.id}/edit`}>Edit shop</Link><RemoveShop shop={shop} className="btn line sm" onDone={() => nav('/admin/shops')} /></div></div>}
+        {shop.hidden && shop.status !== 'pending' && <Note kind="warn">{shop.reviewNote && <><b>{shop.reviewNote}</b> </>}This shop is hidden{boss ? '' : ' by the admin'}. {boss ? 'Only you and its owner' : 'Only you'} can see this page.</Note>}
         <div className="store-head">
           <div className="photo cover store-cover"><ShopFront shop={shop} /></div>
           <div className="store-card">{shop.logo && <span className="photo store-logo"><Stored id={shop.logo} alt={`${shop.name} logo`} /></span>}
-            <div><h1>{shop.name}</h1><p className="soft">{kindLabel(shop)}, {shop.city}</p></div>
+            <div><h1>{shop.name}</h1><p className="soft">{kindLabel(shop)}, {shop.city}</p>{shop.verified && <p className="fit yes" style={{ marginTop: 6 }}><BadgeCheck size={16} aria-hidden="true" /><span>Papers checked by Sparefixer</span></p>}</div>
             <div className="row-s" style={{ flexWrap: 'wrap' }}><OpenState shop={shop} />{rate ? <span className="row-s small"><Stars value={rate.value} />{rate.value} from {rate.count}</span> : <span className="small faint">Not yet rated</span>}</div>
-            <div className="store-acts"><a className="btn" href={telOf(shop.phone)}><Phone size={17} />Call shop</a><Link className="btn line" to={mapPath(shop)}><MapPin size={17} />See on map</Link><a className="btn line" href={directionsUrl(shop.point)} target="_blank" rel="noopener noreferrer"><Navigation size={17} />Directions</a>{shop.services.length > 0 && !owner && !s.online && <button className="btn line" onClick={() => setVisit(true)}>Request a visit</button>}</div>
+            <div className="store-acts"><a className="btn" href={telOf(shop.phone)}><Phone size={17} />Call shop</a><Link className="btn line" to={mapPath(shop)}><MapPin size={17} />See on map</Link><a className="btn line" href={directionsUrl(shop.point)} target="_blank" rel="noopener noreferrer"><Navigation size={17} />Directions</a>{shop.services.length > 0 && !owner && !s.online && <button className="btn line" onClick={() => setVisit(true)}>Request a visit</button>}{s.live && !owner && <>{shop.bookings?.open && <button className="btn line" onClick={() => s.setDialog({ name: 'book', shop })}><CalendarClock size={17} />Book a time</button>}<button className="btn line" onClick={() => s.setDialog({ name: 'ask', shop })}><MessageCircleQuestion size={17} />Ask the shop</button></>}</div>
             <div className="row-s" style={{ marginLeft: -10 }}><button className="btn quiet sm" aria-pressed={save.isSaved(shop.id)} onClick={() => save.flip(shop)}><Bookmark size={17} fill={save.isSaved(shop.id) ? 'currentColor' : 'none'} />{save.isSaved(shop.id) ? 'Saved' : 'Save shop'}</button><button className="btn quiet sm" onClick={() => setReport(true)}><Flag size={17} />Report</button></div></div>
         </div>
       </div>
       <section><div className="head"><h2>Parts at this shop</h2>{own.length > 6 && <input className="input" type="search" style={{ maxWidth: 280 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search this shop" aria-label="Search this shop" />}</div>{own.length ? list.length ? <div className="grid">{list.map((p) => <ProductCard key={p.id} product={p} />)}</div> : <p className="soft">Nothing in this shop matches “{q}”.</p> : owner ? <Empty title="List your first parts" action="Add parts" to="/seller/products/quick">Pick them from the catalogue, then set your price and stock.</Empty> : <Empty title="No parts listed yet">Call the shop to ask what it stocks.</Empty>}</section>
       <div className="two"><div className="stack-l">
         {shop.about && <section className="stack-s"><h2>About</h2><p className="measure">{shop.about}</p></section>}
-        <section className="stack-s"><h2>Services</h2>{shop.services.length ? <div className="chips">{shop.services.map((x) => <span key={x} className="tag">{x}</span>)}</div> : <p className="soft">None listed.</p>}</section>
+        <section className="stack-s"><h2>Services</h2>{shop.serviceList?.some((x) => x.price) ? <dl className="dl">{shop.serviceList.map((x) => [<dt key={x.id}>{x.name}</dt>, <dd key={x.id + 'p'}>{x.price ? `${inr(x.price)}, about ${x.minutes} minutes` : 'Price on request'}</dd>])}</dl> : shop.services.length ? <div className="chips">{shop.services.map((x) => <span key={x} className="tag">{x}</span>)}</div> : <p className="soft">None listed.</p>}</section>
         <section className="stack-s"><h2>Vehicles</h2><p>{shop.types.map((t) => typeOf(t)?.many).join(', ') || 'Not listed'}</p>{shop.brands && <p className="soft">{shop.brands}</p>}{shop.parts && <p className="soft">Stocks: {shop.parts}</p>}</section>
         {gallery.length > 0 && <section className="stack-s"><h2>Photos</h2><div className="pics">{gallery.map((id) => <button key={id} className="photo cover" style={{ aspectRatio: 1 }} aria-label="Open photo" onClick={() => setShot(id)}><Stored id={id} alt={`${shop.name} photo`} /></button>)}</div></section>}
-        <section className="stack-s"><h2>Customer reviews</h2>{mine.length ? <div className="sheet rows">{mine.map((r) => <div key={r.id} style={{ paddingBlock: 12 }}><div className="row"><Stars value={r.stars} /><b>{r.name}</b><span className="small faint">{dateText(r.at)}</span></div><p>{r.text}</p></div>)}</div> : <p className="soft">Not yet rated.</p>}</section>
+        <section className="stack-s"><h2>Customer reviews</h2>{mine.length ? <div className="sheet rows">{mine.map((r) => <div key={r.id} style={{ paddingBlock: 12 }}><div className="row"><Stars value={r.stars} /><b>{r.name}</b><span className="small faint">{dateText(r.at)}</span></div><p>{r.text}</p>{r.reply && <p className="small soft">The shop answered: {r.reply}</p>}</div>)}</div> : <p className="soft">Not yet rated.</p>}</section>
       </div>
         <aside className="sheet stack"><h2 className="h3">Find the shop</h2><div style={{ height: 200, borderRadius: 8, overflow: 'hidden' }}><MapView center={shop.point} zoom={15} pin={shop.point} /></div><p>{[shop.address, shop.landmark, shop.city, shop.district, shop.state, shop.pin].filter(Boolean).join(', ')}{place && <><br /><span className="soft small">{distanceText(metres(place, shop.point))} straight line from {place.label.toLowerCase()}</span></>}</p>
           <dl className="dl"><dt>Phone</dt><dd><a className="link" href={telOf(shop.phone)}>{shop.phone}</a></dd>{shop.email && <><dt>Email</dt><dd>{shop.email}</dd></>}{DAYS.map((d) => [<dt key={d}>{d}</dt>, <dd key={d + 1}>{shop.days.includes(d) ? `${clock(shop.opens)} to ${clock(shop.closes)}` : 'Closed'}</dd>])}</dl></aside></div>

@@ -10,7 +10,7 @@ import { inr, productPath, samePart } from '../services/catalogue.js';
 import { canOrder, fitFor, priceFor, stockText, vehicleName } from '../services/fitment.js';
 import { directionsUrl, distanceText, metres } from '../services/location.js';
 import { dateText } from '../services/text.js';
-import ProductCard, { Fit, Price, useBuyNow, useCompare } from '../components/ProductCard.jsx';
+import ProductCard, { asSold, Fit, Price, useBuyNow, useCompare } from '../components/ProductCard.jsx';
 import { Dialog, Loading, LoadError, Note, ProductPhoto, Qty, shotsOf, Stars, useSeo } from '../components/ui.jsx';
 import ReportForm from '../components/ReportForm.jsx';
 import Turntable from '../components/Turntable.jsx';
@@ -31,24 +31,26 @@ export default function Product() {
 }
 
 // The PIN code is remembered and filled in at checkout.
-function PinCheck() {
+function PinCheck({ live }) {
   const [pin, setPin] = useState(() => load('pin', '')), full = pin.length === 6;
   const type = (e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 6); setPin(v); if (v.length === 6) save('pin', v); };
   return <div className="stack-s"><label className="row-s">Deliver to<input className="input" style={{ width: 130 }} inputMode="numeric" autoComplete="postal-code" placeholder="PIN code" aria-label="PIN code" value={pin} onChange={type} /></label>
-    <p className="small soft measure" role="status">{!full ? `Cash on delivery in the ${AREA} area.` : delivers(pin) ? <b>{pin} is in our delivery area. Pay cash on delivery.</b> : <><b>We do not deliver to {pin} yet.</b> <Link className="link" to="/shops">Find a parts shop near you</Link></>} The price is confirmed by phone before anything is sent.</p></div>;
+    <p className="small soft measure" role="status">{!full ? `Cash on delivery in the ${AREA} area.` : delivers(pin) ? <b>{pin} is in our delivery area. Pay cash on delivery.</b> : <><b>We do not deliver to {pin} yet.</b> <Link className="link" to="/shops">Find a parts shop near you</Link></>}{!live && ' The price is confirmed by phone before anything is sent.'}</p></div>;
 }
 
 function Detail({ p, s }) {
   const { published, vehicle, setDialog, data, toggle, toast, addToCart, place, shopById, reviews } = s;
+  const best = s.bestOffer?.(p), unknown = s.live && !best && canOrder(p); // no shop has given a price and a stock count
+  useEffect(() => { s.loadReviews?.({ product: p.from || p.id }); }, [p.id]); // eslint-disable-line
   const [qty, setQty] = useState(1), [shot, setShot] = useState(0), [zoom, setZoom] = useState(null), [report, setReport] = useState(false);
   const buy = useBuyNow(), compare = useCompare();
-  const price = priceFor(p, vehicle), fit = fitFor(p, vehicle), out = !canOrder(p), cat = categoryOf(p.cat);
-  const saved = data.wishlist.includes(p.id), mine = reviews.filter((r) => r.productId === p.id);
+  const price = priceFor(asSold(p, best), vehicle), fit = fitFor(p, vehicle), out = !canOrder(p), cat = categoryOf(p.cat);
+  const saved = data.wishlist.includes(p.id), mine = reviews.filter((r) => r.productId === p.id || (p.from && r.productId === p.from));
   const shop = shopById.get(p.shopId);
   const offers = published.filter((x) => x.id !== p.id && x.shop && samePart(x, p)).map((x) => ({ ...x, metres: place ? metres(place, x.shop.point) : null })).sort((a, b) => (a.metres ?? 1e9) - (b.metres ?? 1e9));
   const related = published.filter((x) => x.id !== p.id && x.cat === p.cat && !samePart(x, p)).sort((a, b) => ((b.sub === p.sub) - (a.sub === p.sub)) + (vehicle ? (fitFor(b, vehicle).state !== 'no') - (fitFor(a, vehicle).state !== 'no') : 0)).slice(0, 5);
   const fits = [...new Map((p.rules || []).map((r) => [r.k + (r.d || '') + (r.y0 || ''), r])).values()];
-  const shots = shotsOf(p), kind = shots[shot]?.kind, t = partTypeByName(p.sub), sellable = price.state !== 'unlisted' && !out;
+  const shots = shotsOf(p), kind = shots[shot]?.kind, t = partTypeByName(p.sub), sellable = price.state !== 'unlisted' && !out && !unknown;
   useSeo(`${p.brand} ${p.name} ${p.partNo}`, `${p.name} by ${p.brand}, part number ${p.partNo}. Check whether it fits your vehicle.`, {
     schema: { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Products', '/products'], [cat.name, `/categories/${cat.id}`], [p.name, productPath(p)]].map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: 'https://sparefixer.com' + url })) },
   });
@@ -72,12 +74,12 @@ function Detail({ p, s }) {
             {fit.state === 'no' && <Note kind="bad">Do not order this for your {vehicleName(vehicle)}. The maker’s records we hold do not name it.</Note>}
             <Price product={p} vehicle={vehicle} big />
             {price.state === 'mrp' && <p className="small soft measure">This is the MRP printed in the maker’s list. {['Bosch', 'SKF'].includes(p.brand) ? 'The list is from an earlier year, so the current MRP may differ.' : 'Confirm it on the box.'}</p>}
-            <p>{stockText(p)}</p>
-            {sellable ? <div className="row buy-row"><Qty value={qty} max={p.stock ?? 99} onChange={setQty} /><div className="buy-bar"><button className="btn line" onClick={() => addToCart(p, qty)}>Add to cart</button><button className="btn" onClick={() => buy(p, qty)}>Buy now</button></div></div>
-              : <div className="row"><Link className="btn" to={`/shops?need=${encodeURIComponent(`${p.brand} ${p.partNo}`)}`}>Find shops near me</Link>{price.state === 'unlisted' && t && <Link className="btn line" to={`/part/${t.id}`}>{t.name} for my {vehicle.model}</Link>}</div>}
-            {sellable && <PinCheck />}
+            {best && !p.shopId ? price.state !== 'unlisted' && <p>Sold at <Link className="link" to={`/shops/${best.shop.slug}`}>{best.shop.name}</Link>, {best.shop.city}. {stockText(best)}</p> : <p>{stockText(p)}</p>}
+            {sellable ? <div className="row buy-row"><Qty value={qty} max={(best || p).stock ?? 99} onChange={setQty} /><div className="buy-bar"><button className="btn line" onClick={() => addToCart(p, qty)}>Add to cart</button><button className="btn" onClick={() => buy(p, qty)}>Buy now</button></div></div>
+              : <div className="row">{unknown && price.state !== 'unlisted' && <button className="btn" onClick={() => addToCart(p)}>Ask for price and stock</button>}<Link className={`btn ${unknown && price.state !== 'unlisted' ? 'line' : ''}`} to={`/shops?need=${encodeURIComponent(`${p.brand} ${p.partNo}`)}`}>Find shops near me</Link>{price.state === 'unlisted' && t && <Link className="btn line" to={`/part/${t.id}`}>{t.name} for my {vehicle.model}</Link>}</div>}
+            {sellable && <PinCheck live={s.live} />}
             <div className="row" style={{ gap: 4, marginLeft: -10 }}><button className="btn quiet sm" aria-pressed={saved} onClick={() => toast(toggle('wishlist', p.id) === 'added' ? 'Saved to wishlist' : 'Removed from wishlist')}><Heart size={17} fill={saved ? 'currentColor' : 'none'} />{saved ? 'Saved' : 'Save to wishlist'}</button><button className="btn quiet sm" onClick={() => compare(p.id)}><GitCompareArrows size={17} />{data.compare.includes(p.id) ? 'Remove from compare' : 'Compare'}</button><button className="btn quiet sm" onClick={() => setReport(true)}><Flag size={17} />Report</button></div>
-            <div className="sheet stack-s"><h3>Sold by</h3>{shop ? <><p><Link className="link" to={`/shops/${shop.slug}`}>{shop.name}</Link>, {shop.city}{place && `, ${distanceText(metres(place, shop.point))} straight line`}</p><p className="row small"><a className="link" href={directionsUrl(shop.point)} target="_blank" rel="noopener noreferrer">Get directions</a><a className="link" href={`tel:${shop.phone}`}>Call shop</a></p></> : <p className="soft">No shop has listed this part yet. Demo orders for it are kept by Sparefixer.</p>}</div>
+            <div className="sheet stack-s"><h3>Sold by</h3>{shop ? <><p><Link className="link" to={`/shops/${shop.slug}`}>{shop.name}</Link>, {shop.city}{place && `, ${distanceText(metres(place, shop.point))} straight line`}</p><p className="row small"><a className="link" href={directionsUrl(shop.point)} target="_blank" rel="noopener noreferrer">Get directions</a><a className="link" href={`tel:${shop.phone}`}>Call shop</a></p></> : <p className="soft">{offers.length ? `${offers.length} ${offers.length > 1 ? 'shops sell' : 'shop sells'} this part. See their prices below.` : s.live ? 'No shop on Sparefixer has listed this part yet. Ask, and we will look for it.' : 'No shop has listed this part yet. Demo orders for it are kept by Sparefixer.'}</p>}</div>
           </div>
         </div>
       </div>
@@ -87,9 +89,9 @@ function Detail({ p, s }) {
         <section className="stack"><h2>Vehicles it is listed for</h2>{p.universal ? <p className="soft">Universal. It is not tied to one vehicle.</p> : fits.length ? <div className="scroll-x" style={{ maxHeight: 420, overflow: 'auto' }}><table className="table"><thead><tr><th>Vehicle</th><th>Maker’s wording</th><th>Fit</th></tr></thead><tbody>{fits.map((r, i) => <tr key={i}><td>{r.k.split('|').slice(1).join(' ')}{(r.y0 || r.y1) && <span className="small soft"><br />{r.y0 || ''} to {r.y1 || 'now'}</span>}</td><td className="small">{r.d || 'Model listed'}{r.variant && `, ${r.variant}`}</td><td>{r.ok ? <span className="tag ok">Exact</span> : <span className="tag warn">Check number</span>}</td></tr>)}</tbody></table></div> : <p className="soft">The seller has not listed any vehicles.</p>}</section>
       </div>
       <section className="stack"><h2>Shops offering this part</h2>
-        {offers.length ? <div className="sheet rows" style={{ paddingBlock: 4 }}>{offers.map((o) => { const op = priceFor(o, vehicle); return <div key={o.id} className="between" style={{ paddingBlock: 14 }}><div><Link className="link" to={`/shops/${o.shop.slug}`}>{o.shop.name}</Link><p className="small soft">{o.shop.city}{o.metres != null && `, ${distanceText(o.metres)} straight line`}. {stockText(o)} {s.online ? '(counted by the shop)' : '(seller’s demo stock)'}</p></div><div className="row"><b className="num">{op.amount ? inr(op.amount) : op.state === 'locked' ? 'Select vehicle for price' : 'Confirmed by phone'}</b><button className="btn line sm" disabled={!canOrder(o)} onClick={() => addToCart(o)}>Add to cart</button><Link className="btn sm" to={productPath(o)}>View offer</Link></div></div>; })}</div>
+        {offers.length ? <div className="sheet rows" style={{ paddingBlock: 4 }}>{offers.map((o) => { const op = priceFor(o, vehicle); return <div key={o.id} className="between" style={{ paddingBlock: 14 }}><div><Link className="link" to={`/shops/${o.shop.slug}`}>{o.shop.name}</Link><p className="small soft">{o.shop.city}{o.metres != null && `, ${distanceText(o.metres)} straight line`}. {stockText(o)} {s.online ? '(counted by the shop)' : '(seller’s demo stock)'}{s.live && (o.shop.ratings ? `. Shop rated ${o.shop.rating} out of 5` : '. Not yet rated')}</p></div><div className="row"><b className="num">{op.amount ? inr(op.amount) : op.state === 'locked' ? 'Select vehicle for price' : s.live ? 'Ask for the price' : 'Confirmed by phone'}</b><button className="btn line sm" disabled={!canOrder(o)} onClick={() => addToCart(o)}>Add to cart</button><Link className="btn sm" to={productPath(o)}>View offer</Link></div></div>; })}</div>
           : <p className="soft measure">No registered shop stocks this number yet. <Link className="link" to="/shops">Find parts shops near you</Link> and quote {p.partNo}.</p>}</section>
-      <section className="stack"><h2>Customer reviews</h2>{mine.length ? <div className="sheet rows">{mine.map((r) => <div key={r.id} style={{ paddingBlock: 12 }}><div className="row"><Stars value={r.stars} /><b>{r.name}</b><span className="small faint">{dateText(r.at)}</span></div><p>{r.text}</p></div>)}</div> : <p className="soft">Not yet rated. Customers can review a part once their order is marked delivered.</p>}</section>
+      <section className="stack"><h2>Customer reviews</h2>{mine.length ? <div className="sheet rows">{mine.map((r) => <div key={r.id} style={{ paddingBlock: 12 }}><div className="row"><Stars value={r.stars} /><b>{r.name}</b><span className="small faint">{dateText(r.at)}</span></div><p>{r.text}</p>{r.reply && <p className="small soft">The shop answered: {r.reply}</p>}</div>)}</div> : <p className="soft">Not yet rated. Customers can review a part once their order is marked delivered.</p>}</section>
       {related.length > 0 && <section><div className="head"><h2>Related parts</h2></div><div className="grid five">{related.map((x) => <ProductCard key={x.id} product={x} />)}</div></section>}
       {report && <Dialog title="Report this part" onClose={() => setReport(false)}><ReportForm about={{ kind: 'product', ref: p.id, label: `${p.brand} ${p.name} ${p.partNo}` }} onDone={() => setReport(false)} /></Dialog>}
     </div>

@@ -1,6 +1,6 @@
-import { Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Car, ChevronDown, GitCompareArrows, Heart, LayoutDashboard, LogOut, MapPin, Menu, Moon, Package, Plus, Settings, ShoppingCart, Store as Shop, Sun, User, X } from 'lucide-react';
+import { Bell, Bike, CalendarClock, Car, ChevronDown, GitCompareArrows, Heart, LayoutDashboard, LogOut, MapPin, Menu, Moon, Package, Plus, Settings, ShoppingCart, Store as Shop, Sun, User, X } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { MARK, WORD } from '../data/logo.js';
 import { vehicleName } from '../services/fitment.js';
@@ -11,6 +11,10 @@ import Search from './Search.jsx';
 import VehiclePicker from './VehiclePicker.jsx';
 import LoginDialog, { isSeller, ROLES } from './LoginDialog.jsx';
 import PlacePicker from './PlacePicker.jsx';
+import { AREA } from '../data/delivery.js';
+import { LIVE } from '../services/live.js';
+
+const Ask = LIVE ? lazy(() => import('../live/Dialogs.jsx').then((m) => ({ default: m.Ask }))) : null, Book = LIVE ? lazy(() => import('../live/Dialogs.jsx').then((m) => ({ default: m.Book }))) : null;
 
 const Shapes = ({ of: [steel, red], view }) => <svg viewBox={view} aria-hidden="true"><path fill="currentColor" d={steel} /><path fill="var(--red)" d={red} /></svg>;
 export const Logo = () => <Link to="/" className="logo" aria-label="Sparefixer home"><Shapes of={MARK} view="188 3 246 174" /><Shapes of={WORD} view="0 181 525 58" /></Link>;
@@ -21,7 +25,7 @@ function AccountMenu({ close }) {
   const nav = useNavigate();
   const unread = notices.filter((n) => n.to === account.id && !n.read).length;
   const items = account.role === 'admin' ? [['/admin', LayoutDashboard, 'Admin dashboard']]
-    : [...(isSeller(account) ? [['/seller', LayoutDashboard, 'Seller dashboard'], ['/seller/shops/new', Plus, 'Add my shop']] : []), ['/account', User, 'My account'], ['/account/orders', Package, 'My orders'], ['/account/vehicles', Car, 'My vehicles'], ['/account/shops', Shop, 'Saved shops']];
+    : [...(isSeller(account) ? [['/seller', LayoutDashboard, 'Seller dashboard'], ['/seller/shops/new', Plus, 'Add my shop']] : []), ['/account', User, 'My account'], ['/account/orders', Package, 'My orders'], ...(LIVE ? [['/account/bookings', CalendarClock, 'Workshop bookings']] : []), ['/account/vehicles', Car, 'My vehicles'], ['/account/shops', Shop, 'Saved shops'], ...(account.roles?.includes('delivery_partner') ? [['/delivery', Bike, 'My deliveries']] : [])];
   return (
     <div className="menu" onClick={close}>
       <p className="small soft" style={{ padding: '8px 10px' }}>{account.name}<br />{real ? ROLES[account.role] : 'Demo account'}</p><hr />
@@ -74,7 +78,7 @@ export default function Layout() {
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
-      <div className="bar"><div className="wrap">{offline ? 'You are offline. Saved pages still work, but maps and new photos may not load.' : s.settings.notice || 'Demo store: orders and payments are not real yet. Part numbers and printed MRPs come from makers’ lists.'}</div></div>
+      <div className="bar"><div className="wrap">{offline ? 'You are offline. Saved pages still work, but maps and new photos may not load.' : s.settings.notice || (s.live && s.site.ordersOpen) ? s.settings.notice || `Delivery in the ${AREA} area. Pick up at the shop anywhere.` : s.live ? 'Test mode: Sparefixer is not open for real orders yet. Part numbers and printed MRPs come from makers’ lists.' : 'Demo store: orders and payments are not real yet. Part numbers and printed MRPs come from makers’ lists.'}</div></div>
       <header className="top">
         <div className="wrap">
           <div className="top-1">
@@ -98,18 +102,21 @@ export default function Layout() {
           </nav>
         </div>
       </header>
-      <main id="main" tabIndex={-1} style={{ outline: 'none' }}><Suspense fallback={<div className="wrap page"><Loading /></div>}><Outlet /></Suspense></main>
+      <main id="main" tabIndex={-1} style={{ outline: 'none' }}>{LIVE && pathname === '/' && s.site.banners?.length > 0 && <div className="wrap stack-s" style={{ paddingTop: 16 }}>{s.site.banners.map((b) => <Banner key={b.id} b={b} />)}</div>}<Suspense fallback={<div className="wrap page"><Loading /></div>}><Outlet /></Suspense></main>
       <Footer />
       <CompareTray />
       {menu === 'drawer' && <Drawer close={() => setMenu('')} />}
       {menu === 'place' && <Dialog title="Where are you?" onClose={() => setMenu('')}><PlacePicker onDone={() => setMenu('')} /></Dialog>}
       {dialog?.name === 'vehicle' && <VehicleDialog />}
-      {dialog?.name === 'login' && <LoginDialog reason={dialog.reason} start={dialog.who} forgot={dialog.forgot} onClose={() => { setDialog(null); dialog.onCancel?.(); }} onDone={(a) => { setDialog(null); if (dialog.next) nav(dialog.next); else if (!dialog.reason && a.role !== 'customer') nav(a.role === 'admin' ? '/admin' : '/seller'); }} />}
+      {dialog?.name === 'login' && <LoginDialog reason={dialog.reason} step={dialog.step} start={dialog.who} forgot={dialog.forgot} onClose={() => { setDialog(null); dialog.onCancel?.(); }} onDone={(a) => { setDialog(dialog.then || null); if (dialog.next) nav(dialog.next); else if (!dialog.reason && a.role !== 'customer') nav(a.role === 'admin' ? '/admin' : '/seller'); }} />}
+      {LIVE && dialog?.name === 'ask' && <Suspense fallback={null}><Ask product={dialog.product} shop={dialog.shop} vehicle={dialog.vehicle} onClose={() => setDialog(null)} /></Suspense>}
+      {LIVE && dialog?.name === 'book' && <Suspense fallback={null}><Book shop={dialog.shop} onClose={() => setDialog(null)} /></Suspense>}
       <div className="toasts" role="status" aria-live="polite">{toasts.map((t) => <div key={t.id} className="toast"><span>{t.text}</span>{t.action && <Link to={t.action.to}>{t.action.label}</Link>}</div>)}</div>
     </>
   );
 }
 
+const Banner = ({ b }) => <section className="sheet row" style={{ flexWrap: 'nowrap', gap: 16 }}>{b.image && <span className="photo" style={{ width: 96, height: 72, flex: 'none' }}><img src={b.image} alt="" /></span>}<div><h2 className="h3">{b.title}</h2>{b.text && <p className="soft">{b.text}</p>}{b.link && <Link className="link" to={b.link}>See more</Link>}</div></section>;
 function VehicleDialog() {
   const { data, vehicle, dialog, setDialog, pickVehicle, toast } = useStore();
   const [adding, setAdding] = useState(!data.vehicles.length);

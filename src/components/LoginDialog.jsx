@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, ShieldUser, ShoppingBag, Store } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
@@ -6,12 +6,15 @@ import { api } from '../services/storage.js';
 import { MARK, WORD } from '../data/logo.js';
 import { Dialog, Field, Loading, Note, isEmail, isPhone, need, useForm } from './ui.jsx';
 import Otp from './Otp.jsx';
+import { LIVE } from '../services/live.js';
+
+const SignIn = LIVE ? lazy(() => import('../live/SignIn.jsx')) : null;
 
 export const ROLES = { customer: 'Customer', seller: 'Spare parts seller', mechanic: 'Mechanic', provider: 'Service provider', centre: 'Authorised service centre', admin: 'Administrator' };
 export const isSeller = (a) => ['seller', 'mechanic', 'provider', 'centre'].includes(a?.role);
 
 // The whole logo as it is on the business card, in brushed steel.
-const LogoStamp = () => <svg className="stamp" viewBox="0 0 525 243" aria-hidden="true"><defs><linearGradient id="steel" x1="0" y1="0" x2=".35" y2="1"><stop stopColor="var(--steel-1)" /><stop offset="1" stopColor="var(--steel-2)" /></linearGradient></defs>{[MARK, WORD].map(([steel, red]) => <g key={red}><path fill="url(#steel)" d={steel} /><path fill="var(--red)" d={red} /></g>)}</svg>;
+export const LogoStamp = () => <svg className="stamp" viewBox="0 0 525 243" aria-hidden="true"><defs><linearGradient id="steel" x1="0" y1="0" x2=".35" y2="1"><stop stopColor="var(--steel-1)" /><stop offset="1" stopColor="var(--steel-2)" /></linearGradient></defs>{[MARK, WORD].map(([steel, red]) => <g key={red}><path fill="url(#steel)" d={steel} /><path fill="var(--red)" d={red} /></g>)}</svg>;
 
 export function DemoNote() {
   return <Note>This is a demo account kept only in this browser. We do not ask for a password.</Note>;
@@ -82,11 +85,12 @@ export function LoginForm({ onDone, role = 'customer', roles = ['customer'] }) {
     </form>
   );
 }
-const WHO = { customer: [ShoppingBag, 'Customer', 'Buy parts and save your vehicles'], seller: [Store, 'Seller', 'Shops, garages and service centres'], admin: [ShieldUser, 'Admin', 'Look after the whole site'] };
+export const WHO = { customer: [ShoppingBag, 'Customer', 'Buy parts and save your vehicles'], seller: [Store, 'Seller', 'Shops, garages and service centres'], admin: [ShieldUser, 'Admin', 'Look after the whole site'] };
 const ten = (v) => String(v || '').replace(/\D/g, '').slice(-10);
 const spaced = (n, at) => `${n.slice(0, at)} ${n.slice(at)}`;
 // The floating sign-in window: who are you, then a code by SMS or a password.
-export default function LoginDialog({ onClose, onDone, reason, start, forgot }) {
+export default function LoginDialog(props) { return LIVE ? <Suspense fallback={null}><SignIn {...props} /></Suspense> : <Window {...props} />; }
+function Window({ onClose, onDone, reason, start, forgot }) {
   const { ready, online, sms, setup, accounts, signIn, register, refresh, toast } = useStore();
   const [who, setWho] = useState(start || (reason ? 'customer' : '')), [sent, setSent] = useState(null), [way, setWay] = useState(forgot ? 'code' : '');
   // Sellers start with a code by SMS, the admin with the password. Both can switch.

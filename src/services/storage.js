@@ -1,6 +1,8 @@
 // The only file that saves anything. Shops, products, the admin's edits and photos go to the Sparefixer
 // server (worker/) when the site runs on it. Orders, carts and customer accounts stay in this browser.
 // A copy without the server, like `npm run dev`, keeps everything in this browser.
+import { LIVE } from './live.js';
+
 const PREFIX = 'sparefixer:';
 
 export function load(key, fallback) {
@@ -88,5 +90,6 @@ export async function savePhoto(file, maxSide = 1280) {
     c.globalCompositeOperation = 'destination-over'; c.fillStyle = '#fff'; c.fillRect(0, 0, canvas.width, canvas.height);
     blob = await new Promise((done) => canvas.toBlob(done, 'image/jpeg', 0.82));
   }
+  if (LIVE) return (await (await import('../live/api.js')).call('POST', '/photos', blob)).id;
   return (server.me && server.me.role !== 'customer' ? await api('POST', 'photos', blob) : await local.put('photos', { id: newId('photo'), blob })).id;
 }

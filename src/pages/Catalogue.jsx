@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { MapPin, Store as ShopIcon } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
@@ -16,6 +16,8 @@ import Turntable from '../components/Turntable.jsx';
 import ProductCard from '../components/ProductCard.jsx';
 import VehiclePicker from '../components/VehiclePicker.jsx';
 import { Empty, LoadError, Loading, MakeLogo, Note, Plate, useSeo, VehiclePic } from '../components/ui.jsx';
+import { LIVE } from '../services/live.js';
+import { call } from '../live/api.js';
 import NotFound from './NotFound.jsx';
 
 const fitting = (list, v) => (v ? list.filter((p) => fitFor(p, v).state !== 'no') : []);
@@ -213,6 +215,7 @@ export function SearchPage() {
   const { published, visibleShops, vehicle, place, catalogue } = useStore();
   const { data: vehicles } = useData(loadVehicles);
   useSeo(q ? `Results for ${q}` : 'Search', '', { index: false });
+  useEffect(() => { if (LIVE && q) call('GET', `/products?size=1&q=${encodeURIComponent(q)}`).catch(() => {}); }, [q]); // the server counts what people look for
   const found = useMemo(() => (q && vehicles ? searchParts(q, published, vehicles) : { results: [] }), [q, published, vehicles]);
   const m = found.vehicle;
   const same = vehicle && m?.model && vehicle.make === m.make && vehicle.model === m.model.m && (!m.year || m.year === vehicle.year);

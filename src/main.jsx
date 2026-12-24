@@ -4,6 +4,8 @@ import { BrowserRouter } from 'react-router-dom';
 import '@fontsource-variable/archivo/wdth.css';
 import './styles/app.css';
 import { StoreProvider } from './context/Store.jsx';
+import { LiveStoreProvider } from './live/LiveStore.jsx';
+import { LIVE } from './services/live.js';
 import App from './App.jsx';
 
 // Accounts and sign-in belong to one address.
@@ -14,6 +16,8 @@ const OLD = { shop: '/products', sellers: '/shops', workshops: '/mechanics', blo
 const old = location.hash.match(/^#\/([a-z]+)/);
 if (old && OLD[old[1]]) history.replaceState(null, '', import.meta.env.BASE_URL.replace(/\/$/, '') + OLD[old[1]]);
 
+const Provider = LIVE ? LiveStoreProvider : StoreProvider;
+
 class Guard extends Component {
   state = {};
   static getDerivedStateFromError(error) { return { error }; }
@@ -23,6 +27,6 @@ class Guard extends Component {
   }
 }
 createRoot(document.getElementById('root')).render(
-  <StrictMode><Guard><BrowserRouter basename={import.meta.env.BASE_URL}><StoreProvider><App /></StoreProvider></BrowserRouter></Guard></StrictMode>,
+  <StrictMode><Guard><BrowserRouter basename={import.meta.env.BASE_URL}><Provider><App /></Provider></BrowserRouter></Guard></StrictMode>,
 );
 if (import.meta.env.PROD && 'serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {}));

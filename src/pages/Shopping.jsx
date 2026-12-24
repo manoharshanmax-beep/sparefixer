@@ -48,7 +48,7 @@ export function Compare() {
   );
 }
 
-function Line({ line, children }) {
+export function Line({ line, children }) {
   const { product: p, vehicle: v } = line;
   if (!p) return <div className="item"><span className="photo" /><p className="soft">This part is no longer listed.</p><div className="end">{children}</div></div>;
   return (
@@ -57,7 +57,7 @@ function Line({ line, children }) {
       <div className="end">{children}</div></div>
   );
 }
-function Totals({ lines, fee }) {
+export function Totals({ lines, fee }) {
   const sum = lines.reduce((n, l) => n + (l.total || 0), 0);
   const open = lines.filter((l) => !l.total).length;
   const off = lines.reduce((n, l) => n + (l.price.mrp ? (l.price.mrp - l.price.amount) * l.qty : 0), 0);
@@ -65,7 +65,7 @@ function Totals({ lines, fee }) {
 }
 
 export function Cart() {
-  const { data, lineOf, setQty, dropLine, saveForLater, backToCart, settings, catalogue, ready } = useStore();
+  const { data, lineOf, setQty, dropLine, saveForLater, backToCart, settings, catalogue, ready, live, site } = useStore();
   useSeo('Cart', '', { index: false });
   if (catalogue.loading || !ready) return <div className="wrap page"><Loading /></div>;
   const lines = data.cart.map(lineOf), later = data.later.map(lineOf), good = lines.filter(orderable), stuck = lines.length - good.length;
@@ -79,7 +79,7 @@ export function Cart() {
             <div className="row-s"><button className="link small" onClick={() => saveForLater(l.key)}>Save for later</button><button className="icon-btn" aria-label={`Remove ${l.product?.name || 'item'}`} onClick={() => dropLine(l.key)}><Trash2 size={18} /></button></div>
           </Line>)}</div>
           <aside className="sheet stack-s"><h2>Summary</h2><Totals lines={good} fee={settings.deliveryFee} />{stuck > 0 && <Note kind="warn">{plural(stuck, 'item')} not in stock or not listed for your vehicle will stay in your cart and not be ordered.</Note>}
-            {good.length ? <Link className="btn full" to="/checkout">Go to checkout</Link> : <button className="btn full" disabled>Go to checkout</button>}<p className="small faint">Demo checkout. No money is taken.</p></aside>
+            {good.length ? <Link className="btn full" to="/checkout">Go to checkout</Link> : <button className="btn full" disabled>Go to checkout</button>}<p className="small faint">{!live ? 'Demo checkout. No money is taken.' : site.ordersOpen ? 'Prices and stock are checked again at checkout.' : 'Test mode. Orders are not real yet and nothing is delivered.'}</p></aside>
         </div>)}
       {later.length > 0 && <section><h2>Saved for later</h2><div className="sheet rows" style={{ marginTop: 16, paddingBlock: 4 }}>{later.map((l) => <Line key={l.key} line={l}><button className="btn line sm" onClick={() => backToCart(l.key)}>Move to cart</button><button className="link small" onClick={() => dropLine(l.key)}>Remove</button></Line>)}</div></section>}
     </div>

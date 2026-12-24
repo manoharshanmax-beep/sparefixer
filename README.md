@@ -1,8 +1,34 @@
 # Sparefixer
 
-Frontend for sparefixer.com: find spare parts by vehicle, compare them, find shops and mechanics nearby, and run a shop. Built with React and Vite, with a small server in `worker/` that keeps shops, parts, photos and accounts. Orders and payments are still a demo kept in the visitor's own browser, and so are customer accounts until codes by SMS are switched on.
+The website sparefixer.com and the server that makes it a marketplace: find spare parts by vehicle, buy them from shops nearby, book a mechanic, follow a delivery, and run a shop.
 
-## Run it
+The project has two parts that work together or apart:
+
+- **The website** (`src/`, React and Vite). On its own it works as sparefixer.com does today, with the small server in `worker/` that keeps shops, parts, photos and accounts. Orders and customer accounts are then a demo in the visitor's browser.
+- **The marketplace server** (`backend/`, Node, Express and TypeScript, with Supabase). Set `VITE_API_URL` when building and the same website uses it: real accounts, orders, payment, deliveries, bookings and dashboards.
+
+## Try the whole marketplace on your computer
+
+With [Node.js](https://nodejs.org) 22.13 or newer, in this folder:
+
+```bash
+npm install
+npm --prefix backend install
+npm run local
+```
+
+No account is needed anywhere. The terminal shows the website's address and an administrator's password. More in [docs/SETUP.md](docs/SETUP.md).
+
+| Read | About |
+|---|---|
+| [docs/SETUP.md](docs/SETUP.md) | Running it on your computer, all commands |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Putting it online: Supabase, Render, DNS, Google, Razorpay, emails, backups, going back |
+| [docs/TESTING.md](docs/TESTING.md) | What was tested, what was not, and known limits |
+| [docs/AUDIT.md](docs/AUDIT.md) | What was a demo before, the faults found, how it is built |
+| [docs/DATABASE.md](docs/DATABASE.md) | The tables, with diagrams |
+| `docs/openapi.json`, `docs/Sparefixer.postman_collection.json` | Every endpoint of the server |
+
+## Run the website alone
 
 You need [Node.js](https://nodejs.org) 22 or newer. Open a terminal in this folder:
 
@@ -30,7 +56,7 @@ Location only works on HTTPS or on localhost.
 
 Going back to a version from before the server needs an extra step: Cloudflare refuses a publish that drops the database class, to protect the data.
 
-## The admin
+## The admin (today's website)
 
 Open `/admin` on sparefixer.com. The first time, it asks for the setup code and lets you choose your email and password. The code works once and is not in this project, only its fingerprint in `worker/setup.js`. Forgot the password? Press “Forgot password?” and use the code sent to your registered phone. Without SMS, add a Cloudflare secret named `SETUP_CODE` (16 characters or more, your own choice): `/admin` then asks for that code once and sets up the admin again. Shops and accounts stay.
 
@@ -38,7 +64,7 @@ Open `/admin` on sparefixer.com. The first time, it asks for the setup code and 
 - Admin, Shops: add, edit, hide or remove any shop, and open its parts and prices. Signed in as admin, every shop in the lists and on the map also has a Remove button, public map listings included. Those can be put back from Admin, Shops.
 - Admin, Activity: who changed what. Admin, Import and export: download a backup.
 
-## Sign-in with a code by SMS
+## Sign-in with a code by SMS (today's website)
 
 The sign-in window (`src/components/LoginDialog.jsx`, the code form is `Otp.jsx`) asks who you are: customer, seller or admin. Until an SMS service is connected, customers get a demo code on the screen and sellers use email and password. To send real codes:
 
@@ -67,6 +93,10 @@ That is all: customers then have real accounts, and sellers can use the mobile n
 | Part details: what it does, signs of wear, what to match, which vehicles use it | `src/data/partTypes.js` |
 | Shops and Mechanics lists, and the map page | `src/components/ShopFinder.jsx` |
 | Page addresses | `src/App.jsx` |
+| Pages that need the marketplace server | `src/live/` |
+| The marketplace server | `backend/src/`, see [docs/AUDIT.md](docs/AUDIT.md) |
+| Order emails | `backend/src/services/emails.ts` |
+| Tables and security rules | `supabase/migrations/` (add a new file, never change an old one) |
 | What the server accepts, and who may do what | `worker/rules.js` (covered by `npm test`) |
 | The server itself | `worker/index.js` |
 | Everything that is saved | `src/services/storage.js` and `src/context/Store.jsx` |
@@ -99,12 +129,12 @@ Every kind of part is also a real 3D model. It is drawn by three.js, which is do
 - `public/images/products/`: the makers' small catalogue photos, shown second on a product page.
 - `public/images/brands/`: maker logos. To add one, save `<name-in-lower-case>.png` there and add the name to `LOGOS` in `src/data/types.js`.
 
-## What is real and what is a demo
+## What is real and what is a demo, without the marketplace server
 
 Real: part numbers, printed MRPs, maker fitment wording, public shop listings, distances, search, filters. On sparefixer.com also the shops, parts and photos that owners add, their accounts and passwords, reports, and everything the admin changes.
 Demo, inside one browser only: customer accounts, orders, payments, reviews and notifications.
 
-To make orders real, save them in `worker/index.js` too, and check prices, stock and totals there.
+To make all of this real, use the marketplace server: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Outside services
 

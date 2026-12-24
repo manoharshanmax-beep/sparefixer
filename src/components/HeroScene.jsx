@@ -28,6 +28,7 @@ export default function HeroScene() {
       shown = i;
     };
     const step = (now) => {
+      if (!box.current) return; // the page was left a moment ago
       at += (to - at) * (1 - Math.exp(-Math.min(50, now - (last || now)) / 240)); last = now;
       if (Math.abs(to - at) < .25) at = to;
       paint();
@@ -43,8 +44,8 @@ export default function HeroScene() {
     const load = async () => {
       try {
         frames ||= await Promise.all(Array.from({ length: LAST + 1 }, async (_, i) => { const im = new Image(); im.src = asset(`images/hero/${innerWidth < 900 ? 's' : 'l'}/${i}.webp`); await im.decode(); return im; }));
-        if (live) { paint(); go(OPEN); }
-      } catch { if (live) stay(); } // offline: the open picture says the same thing
+        if (live && box.current) { paint(); go(OPEN); }
+      } catch { if (live && box.current) stay(); } // offline: the open picture says the same thing
     };
     if (document.readyState === 'complete') load(); else addEventListener('load', load, { once: true });
     if (touch) addEventListener('scroll', scroll, { passive: true });

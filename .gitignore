@@ -2,5 +2,8 @@ node_modules
 dist
 .DS_Store
 .env*
+!.env.example
 .vercel
 .wrangler
+backend/.local
+backend/uploads
