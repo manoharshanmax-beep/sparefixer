@@ -1,1 +1,0 @@
-SparefixerPlaces.cells.set("160_27",[["2707eea6-2ae9-47cd-83c3-7d580982ebc3","Apollo Tyre Arthi Agencies",13.515317,80.088753,"tyres","Tada",""],["7f4da32f-bc90-4301-a7e0-618e6971ddc8","Basha Cycle Mart",13.701468,80.018448,"mechanic","18/1c beside police station , Sullurpeta, 524121","+918328690983"]]);

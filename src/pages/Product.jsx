@@ -1,0 +1,87 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ExternalLink, Flag, GitCompareArrows, Heart } from 'lucide-react';
+import { useStore } from '../context/Store.jsx';
+import { categoryOf } from '../data/categories.js';
+import { partTypeByName } from '../data/partTypes.js';
+import { inr, productPath, samePart } from '../services/catalogue.js';
+import { canOrder, fitFor, priceFor, stockText, vehicleName } from '../services/fitment.js';
+import { directionsUrl, distanceText, metres } from '../services/location.js';
+import { dateText } from '../services/text.js';
+import ProductCard, { Fit, Price, useBuyNow, useCompare } from '../components/ProductCard.jsx';
+import { Dialog, Loading, LoadError, Note, ProductPhoto, Qty, shotsOf, Stars, useSeo } from '../components/ui.jsx';
+import ReportForm from '../components/ReportForm.jsx';
+import Turntable from '../components/Turntable.jsx';
+import NotFound from './NotFound.jsx';
+
+export default function Product() {
+  const { slug } = useParams();
+  const s = useStore();
+  const { productById, catalogue, ready, viewed } = s;
+  const p = productById.get(slug.split('--').pop());
+  useEffect(() => { if (p) viewed(p.id); }, [p?.id]); // eslint-disable-line
+  if (!p) {
+    if (catalogue.error) return <div className="wrap page"><LoadError retry={catalogue.retry} /></div>;
+    if (catalogue.loading || !ready) return <div className="wrap page"><Loading /></div>;
+    return <NotFound title="We could not find that part" text="It may have been removed by the seller." to="/products" action="Browse all products" />;
+  }
+  return <Detail key={p.id} p={p} s={s} />;
+}
+
+function Detail({ p, s }) {
+  const { published, vehicle, setDialog, data, toggle, toast, addToCart, place, shopById, reviews } = s;
+  const [qty, setQty] = useState(1), [shot, setShot] = useState(0), [zoom, setZoom] = useState(null), [report, setReport] = useState(false);
+  const buy = useBuyNow(), compare = useCompare();
+  const price = priceFor(p, vehicle), fit = fitFor(p, vehicle), out = !canOrder(p), cat = categoryOf(p.cat);
+  const saved = data.wishlist.includes(p.id), mine = reviews.filter((r) => r.productId === p.id);
+  const shop = shopById.get(p.shopId);
+  const offers = published.filter((x) => x.id !== p.id && x.shop && samePart(x, p)).map((x) => ({ ...x, metres: place ? metres(place, x.shop.point) : null })).sort((a, b) => (a.metres ?? 1e9) - (b.metres ?? 1e9));
+  const related = published.filter((x) => x.id !== p.id && x.cat === p.cat && !samePart(x, p)).sort((a, b) => ((b.sub === p.sub) - (a.sub === p.sub)) + (vehicle ? (fitFor(b, vehicle).state !== 'no') - (fitFor(a, vehicle).state !== 'no') : 0)).slice(0, 5);
+  const fits = [...new Map((p.rules || []).map((r) => [r.k + (r.d || '') + (r.y0 || ''), r])).values()];
+  const shots = shotsOf(p), kind = shots[shot]?.kind, t = partTypeByName(p.sub), sellable = price.amount && !out;
+  useSeo(`${p.brand} ${p.name} ${p.partNo}`, `${p.name} by ${p.brand}, part number ${p.partNo}. Check whether it fits your vehicle.`, {
+    schema: { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Products', '/products'], [cat.name, `/categories/${cat.id}`], [p.name, productPath(p)]].map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: 'https://sparefixer.com' + url })) },
+  });
+  const specs = [['Part number', <span className="code">{p.partNo}</span>], ['OEM reference', p.oem && <span className="code">{p.oem}</span>], ['Maker', p.brand], ['Type', p.kind === 'OEM' ? 'Genuine OEM part' : 'Aftermarket part'], ['Category', [cat.name, p.sub].filter(Boolean).join(', ')], ...(p.specs || []), ['Warranty', p.warranty], ['In the box', p.contents], ['Fitting notes', p.fitting]].filter((x) => x[1]);
+  return (
+    <div className="wrap page stack-l" style={{ gap: 56 }}>
+      <div className="stack">
+        <nav className="small soft row-s" aria-label="Breadcrumb" style={{ flexWrap: 'wrap' }}><Link className="link" to="/products">Products</Link>/<Link className="link" to={`/categories/${cat.id}`}>{cat.name}</Link>{p.sub && <>/<Link className="link" to={`/categories/${cat.id}?sub=${encodeURIComponent(p.sub)}`}>{p.sub}</Link></>}</nav>
+        <div className="product">
+          <div className="gallery">
+            {kind === 'type' ? <Turntable key={p.pic} pic={p.pic} alt={`Typical ${p.name.toLowerCase()}`} /> : <button className={`main ${zoom ? 'zoom' : ''}`} aria-label={zoom ? 'Zoom out' : 'Zoom in on photo'} onClick={(e) => { if (zoom) return setZoom(null); const r = e.currentTarget.getBoundingClientRect(); setZoom(e.detail ? `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%` : '50% 50%'); }}
+              onPointerMove={(e) => { if (!zoom) return; const r = e.currentTarget.getBoundingClientRect(); setZoom(`${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`); }}>
+              <span style={{ display: 'grid', width: '100%', height: '100%', minHeight: 0, transform: zoom ? 'scale(2.4)' : 'none', transformOrigin: zoom || 'center', transition: 'transform .2s' }}><ProductPhoto product={p} index={shot} eager /></span>
+            </button>}
+            {shots.length > 1 && <div className="thumbs">{shots.map((x, i) => <button key={x.id || x.src} aria-current={i === shot || undefined} aria-label={`Photo ${i + 1}`} onClick={() => { setShot(i); setZoom(null); }}><ProductPhoto product={p} index={i} /></button>)}</div>}
+            <p className="small faint" style={{ marginTop: 8 }}>{{ seller: 'Photo added by the seller.', drawing: 'Drawing from the maker’s parts listing.', maker: 'Photo from the maker’s catalogue. The part you receive may be marked differently.' }[kind] || `Picture of a typical part, not of this exact number.${shots.some((x) => x.kind === 'maker') ? ' The maker’s own photo is the next one.' : ''}`}</p>
+          </div>
+          <div className="stack">
+            <div><h1>{p.name}</h1><p className="row" style={{ marginTop: 8 }}><span>{p.brand}</span><span className="code" style={{ fontSize: 17 }}>{p.partNo}</span><span className="tag">{p.kind === 'OEM' ? 'Genuine OEM' : 'Aftermarket'}</span></p></div>
+            <div className="sheet stack-s"><Fit product={p} vehicle={vehicle} long />{!p.universal && <button className="link small" style={{ justifySelf: 'start' }} onClick={() => setDialog({ name: 'vehicle' })}>{vehicle ? 'Check another vehicle' : 'Check if it fits your vehicle'}</button>}</div>
+            {fit.state === 'no' && <Note kind="bad">Do not order this for your {vehicleName(vehicle)}. The maker’s records we hold do not name it.</Note>}
+            <Price product={p} vehicle={vehicle} big />
+            {price.state === 'mrp' && <p className="small soft measure">This is the MRP printed in the maker’s list. {['Bosch', 'SKF'].includes(p.brand) ? 'The list is from an earlier year, so the current MRP may differ.' : 'Confirm it on the box.'}</p>}
+            <p>{stockText(p)}</p>
+            {sellable ? <div className="row"><Qty value={qty} max={p.stock ?? 99} onChange={setQty} /><button className="btn line" onClick={() => addToCart(p, qty)}>Add to cart</button><button className="btn" onClick={() => buy(p, qty)}>Buy now</button></div>
+              : price.state === 'locked' ? <button className="btn" style={{ justifySelf: 'start' }} onClick={() => setDialog({ name: 'vehicle' })}>Check my vehicle</button>
+                : <div className="row"><Link className="btn" to={`/shops?need=${encodeURIComponent(`${p.brand} ${p.partNo}`)}`}>Find shops near me</Link>{price.state === 'unlisted' && t && <Link className="btn line" to={`/part/${t.id}`}>{t.name} for my {vehicle.model}</Link>}</div>}
+            <div className="row" style={{ gap: 4, marginLeft: -10 }}><button className="btn quiet sm" aria-pressed={saved} onClick={() => toast(toggle('wishlist', p.id) === 'added' ? 'Saved to wishlist' : 'Removed from wishlist')}><Heart size={17} fill={saved ? 'currentColor' : 'none'} />{saved ? 'Saved' : 'Save to wishlist'}</button><button className="btn quiet sm" onClick={() => compare(p.id)}><GitCompareArrows size={17} />{data.compare.includes(p.id) ? 'Remove from compare' : 'Compare'}</button><button className="btn quiet sm" onClick={() => setReport(true)}><Flag size={17} />Report</button></div>
+            <div className="sheet stack-s"><h3>Sold by</h3>{shop ? <><p><Link className="link" to={`/shops/${shop.slug}`}>{shop.name}</Link>, {shop.city}{place && `, ${distanceText(metres(place, shop.point))} straight line`}</p><p className="row small"><a className="link" href={directionsUrl(shop.point)} target="_blank" rel="noopener noreferrer">Get directions</a><a className="link" href={`tel:${shop.phone}`}>Call shop</a></p></> : <p className="soft">No shop has listed this part yet. Demo orders for it are kept by Sparefixer.</p>}</div>
+          </div>
+        </div>
+      </div>
+      <div className="cols" style={{ gap: 40, gridTemplateColumns: 'repeat(auto-fit, minmax(min(380px, 100%), 1fr))' }}>
+        <section className="stack"><h2>Details</h2><p className="measure">{t?.does || p.about}</p><dl className="dl">{specs.map(([k, v]) => [<dt key={k}>{k}</dt>, <dd key={k + 'v'}>{v}</dd>])}</dl>{p.source && <a className="link small row-s" href={p.source} target="_blank" rel="noopener noreferrer">See the maker’s source<ExternalLink size={14} /></a>}</section>
+        {t && <section className="stack"><h2>Before you buy</h2><div><h3>Signs the old one is worn</h3><ul className="ticks">{t.signs.map((x) => <li key={x}>{x[0].toUpperCase() + x.slice(1)}</li>)}</ul></div><div><h3>What to match</h3><p className="measure">{t.match}.</p></div><Link className="link" style={{ justifySelf: 'start' }} to={`/part/${t.id}`}>More about {t.name.toLowerCase()}</Link></section>}
+        <section className="stack"><h2>Vehicles it is listed for</h2>{p.universal ? <p className="soft">Universal. It is not tied to one vehicle.</p> : fits.length ? <div className="scroll-x" style={{ maxHeight: 420, overflow: 'auto' }}><table className="table"><thead><tr><th>Vehicle</th><th>Maker’s wording</th><th>Fit</th></tr></thead><tbody>{fits.map((r, i) => <tr key={i}><td>{r.k.split('|').slice(1).join(' ')}{(r.y0 || r.y1) && <span className="small soft"><br />{r.y0 || ''} to {r.y1 || 'now'}</span>}</td><td className="small">{r.d || 'Model listed'}{r.variant && `, ${r.variant}`}</td><td>{r.ok ? <span className="tag ok">Exact</span> : <span className="tag warn">Check number</span>}</td></tr>)}</tbody></table></div> : <p className="soft">The seller has not listed any vehicles.</p>}</section>
+      </div>
+      <section className="stack"><h2>Shops offering this part</h2>
+        {offers.length ? <div className="sheet rows" style={{ paddingBlock: 4 }}>{offers.map((o) => { const op = priceFor(o, vehicle); return <div key={o.id} className="between" style={{ paddingBlock: 14 }}><div><Link className="link" to={`/shops/${o.shop.slug}`}>{o.shop.name}</Link><p className="small soft">{o.shop.city}{o.metres != null && `, ${distanceText(o.metres)} straight line`}. {stockText(o)} (seller’s demo stock)</p></div><div className="row"><b className="num">{op.amount ? inr(op.amount) : op.state === 'locked' ? 'Select vehicle for price' : 'Price unavailable'}</b><button className="btn line sm" disabled={!canOrder(o)} onClick={() => addToCart(o)}>Add to cart</button><Link className="btn sm" to={productPath(o)}>View offer</Link></div></div>; })}</div>
+          : <p className="soft measure">No registered shop stocks this number yet. <Link className="link" to="/shops">Find parts shops near you</Link> and quote {p.partNo}.</p>}</section>
+      <section className="stack"><h2>Customer reviews</h2>{mine.length ? <div className="sheet rows">{mine.map((r) => <div key={r.id} style={{ paddingBlock: 12 }}><div className="row"><Stars value={r.stars} /><b>{r.name}</b><span className="small faint">{dateText(r.at)}</span></div><p>{r.text}</p></div>)}</div> : <p className="soft">Not yet rated. Customers can review a part once their order is marked delivered.</p>}</section>
+      {related.length > 0 && <section><div className="head"><h2>Related parts</h2></div><div className="grid five">{related.map((x) => <ProductCard key={x.id} product={x} />)}</div></section>}
+      {report && <Dialog title="Report this part" onClose={() => setReport(false)}><ReportForm about={{ kind: 'product', ref: p.id, label: `${p.brand} ${p.name} ${p.partNo}` }} onDone={() => setReport(false)} /></Dialog>}
+    </div>
+  );
+}

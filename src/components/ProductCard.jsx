@@ -1,0 +1,78 @@
+import { Link, useNavigate } from 'react-router-dom';
+import { CircleAlert, CircleCheck, CircleX, GitCompareArrows, Heart, LockKeyhole } from 'lucide-react';
+import { useStore } from '../context/Store.jsx';
+import { inr, productPath } from '../services/catalogue.js';
+import { canOrder, fitFor, priceFor, stockText, vehicleName } from '../services/fitment.js';
+import { ProductPhoto } from './ui.jsx';
+
+// `model` is the model whose page the card is on, so it is the one named first.
+export function Fit({ product, vehicle, long, model }) {
+  const fit = fitFor(product, vehicle);
+  const name = vehicleName(vehicle);
+  const says = {
+    yes: ['yes', CircleCheck, `Fits your ${name}`],
+    any: ['any', CircleCheck, 'Fits all vehicles'],
+    maybe: ['maybe', CircleAlert, long ? `${product.brand} lists this for the ${vehicle?.model} (“${fit.rule?.d || 'model listed'}”). Match the part number on your old part before you buy.` : `Listed for ${vehicle?.model}. Check the part number`],
+    no: ['', CircleX, `Not listed for your ${name}`],
+    none: ['', CircleAlert, listed(product, model)],
+  }[fit.state];
+  const I = says[1];
+  return <p className={`fit ${says[0]}`}><I size={16} aria-hidden="true" /><span>{says[2]}</span></p>;
+}
+function listed(p, model) {
+  const names = [...new Set([model, ...(p.rules || []).map((r) => r.k.split('|')[2])].filter(Boolean))];
+  return names.length ? `For ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` and ${names.length - 2} more` : ''}` : 'Compatibility not listed';
+}
+
+export function Price({ product, vehicle, big }) {
+  const { setDialog } = useStore();
+  const p = priceFor(product, vehicle);
+  const cls = `price ${big ? 'big' : ''}`;
+  if (p.state === 'locked') return <div className={cls}><button className="row-s small link" style={{ alignItems: 'start' }} onClick={() => setDialog({ name: 'vehicle' })}><LockKeyhole size={15} style={{ flex: 'none', marginTop: 2 }} aria-hidden="true" />Select your vehicle to check compatibility and price</button></div>;
+  if (p.state === 'unlisted') return <div className={cls}><small>Price is shown for listed vehicles only</small></div>;
+  if (p.state === 'unavailable') return <div className={cls}><small>Price unavailable</small></div>;
+  return (
+    <div className={cls}><b>{inr(p.amount)}</b><br />
+      <small>{p.state === 'mrp' ? 'Printed MRP' : p.mrp ? <><s>{inr(p.mrp)}</s> MRP</> : 'Seller price'}</small>
+    </div>
+  );
+}
+
+export function useBuyNow() {
+  const nav = useNavigate();
+  const { vehicle, setDialog, toast } = useStore();
+  return function buy(product, qty = 1, v = vehicle) {
+    if (!v && !product.universal) return setDialog({ name: 'vehicle', then: (picked) => buy(product, qty, picked) });
+    const price = priceFor(product, v);
+    if (price.state === 'unlisted') return toast(`This part is not listed for your ${vehicleName(v)}.`);
+    if (!price.amount) return toast('This part has no price yet, so it cannot be ordered.');
+    if (!canOrder(product)) return toast('This part is out of stock.');
+    sessionStorage.setItem('sparefixer:buynow', JSON.stringify({ key: 'buynow', id: product.id, qty, vehicle: product.universal ? null : v }));
+    nav('/checkout?buy=now');
+  };
+}
+export function useCompare() {
+  const { toggle, toast } = useStore();
+  return (id) => { const r = toggle('compare', id, 4); toast(r === 'full' ? 'You can compare four parts at a time. Remove one first.' : r === 'added' ? 'Added to compare' : 'Removed from compare', r === 'removed' ? null : { label: 'Compare', to: '/compare' }); };
+}
+
+export default function ProductCard({ product: p, model }) {
+  const { vehicle, data, toggle, toast, addToCart } = useStore();
+  const compare = useCompare();
+  const saved = data.wishlist.includes(p.id), comparing = data.compare.includes(p.id);
+  const price = priceFor(p, vehicle), to = productPath(p);
+  return (
+    <article className="card">
+      <div className="card-tools">
+        <button className="icon-btn" aria-pressed={saved} aria-label={`${saved ? 'Remove' : 'Save'} ${p.name} ${saved ? 'from' : 'to'} wishlist`} onClick={() => toast(toggle('wishlist', p.id) === 'added' ? 'Saved to wishlist' : 'Removed from wishlist')}><Heart size={18} /></button>
+        <button className="icon-btn cmp" aria-pressed={comparing} aria-label={`${comparing ? 'Remove' : 'Add'} ${p.name} ${comparing ? 'from' : 'to'} compare`} onClick={() => compare(p.id)}><GitCompareArrows size={18} /></button>
+      </div>
+      <Link to={to} className="tile-pic" tabIndex={-1} aria-hidden="true"><ProductPhoto product={p} /></Link>
+      <div><h3><Link to={to}>{p.name}</Link></h3><p className="meta">{p.brand} <span className="code">{p.partNo}</span></p></div>
+      <Fit product={p} vehicle={vehicle} model={model} />
+      <div className="buy"><Price product={p} vehicle={vehicle} />
+        {!canOrder(p) ? <span className="small faint">{stockText(p)}</span> : price.amount ? <button className="btn sm" onClick={() => addToCart(p)}>Add to cart</button> : price.state !== 'locked' && <Link className="btn line sm" to={to}>View part</Link>}</div>
+      {p.shop && <p className="small soft">{stockText(p)} at {p.shop.name}, {p.shop.city}</p>}
+    </article>
+  );
+}

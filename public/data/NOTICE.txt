@@ -1,0 +1,12 @@
+Sparefixer regional automotive directory supplement
+Overture Maps Foundation Places, release 2026-11-18.0.
+Sources represented in this selection: Meta, Microsoft, Uberall and Overture Maps Foundation.
+https://docs.overturemaps.org/attribution/#places
+https://stac.overturemaps.org/2026-11-18.0/places/place/00012/00012.json
+
+This distribution uses only records whose supplied sources all specify CDLA-Permissive-2.0. The applicable agreement is included in CDLA-2.0.txt. Selection and formatting by Sparefixer: qualifying automotive categories, source confidence of at least 0.5, a supplied name and coordinates, and no reported temporary or permanent closure. Coverage follows the packaged Tamil Nadu regional grid, including some border areas. This is a dated directory, not a feed of real-time opening status.
+
+The exact GeoParquet input is the STAC item's 'aws' or 'azure' asset. Run tools/import_places.py with that downloaded file to rebuild this selection. Each row includes the original Overture feature ID, mapped name, coordinates rounded to six decimals, category, and address and telephone where supplied. Records are sharded by half-degree cell.
+
+----
+OpenStreetMap extract and town names: (c) OpenStreetMap contributors, Open Database License. https://www.openstreetmap.org/copyright

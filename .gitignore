@@ -1,9 +1,5 @@
-.env
-.env.local
-dist/
-node_modules/
-.vercel/
-*.sqlite*
-/assets/images/models/
-/assets/images/parts/
-/assets/images/brands/
+node_modules
+dist
+.DS_Store
+.env*
+.vercel
