@@ -209,6 +209,8 @@ export function Category() {
   );
 }
 
+// How many of the words start a word of this name, so “air” finds “Air filter” and not “Fairings”.
+const hits = (t, words) => words.filter((x) => t.name.toLowerCase().split(/[^a-z0-9]+/).some((n) => n.startsWith(x))).length;
 export function SearchPage() {
   const [params] = useSearchParams();
   const q = (params.get('q') || '').trim();
@@ -220,7 +222,7 @@ export function SearchPage() {
   const m = found.vehicle;
   const same = vehicle && m?.model && vehicle.make === m.make && vehicle.model === m.model.m && (!m.year || m.year === vehicle.year);
   // Part types whose name shares a word with the search, for the searched vehicle when there is one.
-  const kinds = useMemo(() => { const w = (found.terms || q.split(/\s+/)).map(searchable).filter((x) => x.length > 2).map((x) => x.replace(/s$/, '')); return w.length ? CATEGORIES.flatMap((c) => c.subs.map(([s]) => partTypeByName(s))).filter((t, i, a) => t && a.indexOf(t) === i && w.some((x) => searchable(t.name).includes(x)) && (!m?.type || applies(t, m.type))).slice(0, 6) : []; }, [found, q, m]);
+  const kinds = useMemo(() => { const w = (found.terms || q.split(/\s+/)).map(searchable).filter((x) => x.length > 2).map((x) => x.replace(/s$/, '')); return w.length ? CATEGORIES.flatMap((c) => c.subs.map(([s]) => partTypeByName(s))).filter((t, i, a) => t && a.indexOf(t) === i && hits(t, w) && (!m?.type || applies(t, m.type))).sort((a, b) => hits(b, w) - hits(a, w)).slice(0, 6) : []; }, [found, q, m]);
   // Local shops stocking a match, and shops whose name or town matches.
   const shops = visibleShops.filter((s) => found.results.some((p) => p.shopId === s.id) || (q.length > 2 && searchable(s.name + s.city).includes(searchable(q)))).map((s) => ({ ...s, metres: place ? metres(place, s.point) : null })).sort((a, b) => (a.metres ?? 1e9) - (b.metres ?? 1e9));
   if (!q) return <div className="wrap page"><Empty top title="What are you looking for?">Type a part, a part number or a vehicle in the search bar. For example, “Swift 2020 brake pads” or “F 002 H23 605”.</Empty></div>;

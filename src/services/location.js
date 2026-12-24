@@ -38,10 +38,16 @@ export async function findPlaces(text) {
     .catch(() => { throw Error('Place search is not reachable right now. Try a nearby town, or pick a point on the map.'); });
   return found.map((f) => { const [label, ...rest] = f.display_name.split(', '); return { label, note: rest.slice(0, 3).join(', '), lat: +f.lat, lng: +f.lon, source: 'manual' }; });
 }
+// Town, district and state of a PIN code, or null when OpenStreetMap does not know it.
+export async function findPin(pin) {
+  const [f] = await getJson(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=in&limit=1&postalcode=${pin}`), a = f?.address;
+  return a?.state ? { city: a.city || a.town || a.village || a.municipality || '', district: a.state_district || a.county || '', state: a.state } : null;
+}
 export async function reverse(point) {
   const { address: a } = await getJson(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${point.lat}&lon=${point.lng}`);
   return {
     address: [a.house_number, a.road, a.neighbourhood || a.suburb].filter(Boolean).join(', '),
+    street: a.road || '', area: a.neighbourhood || a.suburb || '',
     city: a.city || a.town || a.village || a.municipality || '',
     district: a.state_district || a.county || '', state: a.state || '', pin: a.postcode || '',
   };

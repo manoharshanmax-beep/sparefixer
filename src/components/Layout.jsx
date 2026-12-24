@@ -6,6 +6,7 @@ import { MARK, WORD } from '../data/logo.js';
 import { vehicleName } from '../services/fitment.js';
 import { pageArrived, startGlide } from '../services/glide.js';
 import { startLean } from '../services/lean.js';
+import { AskStock, Sellers } from './BuyButtons.jsx';
 import { Dialog, Loading, Plate } from './ui.jsx';
 import Search from './Search.jsx';
 import VehiclePicker from './VehiclePicker.jsx';
@@ -55,7 +56,7 @@ function Drawer({ close }) {
 function CompareTray() {
   const { data, update } = useStore();
   const { pathname } = useLocation();
-  if (!data.compare.length || /^\/(compare|checkout|seller|admin|cart)/.test(pathname)) return null;
+  if (!data.compare.length || /^\/(compare|checkout|seller|admin|cart|payment|orders?|track-order|delivery|account)\b/.test(pathname)) return null;
   return <div className="tray"><span>{data.compare.length} of 4 to compare</span><span className="row-s"><Link className="btn sm" to="/compare">Compare</Link><button className="icon-btn" aria-label="Clear compare" onClick={() => update({ compare: [] })}><X size={18} /></button></span></div>;
 }
 
@@ -109,6 +110,8 @@ export default function Layout() {
       {menu === 'place' && <Dialog title="Where are you?" onClose={() => setMenu('')}><PlacePicker onDone={() => setMenu('')} /></Dialog>}
       {dialog?.name === 'vehicle' && <VehicleDialog />}
       {dialog?.name === 'login' && <LoginDialog reason={dialog.reason} step={dialog.step} start={dialog.who} forgot={dialog.forgot} onClose={() => { setDialog(null); dialog.onCancel?.(); }} onDone={(a) => { setDialog(dialog.then || null); if (dialog.next) nav(dialog.next); else if (!dialog.reason && a.role !== 'customer') nav(a.role === 'admin' ? '/admin' : '/seller'); }} />}
+      {dialog?.name === 'sellers' && <Sellers {...dialog} onClose={() => setDialog(null)} />}
+      {!LIVE && dialog?.name === 'ask' && <AskStock product={dialog.product} vehicle={dialog.vehicle} onClose={() => setDialog(null)} />}
       {LIVE && dialog?.name === 'ask' && <Suspense fallback={null}><Ask product={dialog.product} shop={dialog.shop} vehicle={dialog.vehicle} onClose={() => setDialog(null)} /></Suspense>}
       {LIVE && dialog?.name === 'book' && <Suspense fallback={null}><Book shop={dialog.shop} onClose={() => setDialog(null)} /></Suspense>}
       <div className="toasts" role="status" aria-live="polite">{toasts.map((t) => <div key={t.id} className="toast"><span>{t.text}</span>{t.action && <Link to={t.action.to}>{t.action.label}</Link>}</div>)}</div>

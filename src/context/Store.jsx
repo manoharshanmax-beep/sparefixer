@@ -2,12 +2,15 @@
 //   data   -> cart, vehicles and so on of the signed-in account (or the guest), kept in localStorage
 //   shops, products, the admin's edits -> kept online by the Sparefixer server, or in IndexedDB on a copy without it
 //   orders, notices, reviews -> a demo, kept in this browser only
+import { flushSync } from 'react-dom';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import * as db from '../services/storage.js';
 import { loadParts, useData } from '../services/catalogue.js';
 import { categoryOf, subOf } from '../data/categories.js';
 import { partTypeByName } from '../data/partTypes.js';
 import { fitFor, priceFor, vehicleName } from '../services/fitment.js';
+import { answer } from '../services/demo.js';
+import { tellNews } from '../services/news.js';
 import { moved } from '../services/orders.js';
 
 const { api } = db;
@@ -32,6 +35,7 @@ function enter(s, acc) {
   db.save('session', acc.id);
   return { id: acc.id, data: next };
 }
+const SITE = { cod: true, online: false }, NOTHING = async () => {};
 const SHARED = ['shops', 'products', 'orders', 'notices', 'reports', 'reviews', 'overrides'];
 
 export function StoreProvider({ children }) {
@@ -102,6 +106,7 @@ export function StoreProvider({ children }) {
   const put = useCallback(async (store, sent) => {
     const item = await ask(db.put(store, sent));
     setShared((s) => ({ ...s, [store]: [...s[store].filter((x) => x.id !== item.id), item] }));
+    if (store === 'orders' || store === 'reviews') tellNews({ kind: 'order' });
     return item;
   }, [ask]);
   const drop = useCallback(async (store, id) => {
@@ -158,6 +163,7 @@ export function StoreProvider({ children }) {
       return { cart: old ? d.cart.map((l) => (l.key === key ? line : l)) : [line, ...d.cart], later: d.later.filter((l) => l.key !== key) };
     });
     toast('Added to cart', { label: 'View cart', to: '/cart' });
+    return true;
   }, [vehicle, update, toast]);
 
   const lineOf = useCallback((line) => {
@@ -165,6 +171,11 @@ export function StoreProvider({ children }) {
     const price = product ? priceFor(product, line.vehicle) : { state: 'gone' };
     return { ...line, product, price, total: price.amount ? price.amount * line.qty : null };
   }, [productById]);
+
+  // ---- Addresses. The first one is the default, and there is always exactly one default. ----
+  const setAddresses = useCallback((change) => flushSync(() => update((d) => { const list = change(d.addresses), main = list.find((a) => a.isDefault) || list[0]; return { addresses: list.map((a) => ({ ...a, isDefault: a === main })) }; })), [update]);
+  const saveAddress = useCallback(async (id, a) => { const saved = { ...a, id: id || db.newId('addr'), line: [a.house, a.street, a.area].filter(Boolean).join(', ') || a.line }; setAddresses((l) => { const rest = saved.isDefault ? l.map((x) => ({ ...x, isDefault: false })) : l; return id ? rest.map((x) => (x.id === id ? { ...x, ...saved } : x)) : [saved, ...rest]; }); return saved; }, [setAddresses]);
+  const dropAddress = useCallback(async (id) => setAddresses((l) => l.filter((x) => x.id !== id)), [setAddresses]);
 
   // Cancelling puts seller stock back. Demo orders never change the real stock kept online.
   const cancelOrder = useCallback(async (order) => {
@@ -210,10 +221,13 @@ export function StoreProvider({ children }) {
   const setPlace = useCallback((p) => { setPlaceState(p); db.save('place', p); }, []);
   const setSettings = useCallback(async (s) => { if (db.server.on) await ask(api('PUT', 'records/settings/site', s)); else db.save('settings', s); setSettingsState(s); }, [ask]);
 
+  const now = useRef(null), server = useCallback((method, path, body) => answer(() => now.current, method, path, body), []);
   const value = {
     ready, catalogue, ...shared, products, published, productById, shopById, visibleShops, edits, put, drop, notify,
     accounts: known, account, accountId, online, setup: !!web?.setup, sms: !!web?.sms, real: !!me && accountId === me.id, byCode: !!me?.byCode, refresh: reload, login, saveAccount, data, vehicle, update, ...actions, addToCart, lineOf, cancelOrder, moveOrder,
     signIn, register, signOut, editAccount, removeAccount, place, setPlace, settings, setSettings, theme, setTheme, toast, toasts, dialog, setDialog,
+    server, site: SITE, saveAddress, dropAddress, loadMe: NOTHING,
   };
+  now.current = value;
   return <Store.Provider value={value}>{children}</Store.Provider>;
 }

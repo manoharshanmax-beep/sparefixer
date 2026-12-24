@@ -130,6 +130,10 @@ export async function suggest(q: string) {
 }
 export const popular = () => remember('popular', 600, () => all(`select min(query) as query, count(*)::int as times from search_history where created_at > now() - interval '30 days' and results > 0 group by lower(query) having count(*) >= 3 order by 2 desc limit 8`));
 
+// Bought together: only from orders of at least two different customers, never a guess.
+export const together = (ref: string) => remember(`together:${ref}`, 600, () => all(`select p.ref as id, count(distinct o.user_id)::int as times from products x join order_items a on a.product_id = x.id join order_items b on b.order_id = a.order_id and b.product_id <> a.product_id join orders o on o.id = a.order_id
+  join products p on p.id = b.product_id where x.ref = $1 and o.status not in ('cancelled', 'payment_pending') and p.deleted_at is null and not p.hidden and p.verification <> 'rejected' group by p.ref having count(distinct o.user_id) >= 2 order by 2 desc, 1 limit 6`, [ref]));
+
 // ---- Writing parts ----
 export interface PartInput { name: string; brand: string; partNo: string; oem: string; altNos: string[]; cat: string; sub: string; kind: 'OEM' | 'Aftermarket'; about: string; mrp: number | null; gst: number | null; hsn: string; warranty: string; contents: string; fitting: string; specs: [string, string][]; universal: boolean; rules: Row[]; returnable: boolean | null; size: { length: number; width: number; height: number } | null; weight: number | null }
 export async function manufacturer(name: string, db: Db = pool) {

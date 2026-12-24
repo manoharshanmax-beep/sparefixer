@@ -9,6 +9,7 @@ import * as customer from '../services/customer.ts';
 import { directions } from '../services/delivery.ts';
 import { freeTimes } from '../services/bookings.ts';
 import { pushOn } from '../services/messages.ts';
+import { payMethods } from '../services/payments.ts';
 import { publicSettings } from '../services/settings.ts';
 import * as shops from '../services/shops.ts';
 import { report } from '../services/talk.ts';
@@ -32,6 +33,8 @@ route('get', '/products', { tag: 'Parts', summary: 'Search and filter parts. Wit
   return found;
 });
 route('get', '/products/:id', { tag: 'Parts', summary: 'One part, and every shop that sells it', who: 'anyone', query: z.object({ vehicle: json(vehicleShape).optional(), lat: number(-90, 90).optional(), lng: number(-180, 180).optional() }) }, async ({ id, query: q }) => ({ ...(await catalogue.productDetail(id, q.vehicle || null, q.lat != null && q.lng != null ? { lat: q.lat, lng: q.lng } : null)), reviews: await customer.reviews({ productId: (await one('select ref from products where ref = $1 or id = (select product_id from shop_inventory where id::text = $1)', [id]))?.ref || '-' }) }));
+route('get', '/products/:id/together', { tag: 'Parts', summary: 'Parts that customers really bought in the same order, most often first', who: 'anyone' }, ({ id }) => catalogue.together(id));
+route('get', '/payment-methods', { tag: 'Payments', summary: 'The ways to pay online that are switched on in the Razorpay account. Null when online payment is off', who: 'anyone', limit: [60, 60] }, async () => ({ online: await payMethods() }));
 route('get', '/suggest', { tag: 'Search', summary: 'Suggestions while typing', who: 'anyone', query: z.object({ q: text(80, 1) }), limit: [240, 60] }, ({ query }) => catalogue.suggest(query.q));
 route('get', '/popular', { tag: 'Search', summary: 'What people searched for most in the last 30 days', who: 'anyone' }, () => catalogue.popular());
 

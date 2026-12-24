@@ -1,6 +1,7 @@
 // Talking to the Sparefixer server and to Supabase sign-in. Used only when the site is built with VITE_API_URL.
 import { AuthClient } from '@supabase/auth-js';
 import { API, LIVE } from '../services/live.js';
+import { tellNews } from '../services/news.js';
 
 const SUPABASE = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, ''), KEY = import.meta.env.VITE_SUPABASE_KEY || '';
 export const auth = LIVE ? new AuthClient({ url: SUPABASE + '/auth/v1', headers: { apikey: KEY, Authorization: `Bearer ${KEY}` }, storageKey: 'sparefixer:sign-in', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }) : null;
@@ -20,22 +21,13 @@ export async function call(method, path, body) {
 }
 
 // ---- Live news from the server ----
-const ears = new Set();
-export const onNews = (fn) => { ears.add(fn); return () => ears.delete(fn); };
 let socket = null, wanted = false, wait = 1000;
 export async function listen() {
   wanted = true;
   if (socket) return;
   const s = socket = new WebSocket(API.replace(/^http/, 'ws') + '/v1/live');
   s.onopen = async () => { wait = 1000; const t = await token(); if (t && s.readyState === 1) s.send(JSON.stringify({ token: t })); };
-  s.onmessage = (e) => { const m = JSON.parse(e.data); ears.forEach((fn) => fn(m)); };
+  s.onmessage = (e) => { tellNews(JSON.parse(e.data)); };
   s.onclose = () => { if (socket === s) socket = null; if (wanted) setTimeout(listen, wait = Math.min(wait * 2, 30000)); };
 }
 export const listenAgain = () => { const s = socket; socket = null; if (s) { s.onclose = null; s.close(); } if (wanted) listen(); };
-
-// Opens a file from the server, like an invoice, as a download.
-export async function save(path, name) {
-  const blob = await call('GET', path), a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = name; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-}

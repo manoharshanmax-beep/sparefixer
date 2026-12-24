@@ -55,6 +55,12 @@ erDiagram
     timestamp created_at
     timestamp updated_at
     timestamp deleted_at
+    text alt_phone
+    text house
+    text street
+    text area
+    text country
+    text kind
   }
   push_tokens {
     text token PK
@@ -379,6 +385,7 @@ erDiagram
     timestamp created_at
     timestamp updated_at
     timestamp deleted_at
+    int delivery_days
   }
   shop_locations {
     uuid shop_id PK, FK
@@ -494,7 +501,7 @@ erDiagram
 
 ## Shopping
 
-What a signed-in customer collects. A guest’s things stay in the browser until sign-in.
+What a signed-in customer collects, and every checkout from the first press of a button to the order. A guest’s things stay in the browser until sign-in.
 
 ```mermaid
 erDiagram
@@ -510,6 +517,20 @@ erDiagram
     text vehicle_key
     int qty
     boolean saved
+    timestamp created_at
+    timestamp updated_at
+  }
+  checkout_sessions {
+    uuid id PK
+    uuid user_id FK
+    text source
+    jsonb items
+    uuid address_id FK
+    jsonb methods
+    text coupon
+    text payment
+    text note
+    uuid order_id FK
     timestamp created_at
     timestamp updated_at
   }
@@ -568,17 +589,21 @@ erDiagram
     uuid order_id PK, FK
     timestamp created_at
   }
+  addresses
   orders
   products
   profiles
   shop_inventory
   shops
+  addresses ||--o{ checkout_sessions : "address_id"
   carts ||--o{ cart_items : "user_id"
   coupons ||--o{ coupon_uses : "coupon_id"
+  orders ||--o| checkout_sessions : "order_id"
   orders ||--o| coupon_uses : "order_id"
   products ||--o{ comparison_items : "product_id"
   products ||--o{ recently_viewed : "product_id"
   products ||--o{ wishlists : "product_id"
+  profiles ||--o{ checkout_sessions : "user_id"
   profiles ||--o{ comparison_items : "user_id"
   profiles ||--o{ coupon_uses : "user_id"
   profiles ||--o{ favourite_shops : "user_id"
@@ -620,6 +645,7 @@ erDiagram
     timestamp placed_at
     timestamp created_at
     timestamp updated_at
+    boolean from_cart
   }
   seller_orders {
     uuid id PK
@@ -641,6 +667,7 @@ erDiagram
     timestamp delivered_at
     timestamp created_at
     timestamp updated_at
+    date expected_on
   }
   order_items {
     uuid id PK
@@ -752,6 +779,10 @@ erDiagram
     boolean restock
     timestamp created_at
     timestamp updated_at
+    text want
+    boolean collect
+    date collect_on
+    text sent_with
   }
   invoices {
     uuid id PK

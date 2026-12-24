@@ -382,6 +382,189 @@
        ]
       }
      }
+    },
+    {
+     "name": "Parts that customers really bought in the same order, most often first",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/products/:id/together",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "products",
+        ":id",
+        "together"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Payments",
+   "item": [
+    {
+     "name": "The ways to pay online that are switched on in the Razorpay account. Null when online payment is off",
+     "request": {
+      "method": "GET",
+      "description": "No account needed.",
+      "auth": {
+       "type": "noauth"
+      },
+      "url": {
+       "raw": "{{api}}/payment-methods",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "payment-methods"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
+    },
+    {
+     "name": "Where the payment of an order stands. Razorpay is asked too",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/orders/:id/payment",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "orders",
+        ":id",
+        "payment"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Pay an order that is waiting for its payment in cash instead",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/orders/:id/cash",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "orders",
+        ":id",
+        "cash"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Pay for an order that is waiting, or try again after a failure",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/orders/:id/pay",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "orders",
+        ":id",
+        "pay"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Confirm a payment with Razorpay’s signed answer",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/orders/:id/paid",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "orders",
+        ":id",
+        "paid"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"razorpay_order_id\": \"\",\n  \"razorpay_payment_id\": \"\",\n  \"razorpay_signature\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Your payments, refunds and invoices",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/me/payments",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "me",
+        "payments"
+       ],
+       "query": [],
+       "variable": []
+      }
+     }
     }
    ]
   },
@@ -1085,7 +1268,7 @@
       ],
       "body": {
        "mode": "raw",
-       "raw": "{\n  \"name\": \"\",\n  \"phone\": \"\",\n  \"line\": \"\",\n  \"city\": \"\",\n  \"state\": \"\",\n  \"pin\": \"\"\n}"
+       "raw": "{\n  \"name\": \"\",\n  \"phone\": \"\",\n  \"city\": \"\",\n  \"state\": \"\",\n  \"pin\": \"\"\n}"
       }
      }
     },
@@ -1120,7 +1303,7 @@
       ],
       "body": {
        "mode": "raw",
-       "raw": "{\n  \"name\": \"\",\n  \"phone\": \"\",\n  \"line\": \"\",\n  \"city\": \"\",\n  \"state\": \"\",\n  \"pin\": \"\"\n}"
+       "raw": "{\n  \"name\": \"\",\n  \"phone\": \"\",\n  \"city\": \"\",\n  \"state\": \"\",\n  \"pin\": \"\"\n}"
       }
      }
     },
@@ -1626,6 +1809,127 @@
      }
     },
     {
+     "name": "Start a checkout, from the cart or with “Buy now”. It is kept here, so going back or coming back later loses nothing",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/checkout",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "checkout"
+       ],
+       "query": [],
+       "variable": []
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"source\": \"cart\",\n  \"items\": [\n    {\n      \"offerId\": \"00000000-0000-4000-8000-000000000000\",\n      \"qty\": 1\n    }\n  ]\n}"
+      }
+     }
+    },
+    {
+     "name": "A checkout, with today’s prices and stock",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/checkout/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "checkout",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Change the parts, address, delivery, coupon or way to pay of a checkout",
+     "request": {
+      "method": "PATCH",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/checkout/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "checkout",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{}"
+      }
+     }
+    },
+    {
+     "name": "Place the order. One checkout makes one order, however often this is sent",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/checkout/:id/order",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "checkout",
+        ":id",
+        "order"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"payment\": \"cod\"\n}"
+      }
+     }
+    },
+    {
      "name": "Place an order. Sending the same `key` again returns the same order",
      "request": {
       "method": "POST",
@@ -1654,7 +1958,7 @@
      }
     },
     {
-     "name": "Your orders",
+     "name": "Your orders, all or one group of them",
      "request": {
       "method": "GET",
       "description": "Needs an account.",
@@ -1674,6 +1978,11 @@
         },
         {
          "key": "size",
+         "value": "",
+         "disabled": true
+        },
+        {
+         "key": "show",
          "value": "",
          "disabled": true
         }
@@ -1762,90 +2071,6 @@
          "value": ""
         }
        ]
-      }
-     }
-    }
-   ]
-  },
-  {
-   "name": "Payments",
-   "item": [
-    {
-     "name": "Pay for an order that is waiting, or try again after a failure",
-     "request": {
-      "method": "POST",
-      "description": "Needs an account.",
-      "url": {
-       "raw": "{{api}}/orders/:id/pay",
-       "host": [
-        "{{api}}"
-       ],
-       "path": [
-        "orders",
-        ":id",
-        "pay"
-       ],
-       "query": [],
-       "variable": [
-        {
-         "key": "id",
-         "value": ""
-        }
-       ]
-      }
-     }
-    },
-    {
-     "name": "Confirm a payment with Razorpay’s signed answer",
-     "request": {
-      "method": "POST",
-      "description": "Needs an account.",
-      "url": {
-       "raw": "{{api}}/orders/:id/paid",
-       "host": [
-        "{{api}}"
-       ],
-       "path": [
-        "orders",
-        ":id",
-        "paid"
-       ],
-       "query": [],
-       "variable": [
-        {
-         "key": "id",
-         "value": ""
-        }
-       ]
-      },
-      "header": [
-       {
-        "key": "Content-Type",
-        "value": "application/json"
-       }
-      ],
-      "body": {
-       "mode": "raw",
-       "raw": "{\n  \"razorpay_order_id\": \"\",\n  \"razorpay_payment_id\": \"\",\n  \"razorpay_signature\": \"\"\n}"
-      }
-     }
-    },
-    {
-     "name": "Your payments, refunds and invoices",
-     "request": {
-      "method": "GET",
-      "description": "Needs an account.",
-      "url": {
-       "raw": "{{api}}/me/payments",
-       "host": [
-        "{{api}}"
-       ],
-       "path": [
-        "me",
-        "payments"
-       ],
-       "query": [],
-       "variable": []
       }
      }
     }
@@ -1943,6 +2168,31 @@
        ],
        "query": [],
        "variable": []
+      }
+     }
+    },
+    {
+     "name": "One of your deliveries",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/delivery/jobs/:id",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "delivery",
+        "jobs",
+        ":id"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
       }
      }
     },
@@ -2124,7 +2374,7 @@
      }
     },
     {
-     "name": "Ask to return a delivered part",
+     "name": "Ask to return a delivered part, for the money or for a replacement",
      "request": {
       "method": "POST",
       "description": "Needs an account.",
@@ -2203,7 +2453,7 @@
      }
     },
     {
-     "name": "Move a return: approved, rejected or received",
+     "name": "Move a return: approved (with pickup details), rejected, received or replaced",
      "request": {
       "method": "POST",
       "description": "Needs an account.",
@@ -3101,6 +3351,130 @@
       "body": {
        "mode": "raw",
        "raw": "{\n  \"reason\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Say when a delivery should arrive",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/orders/:id/expected",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "orders",
+        ":id",
+        "expected"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"on\": \"\"\n}"
+      }
+     }
+    },
+    {
+     "name": "Make the invoice of a packed order",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/orders/:id/invoice",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "orders",
+        ":id",
+        "invoice"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Delivery partners who are working now",
+     "request": {
+      "method": "GET",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/shops/:id/partners",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "shops",
+        ":id",
+        "partners"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      }
+     }
+    },
+    {
+     "name": "Give a delivery to a partner",
+     "request": {
+      "method": "POST",
+      "description": "Needs an account.",
+      "url": {
+       "raw": "{{api}}/seller/orders/:id/partner",
+       "host": [
+        "{{api}}"
+       ],
+       "path": [
+        "seller",
+        "orders",
+        ":id",
+        "partner"
+       ],
+       "query": [],
+       "variable": [
+        {
+         "key": "id",
+         "value": ""
+        }
+       ]
+      },
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "body": {
+       "mode": "raw",
+       "raw": "{\n  \"partnerId\": \"00000000-0000-4000-8000-000000000000\"\n}"
       }
      }
     }

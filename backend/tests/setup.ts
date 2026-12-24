@@ -45,6 +45,7 @@ const others = createServer(async (req, res) => {
   if (path.startsWith('/route/')) return json(200, { routes: [{ distance: 1234, duration: 300, geometry: { coordinates: [[78.1, 9.9], [78.2, 9.95]] } }] });
   razorpay.calls.push(`${req.method} ${path}`);
   if (razorpay.down) return json(503, { error: { description: 'down' } });
+  if (path === '/v1/methods') return req.headers.authorization === 'Basic ' + Buffer.from('rzp_test_key:').toString('base64') ? json(200, { entity: 'methods', upi: true, card: true, netbanking: { HDFC: 'HDFC Bank' }, wallet: { mobikwik: true, payzapp: false }, emi: false, paylater: [] }) : json(401, {});
   if (req.headers.authorization !== 'Basic ' + Buffer.from(`rzp_test_key:${KEY_SECRET}`).toString('base64')) return json(401, { error: { description: 'Authentication failed' } });
   let m;
   if (path === '/v1/orders') { const o = { id: 'order_' + randomUUID().slice(0, 12), status: 'created', ...data }; razorpay.orders.set(o.id, o); return json(200, o); }

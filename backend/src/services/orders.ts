@@ -8,6 +8,7 @@ import { releaseStock } from './checkout.ts';
 import { notify, shopPeople } from './messages.ts';
 import { issueInvoice } from './money.ts';
 import { refund } from './payments.ts';
+import { settings } from './settings.ts';
 
 export const LABELS: Record<string, string> = { payment_pending: 'Payment pending', payment_confirmed: 'Payment confirmed', payment_failed: 'Payment failed', placed: 'Order placed', accepted: 'Accepted by the shop', processing: 'Processing', packed: 'Packed', ready_for_pickup: 'Ready for pickup', shipped: 'Shipped', out_for_delivery: 'Out for delivery', delivered: 'Delivered', cancelled: 'Cancelled', return_requested: 'Return requested', returned: 'Returned', refunded: 'Refunded' };
 const RANK = ['payment_pending', 'placed', 'accepted', 'processing', 'packed', 'ready_for_pickup', 'shipped', 'out_for_delivery', 'delivered', 'return_requested', 'returned', 'refunded'];
@@ -34,38 +35,44 @@ export async function checkCode(sellerOrderId: string, code: string) {
 // ---- Reading ----
 const ITEMS = `(select json_agg(json_build_object('id', oi.id, 'offerId', oi.inventory_id, 'productId', p.ref, 'name', oi.name, 'brand', oi.maker, 'partNo', oi.part_no, 'qty', oi.qty, 'price', oi.price_paise / 100.0, 'mrp', oi.mrp_paise / 100.0, 'discount', oi.discount_paise / 100.0, 'total', oi.total_paise / 100.0, 'vehicle', oi.vehicle, 'fit', oi.fit, 'returnable', oi.returnable,
     'returned', coalesce((select sum(r.qty)::int from returns r where r.order_item_id = oi.id and r.status in ('requested', 'approved', 'received', 'refunded')), 0), 'reviewed', exists (select 1 from reviews v where v.order_item_id = oi.id)) order by oi.name, oi.id) from order_items oi join products p on p.id = oi.product_id where oi.seller_order_id = so.id)`;
-const PART = `select so.*, o.ref as order_ref, o.address, o.phone as customer_phone, o.payment_method, o.placed_at, o.is_test, o.note as order_note, cu.name as customer, s.name as shop_name, s.slug as shop_slug, s.phone as shop_phone, l.address as shop_address, l.city as shop_city, l.pin as shop_pin, st_y(l.location::geometry) as shop_lat, st_x(l.location::geometry) as shop_lng, ${ITEMS} as items,
+const PART = `select so.*, so.expected_on::text as expected, o.ref as order_ref, o.address, o.phone as customer_phone, o.payment_method, o.placed_at, o.is_test, o.note as order_note, cu.name as customer, s.name as shop_name, s.slug as shop_slug, s.phone as shop_phone, l.address as shop_address, l.city as shop_city, l.pin as shop_pin, st_y(l.location::geometry) as shop_lat, st_x(l.location::geometry) as shop_lng, ${ITEMS} as items,
     sh.id as shipment_id, sh.status as shipment_status, sh.partner_id, dp.name as partner_name, dp.phone as partner_phone, sh.tracking_url, (select number from invoices i where i.seller_order_id = so.id) as invoice, (select status from payments where seller_order_id = so.id) as cash_status
   from seller_orders so join orders o on o.id = so.order_id join profiles cu on cu.id = o.user_id join shops s on s.id = so.shop_id join shop_locations l on l.shop_id = s.id left join shipments sh on sh.seller_order_id = so.id left join delivery_partners dp on dp.user_id = sh.partner_id`;
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
-function partJson(r: Row, side: 'customer' | 'shop') {
+function partJson(r: Row, side: 'customer' | 'shop', returnDays = 0) {
   const moving = ['picked_up', 'out_for_delivery'].includes(r.shipment_status);
   const out: Row = {
     id: r.id, ref: r.ref, orderRef: r.order_ref, status: r.status, label: LABELS[r.status], method: r.method, subtotal: rupees(r.subtotal_paise), discount: rupees(r.discount_paise), shipping: rupees(r.shipping_paise), total: rupees(r.total_paise), items: r.items, cancelReason: r.cancel_reason, courier: r.courier, trackingNo: r.tracking_no, trackingUrl: r.tracking_url,
     shop: { id: r.shop_id, name: r.shop_name, slug: r.shop_slug, phone: r.shop_phone, address: r.shop_address, city: r.shop_city, pin: r.shop_pin, point: { lat: r.shop_lat, lng: r.shop_lng } },
-    delivery: r.shipment_id ? { id: r.shipment_id, status: r.shipment_status, partner: r.partner_name ? { name: r.partner_name, phone: moving || side === 'shop' ? r.partner_phone : null } : null, live: moving } : null, invoice: r.invoice || null, at: iso(r.created_at), deliveredAt: iso(r.delivered_at), test: r.is_test,
+    delivery: r.shipment_id ? { id: r.shipment_id, status: r.shipment_status, partner: r.partner_name ? { name: r.partner_name, phone: moving || side === 'shop' ? r.partner_phone : null } : null, live: moving } : null, invoice: r.invoice || null, at: iso(r.created_at), deliveredAt: iso(r.delivered_at), expected: r.expected, test: r.is_test,
   };
   // The customer reads this code out at the door. The shop and the partner never see it.
-  if (side === 'customer') return { ...out, code: ['shipped', 'out_for_delivery', 'ready_for_pickup'].includes(r.status) && !r.courier ? handoverCode(r.id) : null, canCancel: CAN_CANCEL.includes(r.status) };
-  return { ...out, customer: { name: r.address.name, account: r.customer, phone: r.customer_phone }, address: r.method === 'delivery' ? r.address : null, note: r.order_note, payment: r.payment_method, cash: r.cash_status, commission: r.commission_bps / 100, next: (NEXT[r.status]?.(r.method) || []).filter((n) => !(r.partner_id && ['out_for_delivery', 'delivered', 'shipped'].includes(n))), canCancel: CAN_CANCEL.includes(r.status) };
+  if (side === 'customer') return { ...out, code: ['shipped', 'out_for_delivery', 'ready_for_pickup'].includes(r.status) && !r.courier ? handoverCode(r.id) : null, canCancel: CAN_CANCEL.includes(r.status), returnUntil: ['delivered', 'return_requested'].includes(r.status) && +r.delivered_at + returnDays * 86400000 > Date.now() ? iso(new Date(+r.delivered_at + returnDays * 86400000)) : null };
+  return { ...out, customer: { name: r.address.name, account: r.customer, phone: r.customer_phone }, address: r.method === 'delivery' ? r.address : null, note: r.order_note, payment: r.payment_method, cash: r.cash_status, commission: r.commission_bps / 100, canInvoice: !r.invoice && ['packed', 'ready_for_pickup'].includes(r.status), next: (NEXT[r.status]?.(r.method) || []).filter((n) => !(r.partner_id && ['out_for_delivery', 'delivered', 'shipped'].includes(n))), canCancel: CAN_CANCEL.includes(r.status) };
 }
 export async function orderView(me: Me, ref: string) {
   const o = await one('select o.*, p.name as customer from orders o join profiles p on p.id = o.user_id where o.ref = $1', [ref]);
   if (!o || (o.user_id !== me.id && !mayAdmin(me, 'orders'))) throw notFound('That order');
-  const [parts, events, pay, refunds, returns] = await Promise.all([
+  const [set, parts, events, pay, refunds, returns] = await Promise.all([settings(),
     all(PART + ' where so.order_id = $1 order by so.ref', [o.id]), all('select e.status, e.note, e.created_at, s.name as shop from order_events e left join seller_orders so on so.id = e.seller_order_id left join shops s on s.id = so.shop_id where e.order_id = $1 order by e.id', [o.id]),
-    all('select provider, status, method, amount_paise, refunded_paise, test_mode, error, created_at from payments where order_id = $1 order by created_at', [o.id]), all('select amount_paise, status, reason, updated_at from refunds where order_id = $1 order by created_at', [o.id]),
-    all('select r.id, r.ref, r.order_item_id as "itemId", r.qty, r.reason, r.status, r.note, r.created_at as at from returns r join seller_orders so on so.id = r.seller_order_id where so.order_id = $1 order by r.created_at', [o.id]),
+    all('select provider, status, method, amount_paise, refunded_paise, test_mode, error, created_at from payments where order_id = $1 order by created_at', [o.id]), all('select f.id, f.amount_paise, f.status, f.reason, f.reference, f.created_at, f.updated_at, p.provider, p.method, r.ref as return_ref from refunds f join payments p on p.id = f.payment_id left join returns r on r.id = f.return_id where f.order_id = $1 order by f.created_at', [o.id]),
+    all('select r.id, r.ref, r.order_item_id as "itemId", r.qty, r.reason, r.details, r.status, r.note, r.want, r.collect, r.collect_on::text as "collectOn", r.sent_with as "sentWith", r.created_at as at from returns r join seller_orders so on so.id = r.seller_order_id where so.order_id = $1 order by r.created_at', [o.id]),
   ]);
   return {
     id: o.ref, status: o.status, label: LABELS[o.status], customer: o.customer, address: o.address, payment: o.payment_method, subtotal: rupees(o.subtotal_paise), discount: rupees(o.discount_paise), shipping: rupees(o.shipping_paise), total: rupees(o.total_paise), note: o.note, test: o.is_test, at: iso(o.created_at), payBy: iso(o.expires_at),
-    parts: parts.map((p) => partJson(p, 'customer')), log: events.map((e) => ({ status: e.status, label: LABELS[e.status], note: e.note, shop: e.shop, at: iso(e.created_at) })), returns,
-    payments: pay.map((p) => ({ provider: p.provider, status: p.status, method: p.method, amount: rupees(p.amount_paise), refunded: rupees(p.refunded_paise), test: p.test_mode, error: p.error, at: iso(p.created_at) })), refunds: refunds.map((r) => ({ amount: rupees(r.amount_paise), status: r.status, reason: r.reason, at: iso(r.updated_at) })),
+    returnDays: set.return_days, parts: parts.map((p) => partJson(p, 'customer', set.return_days)), log: events.map((e) => ({ status: e.status, label: LABELS[e.status], note: e.note, shop: e.shop, at: iso(e.created_at) })), returns,
+    payments: pay.map((p) => ({ provider: p.provider, status: p.status, method: p.method, amount: rupees(p.amount_paise), refunded: rupees(p.refunded_paise), test: p.test_mode, error: p.error, at: iso(p.created_at) })), refunds: refunds.map((r) => ({ id: r.id, amount: rupees(r.amount_paise), status: r.status, reason: r.reason, reference: r.reference, how: r.provider === 'cod' ? 'cash' : r.method || 'online', returnRef: r.return_ref, asked: iso(r.created_at), at: iso(r.updated_at) })),
   };
 }
 const SHORT = `select o.ref as id, o.status, o.total_paise, o.payment_method as payment, o.is_test as test, o.created_at, p.name as customer, o.phone, (select string_agg(oi.name || case when oi.qty > 1 then ' × ' || oi.qty else '' end, ', ' order by oi.name) from order_items oi where oi.order_id = o.id) as items, (select string_agg(distinct s.name, ', ') from seller_orders so join shops s on s.id = so.shop_id where so.order_id = o.id) as shops, count(*) over ()::int as count from orders o join profiles p on p.id = o.user_id`;
 const shortJson = (rows: Row[]) => ({ total: rows[0]?.count || 0, items: rows.map(({ total_paise, created_at, count, ...r }) => ({ ...r, label: LABELS[r.status], total: rupees(total_paise), at: iso(created_at) })) });
-export const myOrders = async (me: Me, p: { page: number; size: number }) => shortJson(await all(`${SHORT} where o.user_id = $1 order by o.created_at desc limit $2 offset $3`, [me.id, p.size, (p.page - 1) * p.size]));
+// The filters on “My orders”.
+export const GROUPS: Record<string, string[]> = { pending: ['payment_pending', 'placed'], confirmed: ['accepted'], processing: ['processing', 'packed', 'ready_for_pickup'], shipped: ['shipped'], out_for_delivery: ['out_for_delivery'], delivered: ['delivered'], cancelled: ['cancelled'], returned: ['return_requested', 'returned'], refunded: ['refunded'] };
+export async function myOrders(me: Me, p: { page: number; size: number; show?: string }) {
+  const rows = await all(`${SHORT} where o.user_id = $1 and ($4::text[] is null or o.status = any($4)) order by o.created_at desc limit $2 offset $3`, [me.id, p.size, (p.page - 1) * p.size, p.show ? GROUPS[p.show] || [] : null]), list = shortJson(rows), days = (await settings()).return_days;
+  const parts = rows.length ? await all(PART + ' where o.ref = any($1) order by so.ref', [rows.map((r) => r.id)]) : [], paid = new Map((await all(`select o.ref, bool_or(p.status in ('captured', 'collected')) as yes from orders o join payments p on p.order_id = o.id where o.ref = any($1) group by 1`, [rows.map((r) => r.id)])).map((x) => [x.ref, x.yes]));
+  return { ...list, items: list.items.map((o) => ({ ...o, paid: !!paid.get((o as Row).id), parts: parts.filter((x) => x.order_ref === (o as Row).id).map((x) => partJson(x, 'customer', days)) })) };
+}
 export const allOrders = async (f: { status?: string; q?: string; page: number; size: number }) => shortJson(await all(`${SHORT} where ($1::text is null or o.status = $1) and ($2 = '' or o.ref ilike $2 || '%' or o.phone like $2 || '%' or p.name ilike '%' || $2 || '%') order by o.created_at desc limit $3 offset $4`, [f.status || null, (f.q || '').trim(), f.size, (f.page - 1) * f.size]));
 export async function shopOrders(me: Me, shopId: string, f: { status?: string; page: number; size: number }) {
   await needShop(me, shopId, 'orders', 'orders');
@@ -129,16 +136,39 @@ export async function cancelPart(db: Db, so: Row, by: 'customer' | 'shop' | 'adm
   if (by === 'customer') { if (so.status !== 'payment_pending') await notify(db, await shopPeople(db, so.shop_id, 'orders'), 'order', `Order ${so.ref} was cancelled by the customer`, '/seller/orders'); }
   else await notify(db, [o.user_id], 'order', `Order ${so.ref} was cancelled${reason ? `: ${reason}` : ''}`, `/account/orders/${o.ref}`, { template: 'order_update', data: { ref: so.ref, status: 'cancelled', text: `${reason || 'The shop could not supply it.'}${paid ? ` ${inr(so.total_paise)} is being returned to you.` : ''}` } });
 }
-export async function cancelMine(me: Me, ref: string, reason: string) {
+// All of it, or only what comes from some of the shops.
+export async function cancelMine(me: Me, ref: string, reason: string, only?: string[]) {
   await tx(async (db) => {
     const o = await one('select id, status from orders where ref = $1 and user_id = $2 for update', [ref, me.id], db);
     if (!o) throw notFound('That order');
-    const parts = (await all('select * from seller_orders where order_id = $1 order by id', [o.id], db)).filter((p) => CAN_CANCEL.includes(p.status));
+    const parts = (await all('select * from seller_orders where order_id = $1 order by id', [o.id], db)).filter((p) => CAN_CANCEL.includes(p.status) && (!only || o.status === 'payment_pending' || only.includes(p.ref)));
     if (!parts.length) throw new Problem(o.status === 'cancelled' ? 'This order is already cancelled' : 'It is too late to cancel this order. You can return it after delivery.', 409, 'too_late');
     for (const p of parts) await cancelPart(db, p, 'customer', me.id, reason);
     if (o.status === 'payment_pending') await db.query(`update payments set status = 'cancelled' where order_id = $1 and status in ('created', 'failed')`, [o.id]);
   });
   return orderView(me, ref);
+}
+// The day the shop expects to deliver. The customer is told when it changes.
+export async function setExpected(me: Me, ref: string, on: string) {
+  const so = await one('select so.*, so.expected_on::text as expected, o.ref as order_ref, o.user_id from seller_orders so join orders o on o.id = so.order_id where so.ref = $1', [ref]);
+  if (!so) throw notFound('That order');
+  await needShop(me, so.shop_id, 'orders', 'orders');
+  if (so.method !== 'delivery' || !['placed', 'accepted', 'processing', 'packed', 'shipped', 'out_for_delivery'].includes(so.status)) throw new Problem('This order has no delivery date any more', 409);
+  if (on < new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10)) throw new Problem('Choose today or a later day', 422);
+  if (so.expected !== on) await tx(async (db) => {
+    await db.query('update seller_orders set expected_on = $2 where id = $1', [so.id, on]);
+    await notify(db, [so.user_id], 'order', `Order ${so.ref} should arrive on ${new Date(on).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' })}`, `/account/orders/${so.order_ref}`);
+  });
+  return shopOrder(me, ref);
+}
+// The invoice is made by itself when the parts leave. A shop that puts it in the box makes it once they are packed.
+export async function makeInvoice(me: Me, ref: string) {
+  const so = await one('select * from seller_orders where ref = $1', [ref]);
+  if (!so) throw notFound('That order');
+  await needShop(me, so.shop_id, 'orders', 'orders');
+  if (!['packed', 'ready_for_pickup', 'shipped', 'out_for_delivery', 'delivered'].includes(so.status)) throw new Problem('The invoice can be made once the parts are packed', 409);
+  await tx(async (db) => { await db.query('select 1 from seller_orders where id = $1 for update', [so.id]); await issueInvoice(db, so.id); }); // pressed twice still makes one
+  return shopOrder(me, ref);
 }
 export async function cancelForShop(me: Me, ref: string, reason: string) {
   const so = await one('select * from seller_orders where ref = $1', [ref]);

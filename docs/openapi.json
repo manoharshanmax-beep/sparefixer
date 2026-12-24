@@ -352,6 +352,47 @@
     }
    }
   },
+  "/products/{id}/together": {
+   "get": {
+    "tags": [
+     "Parts"
+    ],
+    "summary": "Parts that customers really bought in the same order, most often first",
+    "operationId": "getProductsIdTogether",
+    "description": "No account needed.",
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done"
+     }
+    }
+   }
+  },
+  "/payment-methods": {
+   "get": {
+    "tags": [
+     "Payments"
+    ],
+    "summary": "The ways to pay online that are switched on in the Razorpay account. Null when online payment is off",
+    "operationId": "getPaymentMethods",
+    "description": "No account needed.",
+    "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done"
+     }
+    }
+   }
+  },
   "/suggest": {
    "get": {
     "tags": [
@@ -1264,10 +1305,40 @@
          "phone": {
           "type": "string"
          },
-         "line": {
+         "altPhone": {
+          "anyOf": [
+           {
+            "type": "string",
+            "const": ""
+           },
+           {
+            "type": "string"
+           }
+          ]
+         },
+         "house": {
+          "default": "",
           "type": "string",
-          "minLength": 1,
-          "maxLength": 200
+          "minLength": 0,
+          "maxLength": 80
+         },
+         "street": {
+          "default": "",
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+         },
+         "area": {
+          "default": "",
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+         },
+         "line": {
+          "default": "",
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 320
          },
          "landmark": {
           "default": "",
@@ -1291,9 +1362,23 @@
           "minLength": 1,
           "maxLength": 60
          },
+         "country": {
+          "default": "India",
+          "type": "string",
+          "const": "India"
+         },
          "pin": {
           "type": "string",
           "pattern": "^[1-9]\\d{5}$"
+         },
+         "kind": {
+          "default": "home",
+          "type": "string",
+          "enum": [
+           "home",
+           "work",
+           "other"
+          ]
          },
          "point": {
           "anyOf": [
@@ -1329,7 +1414,6 @@
         "required": [
          "name",
          "phone",
-         "line",
          "city",
          "state",
          "pin"
@@ -1392,10 +1476,40 @@
          "phone": {
           "type": "string"
          },
-         "line": {
+         "altPhone": {
+          "anyOf": [
+           {
+            "type": "string",
+            "const": ""
+           },
+           {
+            "type": "string"
+           }
+          ]
+         },
+         "house": {
+          "default": "",
           "type": "string",
-          "minLength": 1,
-          "maxLength": 200
+          "minLength": 0,
+          "maxLength": 80
+         },
+         "street": {
+          "default": "",
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+         },
+         "area": {
+          "default": "",
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+         },
+         "line": {
+          "default": "",
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 320
          },
          "landmark": {
           "default": "",
@@ -1419,9 +1533,23 @@
           "minLength": 1,
           "maxLength": 60
          },
+         "country": {
+          "default": "India",
+          "type": "string",
+          "const": "India"
+         },
          "pin": {
           "type": "string",
           "pattern": "^[1-9]\\d{5}$"
+         },
+         "kind": {
+          "default": "home",
+          "type": "string",
+          "enum": [
+           "home",
+           "work",
+           "other"
+          ]
          },
          "point": {
           "anyOf": [
@@ -1457,7 +1585,6 @@
         "required": [
          "name",
          "phone",
-         "line",
          "city",
          "state",
          "pin"
@@ -2484,6 +2611,468 @@
     }
    }
   },
+  "/checkout": {
+   "post": {
+    "tags": [
+     "Orders"
+    ],
+    "summary": "Start a checkout, from the cart or with “Buy now”. It is kept here, so going back or coming back later loses nothing",
+    "operationId": "postCheckout",
+    "description": "Needs an account.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "source": {
+          "type": "string",
+          "enum": [
+           "cart",
+           "now"
+          ]
+         },
+         "items": {
+          "minItems": 1,
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "offerId": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "qty": {
+             "type": "integer",
+             "minimum": 1,
+             "maximum": 99
+            },
+            "vehicle": {
+             "default": null,
+             "anyOf": [
+              {
+               "type": "object",
+               "properties": {
+                "type": {
+                 "type": "string",
+                 "minLength": 1,
+                 "maxLength": 30
+                },
+                "make": {
+                 "type": "string",
+                 "minLength": 1,
+                 "maxLength": 80
+                },
+                "model": {
+                 "type": "string",
+                 "minLength": 1,
+                 "maxLength": 120
+                },
+                "year": {
+                 "type": "integer",
+                 "minimum": 1950,
+                 "maximum": 2100
+                },
+                "gen": {
+                 "default": "",
+                 "type": "string",
+                 "minLength": 0,
+                 "maxLength": 120
+                },
+                "generation": {
+                 "default": "",
+                 "type": "string",
+                 "minLength": 0,
+                 "maxLength": 120
+                },
+                "fuel": {
+                 "default": "",
+                 "type": "string",
+                 "minLength": 0,
+                 "maxLength": 30
+                },
+                "engine": {
+                 "default": "",
+                 "type": "string",
+                 "minLength": 0,
+                 "maxLength": 60
+                },
+                "trans": {
+                 "default": "",
+                 "type": "string",
+                 "minLength": 0,
+                 "maxLength": 30
+                },
+                "variant": {
+                 "default": "",
+                 "type": "string",
+                 "minLength": 0,
+                 "maxLength": 120
+                }
+               },
+               "required": [
+                "type",
+                "make",
+                "model",
+                "year"
+               ]
+              },
+              {
+               "type": "null"
+              }
+             ]
+            }
+           },
+           "required": [
+            "offerId",
+            "qty"
+           ]
+          }
+         },
+         "methods": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+           "type": "string",
+           "format": "uuid",
+           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "additionalProperties": {
+           "type": "string",
+           "enum": [
+            "delivery",
+            "pickup"
+           ]
+          }
+         },
+         "coupon": {
+          "default": "",
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+         }
+        },
+        "required": [
+         "source",
+         "items"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/checkout/{id}": {
+   "get": {
+    "tags": [
+     "Orders"
+    ],
+    "summary": "A checkout, with today’s prices and stock",
+    "operationId": "getCheckoutId",
+    "description": "Needs an account.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "patch": {
+    "tags": [
+     "Orders"
+    ],
+    "summary": "Change the parts, address, delivery, coupon or way to pay of a checkout",
+    "operationId": "patchCheckoutId",
+    "description": "Needs an account.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "items": {
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "offerId": {
+             "type": "string",
+             "format": "uuid",
+             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "qty": {
+             "type": "integer",
+             "minimum": 1,
+             "maximum": 99
+            },
+            "vehicle": {
+             "default": null,
+             "anyOf": [
+              {
+               "type": "object",
+               "properties": {
+                "type": {
+                 "type": "string",
+                 "minLength": 1,
+                 "maxLength": 30
+                },
+                "make": {
+                 "type": "string",
+                 "minLength": 1,
+                 "maxLength": 80
+                },
+                "model": {
+                 "type": "string",
+                 "minLength": 1,
+                 "maxLength": 120
+                },
+                "year": {
+                 "type": "integer",
+                 "minimum": 1950,
+                 "maximum": 2100
+                },
+                "gen": {
+                 "default": "",
+                 "type": "string",
+                 "minLength": 0,
+                 "maxLength": 120
+                },
+                "generation": {
+                 "default": "",
+                 "type": "string",
+                 "minLength": 0,
+                 "maxLength": 120
+                },
+                "fuel": {
+                 "default": "",
+                 "type": "string",
+                 "minLength": 0,
+                 "maxLength": 30
+                },
+                "engine": {
+                 "default": "",
+                 "type": "string",
+                 "minLength": 0,
+                 "maxLength": 60
+                },
+                "trans": {
+                 "default": "",
+                 "type": "string",
+                 "minLength": 0,
+                 "maxLength": 30
+                },
+                "variant": {
+                 "default": "",
+                 "type": "string",
+                 "minLength": 0,
+                 "maxLength": 120
+                }
+               },
+               "required": [
+                "type",
+                "make",
+                "model",
+                "year"
+               ]
+              },
+              {
+               "type": "null"
+              }
+             ]
+            }
+           },
+           "required": [
+            "offerId",
+            "qty"
+           ]
+          }
+         },
+         "addressId": {
+          "anyOf": [
+           {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "methods": {
+          "type": "object",
+          "propertyNames": {
+           "type": "string",
+           "format": "uuid",
+           "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "additionalProperties": {
+           "type": "string",
+           "enum": [
+            "delivery",
+            "pickup"
+           ]
+          }
+         },
+         "coupon": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+         },
+         "payment": {
+          "type": "string",
+          "enum": [
+           "cod",
+           "online"
+          ]
+         },
+         "note": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+         }
+        }
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/checkout/{id}/order": {
+   "post": {
+    "tags": [
+     "Orders"
+    ],
+    "summary": "Place the order. One checkout makes one order, however often this is sent",
+    "operationId": "postCheckoutIdOrder",
+    "description": "Needs an account.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "payment": {
+          "type": "string",
+          "enum": [
+           "cod",
+           "online"
+          ]
+         }
+        },
+        "required": [
+         "payment"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/orders": {
    "post": {
     "tags": [
@@ -2686,7 +3275,7 @@
     "tags": [
      "Orders"
     ],
-    "summary": "Your orders",
+    "summary": "Your orders, all or one group of them",
     "operationId": "getOrders",
     "description": "Needs an account.",
     "security": [
@@ -2715,6 +3304,25 @@
        "type": "integer",
        "minimum": 1,
        "maximum": 100
+      }
+     },
+     {
+      "name": "show",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "type": "string",
+       "enum": [
+        "pending",
+        "confirmed",
+        "processing",
+        "shipped",
+        "out_for_delivery",
+        "delivered",
+        "cancelled",
+        "returned",
+        "refunded"
+       ]
       }
      }
     ],
@@ -2805,6 +3413,16 @@
           "type": "string",
           "minLength": 0,
           "maxLength": 300
+         },
+         "parts": {
+          "minItems": 1,
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 40
+          }
          }
         }
        }
@@ -2822,6 +3440,78 @@
       "$ref": "#/components/responses/Problem"
      },
      "422": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/orders/{id}/payment": {
+   "get": {
+    "tags": [
+     "Payments"
+    ],
+    "summary": "Where the payment of an order stands. Razorpay is asked too",
+    "operationId": "getOrdersIdPayment",
+    "description": "Needs an account.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/orders/{id}/cash": {
+   "post": {
+    "tags": [
+     "Payments"
+    ],
+    "summary": "Pay an order that is waiting for its payment in cash instead",
+    "operationId": "postOrdersIdCash",
+    "description": "Needs an account.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
       "$ref": "#/components/responses/Problem"
      }
     }
@@ -3065,7 +3755,7 @@
     "tags": [
      "Returns"
     ],
-    "summary": "Ask to return a delivered part",
+    "summary": "Ask to return a delivered part, for the money or for a replacement",
     "operationId": "postReturns",
     "description": "Needs an account.",
     "security": [
@@ -3110,6 +3800,14 @@
            "type": "string",
            "maxLength": 500
           }
+         },
+         "want": {
+          "default": "refund",
+          "type": "string",
+          "enum": [
+           "refund",
+           "replacement"
+          ]
          }
         },
         "required": [
@@ -4130,6 +4828,19 @@
           "default": true,
           "type": "boolean"
          },
+         "deliveryDays": {
+          "default": null,
+          "anyOf": [
+           {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
          "emergency": {
           "default": false,
           "type": "boolean"
@@ -4388,6 +5099,19 @@
          "pickup": {
           "default": true,
           "type": "boolean"
+         },
+         "deliveryDays": {
+          "default": null,
+          "anyOf": [
+           {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60
+           },
+           {
+            "type": "null"
+           }
+          ]
          },
          "emergency": {
           "default": false,
@@ -6145,6 +6869,196 @@
     }
    }
   },
+  "/seller/orders/{id}/expected": {
+   "post": {
+    "tags": [
+     "Seller orders"
+    ],
+    "summary": "Say when a delivery should arrive",
+    "operationId": "postSellerOrdersIdExpected",
+    "description": "Needs an account.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "on": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+         }
+        },
+        "required": [
+         "on"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/seller/orders/{id}/invoice": {
+   "post": {
+    "tags": [
+     "Seller orders"
+    ],
+    "summary": "Make the invoice of a packed order",
+    "operationId": "postSellerOrdersIdInvoice",
+    "description": "Needs an account.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/seller/shops/{id}/partners": {
+   "get": {
+    "tags": [
+     "Seller orders"
+    ],
+    "summary": "Delivery partners who are working now",
+    "operationId": "getSellerShopsIdPartners",
+    "description": "Needs an account.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Done"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/seller/orders/{id}/partner": {
+   "post": {
+    "tags": [
+     "Seller orders"
+    ],
+    "summary": "Give a delivery to a partner",
+    "operationId": "postSellerOrdersIdPartner",
+    "description": "Needs an account.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "type": "object",
+        "properties": {
+         "partnerId": {
+          "type": "string",
+          "format": "uuid",
+          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+         }
+        },
+        "required": [
+         "partnerId"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Done"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "422": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/seller/shops/{id}/returns": {
    "get": {
     "tags": [
@@ -6186,7 +7100,7 @@
     "tags": [
      "Returns"
     ],
-    "summary": "Move a return: approved, rejected or received",
+    "summary": "Move a return: approved (with pickup details), rejected, received or replaced",
     "operationId": "postSellerReturnsIdStep",
     "description": "Needs an account.",
     "security": [
@@ -6228,6 +7142,32 @@
          "restock": {
           "default": false,
           "type": "boolean"
+         },
+         "refund": {
+          "default": false,
+          "type": "boolean"
+         },
+         "collect": {
+          "default": false,
+          "type": "boolean"
+         },
+         "collectOn": {
+          "anyOf": [
+           {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "sentWith": {
+          "default": "",
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
          }
         }
        }
@@ -6686,6 +7626,42 @@
      }
     ],
     "parameters": [],
+    "responses": {
+     "200": {
+      "description": "Done"
+     },
+     "401": {
+      "$ref": "#/components/responses/Problem"
+     },
+     "403": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/delivery/jobs/{id}": {
+   "get": {
+    "tags": [
+     "Delivery"
+    ],
+    "summary": "One of your deliveries",
+    "operationId": "getDeliveryJobsId",
+    "description": "Needs an account.",
+    "security": [
+     {
+      "bearer": []
+     }
+    ],
+    "parameters": [
+     {
+      "name": "id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
     "responses": {
      "200": {
       "description": "Done"

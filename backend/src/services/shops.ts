@@ -1,7 +1,7 @@
 // Shops: finding them by distance, their public page, and what their owners manage.
 import { SHOP_KINDS } from '../../../src/data/categories.js';
 import { all, one, pool, tx, type Db, type Row } from '../db.ts';
-import { mayAdmin, needShop, type Me } from '../middleware/auth.ts';
+import { mayAdmin, needShop, shopsOf, type Me } from '../middleware/auth.ts';
 import { forbidden, notFound, Problem } from '../utils/errors.ts';
 import { inr, kebab, newRef, paise, rupees } from '../utils/values.ts';
 import { OPEN_SHOP } from './catalogue.ts';
@@ -20,7 +20,7 @@ function shopJson(r: Row, full = false): Row {
   const out: Row = {
     id: r.id, sellerId: r.owner_id, slug: r.slug, name: r.name, kinds: r.kinds, groups: r.groups, about: r.about, phone: r.phone, email: r.email, logo: photoUrl(r.logo), cover: photoUrl(r.cover), photos: r.photos.map(photoUrl),
     opens: r.opens, closes: r.closes, days: r.days, types: r.vehicle_types, brands: r.brands, parts: r.parts, services: r.service_list.map((x: Row) => x.name), serviceList: r.service_list, bookings: r.bookings,
-    address: r.address, landmark: r.landmark, city: r.city, district: r.district, state: r.state, pin: r.pin, point: { lat: r.lat, lng: r.lng }, delivers: r.delivers, pickup: r.pickup, emergency: r.emergency,
+    address: r.address, landmark: r.landmark, city: r.city, district: r.district, state: r.state, pin: r.pin, point: { lat: r.lat, lng: r.lng }, delivers: r.delivers, pickup: r.pickup, deliveryDays: r.delivery_days, emergency: r.emergency,
     closed: r.closed, verified: r.verified, rating: r.rating, ratings: r.ratings, at: +r.created_at, hidden: r.status !== 'approved', ...(r.metres != null && { metres: Math.round(r.metres) }),
   };
   return full ? { ...out, owner: r.owner_name, gst: r.gstin, status: r.status, reviewNote: r.review_note, commission: r.commission_bps == null ? null : r.commission_bps / 100 } : out;
@@ -40,10 +40,11 @@ export async function shopPage(slugOrId: string, me: Me | null) {
   if (!r || (r.status !== 'approved' && !own)) throw notFound('That shop');
   return shopJson(r, own);
 }
-export const myShops = async (me: Me) => (await all(`${SHOP} ${FROM} where s.deleted_at is null and (sel.user_id = $1 or exists (select 1 from shop_employees e where e.shop_id = s.id and e.user_id = $1)) order by s.created_at`, [me.id])).map((r) => shopJson(r, true));
+// With what this person may do in each one, so the website asks only for what it will get.
+export const myShops = async (me: Me) => { const may = new Map((await shopsOf(me)).map((s) => [s.id, s.permissions])); return (await all(`${SHOP} ${FROM} where s.deleted_at is null and (sel.user_id = $1 or exists (select 1 from shop_employees e where e.shop_id = s.id and e.user_id = $1)) order by s.created_at`, [me.id])).map((r): Row => ({ ...shopJson(r, true), may: may.get(r.id) || [] })); };
 export const allShops = async (status?: string) => (await all(`${SHOP} ${FROM} where s.deleted_at is null and ($1::text is null or s.status = $1) order by (s.status = 'pending') desc, s.created_at desc limit 5000`, [status || null])).map((r) => shopJson(r, true));
 
-export interface ShopInput { name: string; owner: string; kinds: string[]; about: string; phone: string; email: string; gst: string; logo: string; photos: string[]; cover: string; opens: string; closes: string; days: string[]; services: string[]; types: string[]; brands: string; parts: string; address: string; landmark: string; city: string; district: string; state: string; pin: string; point: { lat: number; lng: number }; delivers: boolean; pickup: boolean; emergency: boolean; closed: boolean; ownerId?: string }
+export interface ShopInput { name: string; owner: string; kinds: string[]; about: string; phone: string; email: string; gst: string; logo: string; photos: string[]; cover: string; opens: string; closes: string; days: string[]; services: string[]; types: string[]; brands: string; parts: string; address: string; landmark: string; city: string; district: string; state: string; pin: string; point: { lat: number; lng: number }; delivers: boolean; pickup: boolean; deliveryDays: number | null; emergency: boolean; closed: boolean; ownerId?: string }
 const GROUP = new Map(SHOP_KINDS.map((k: any) => [k.id, k.group]));
 const roleFor = (kinds: string[]) => (kinds.includes('authorised') ? 'service_centre' : kinds.some((k) => GROUP.get(k) === 'mechanic' || GROUP.get(k) === 'service') && !kinds.some((k) => GROUP.get(k) === 'parts') ? 'mechanic' : 'seller');
 
@@ -60,8 +61,8 @@ export async function saveShop(me: Me, id: string | null, d: ShopInput) {
   const old = id ? await one(`${SHOP} ${FROM} where s.id = $1`, [id]) : null;
   const logo = await takePhoto(me, d.logo, old?.logo), photos = await takePhotos(me, d.photos, old?.photos), cover = d.cover ? await takePhoto(me, d.cover, old?.cover || old?.photos?.[0]).catch(() => photos[0] || '') : photos[0] || '';
   const shopId = await tx(async (db) => {
-    const fields = [d.name, d.owner, kinds, groups, d.about, d.phone, d.email, d.gst, logo, cover, d.opens, d.closes, d.days, d.types, d.brands, d.parts, d.delivers, d.pickup, d.emergency || groups.includes('emergency'), d.closed];
-    const cols = 'name, owner_name, kinds, groups, about, phone, email, gstin, logo, cover, opens, closes, days, vehicle_types, brands, parts, delivers, pickup, emergency, closed';
+    const fields = [d.name, d.owner, kinds, groups, d.about, d.phone, d.email, d.gst, logo, cover, d.opens, d.closes, d.days, d.types, d.brands, d.parts, d.delivers, d.pickup, d.emergency || groups.includes('emergency'), d.closed, d.deliveryDays];
+    const cols = 'name, owner_name, kinds, groups, about, phone, email, gstin, logo, cover, opens, closes, days, vehicle_types, brands, parts, delivers, pickup, emergency, closed, delivery_days';
     let sid = id;
     if (id) await db.query(`update shops set (${cols}) = (${fields.map((_, i) => '$' + (i + 1)).join(', ')}) where id = $${fields.length + 1}`, [...fields, id]);
     else {

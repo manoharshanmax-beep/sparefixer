@@ -81,6 +81,7 @@ The button “Get a code by SMS” appears by itself.
 2. Webhooks, Add: URL `https://api.sparefixer.com/v1/hooks/razorpay`, a secret of your own (also on Render as `RAZORPAY_WEBHOOK_SECRET`), and these events: `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`, `refund.processed`, `refund.failed`.
 3. Payment capture: automatic.
 4. Website: Admin, Website settings, switch on “Online payment”.
+   The payment page then shows exactly the ways your Razorpay account has switched on (UPI, cards, net banking, wallets). To add or remove one, change it in the Razorpay dashboard. The site notices within an hour.
 5. Pay with Razorpay’s [test cards and UPI](https://razorpay.com/docs/payments/payments/test-card-details/). Try one that fails, close the window once, and cancel a paid order to see the refund.
 
 Live keys are refused by the server until `RAZORPAY_LIVE_APPROVED=yes`.

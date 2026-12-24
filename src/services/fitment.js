@@ -1,5 +1,8 @@
 // Pure fitment rules: no browser APIs, covered by `npm test`.
 export const vehicleKey = (v) => [v.type, v.make, v.model].join('|');
+// The answers that name a vehicle, without its pictures, and back again with the id the site uses for it.
+export const plain = (v) => v && { type: v.type, make: v.make, model: v.model, year: v.year, gen: v.gen || '', generation: v.generation || '', fuel: v.fuel || '', engine: v.engine || '', trans: v.trans || '', variant: v.variant || '' };
+export const withId = (v) => (v ? { ev: v.fuel === 'Electric', ...v, id: [vehicleKey(v), v.year, v.gen, v.fuel, v.engine, v.trans, v.variant].join('|') } : null);
 export const vehicleName = (v) => (v ? `${v.make} ${v.model}${v.year ? ` ${v.year}` : ''}` : '');
 export const vehicleDetail = (v) => [v.generation || (/\[\d{4}-\d{4}\]/.test(v.gen) ? v.gen.match(/\[(.*)\]/)[1].replace('-', ' to ') + ' generation' : ''), v.fuel, v.engine, transLabel(v.trans), v.variant?.split(':').pop()].filter(Boolean).join(', ');
 

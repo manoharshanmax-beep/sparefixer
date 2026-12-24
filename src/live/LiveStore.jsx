@@ -6,17 +6,16 @@ import { categoryOf } from '../data/categories.js';
 import { partTypeByName } from '../data/partTypes.js';
 import { setArea } from '../data/delivery.js';
 import { loadParts, loadVehicles, useData } from '../services/catalogue.js';
-import { finishVehicle, fitFor, priceFor, vehicleName } from '../services/fitment.js';
+import { finishVehicle, fitFor, plain, priceFor, vehicleName } from '../services/fitment.js';
 import { metres } from '../services/location.js';
 import { load, save } from '../services/storage.js';
-import { auth, call, listen, listenAgain, onNews } from './api.js';
+import { onNews } from '../services/news.js';
+import { auth, call, listen, listenAgain } from './api.js';
 
 const BLANK = { vehicles: [], vehicleId: null, cart: [], later: [], wishlist: [], compare: [], addresses: [], savedShops: [], recent: [], searches: [] };
 const guestData = () => ({ ...BLANK, ...load('live:guest', {}) });
 const ROLE = (roles) => (roles.some((r) => r === 'admin' || r === 'super_admin') ? 'admin' : roles.includes('seller') ? 'seller' : roles.includes('mechanic') ? 'mechanic' : roles.includes('service_centre') ? 'centre' : 'customer');
 const idOf = (s) => (typeof s === 'string' ? s : s.id);
-// The answers that name a vehicle, without its pictures.
-export const plain = (v) => v && { type: v.type, make: v.make, model: v.model, year: v.year, gen: v.gen || '', generation: v.generation || '', fuel: v.fuel || '', engine: v.engine || '', trans: v.trans || '', variant: v.variant || '' };
 const revive = (v, all) => { const m = v && all?.[v.type]?.[v.make]?.find((x) => x.m === v.model); if (!m) return v ? { ...v, id: [v.type, v.make, v.model, v.year].join('|') } : null; const { type, make, model, rowId, isDefault, ...values } = v; return { ...finishVehicle(type, make, m, values), ...(rowId && { rowId, isDefault }) }; };
 
 export function LiveStoreProvider({ children }) {
@@ -27,6 +26,7 @@ export function LiveStoreProvider({ children }) {
   const [every, setEvery] = useState([]), watched = useRef(new Set()); // an administrator's view of all shops, and the ones opened to work on
   const rows = useRef(new Map()), latest = useRef(data), who = useRef(null), queue = useRef(Promise.resolve());
   latest.current = data;
+  const ownOffers = useRef(new Set()); ownOffers.current = useMemo(() => new Set(mine.offers.map((o) => o.id)), [mine.offers]);
 
   const toast = useCallback((text, action) => { const id = Math.random(); setToasts((t) => [...t.slice(-2), { id, text, action }]); setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4500); }, []);
   // Shows whatever the server refuses, also where a page does not handle it.
@@ -41,7 +41,7 @@ export function LiveStoreProvider({ children }) {
   // ---- One account's own things ----
   const lines = useCallback((items, vehicles) => { rows.current = new Map(); const out = { cart: [], later: [] }; for (const i of items) { const vehicle = revive(i.vehicle, vehicles), key = `${i.offerId}@${vehicle?.id || ''}`; rows.current.set(key, i.id); out[i.saved ? 'later' : 'cart'].push({ key, id: i.offerId, qty: i.qty, vehicle }); } return out; }, []);
   const loadEveryShop = useCallback(() => call('GET', '/admin/shops').then(setEvery, () => {}), []);
-  const loadMine = useCallback(async () => { const list = await call('GET', '/seller/shops'), stock = await Promise.all([...list, ...[...watched.current].map((id) => ({ id }))].map((s) => call('GET', `/seller/shops/${s.id}/stock`).catch(() => []))); setMine({ shops: list, offers: stock.flat() }); }, []);
+  const loadMine = useCallback(async () => { const list = await call('GET', '/seller/shops'), stock = await Promise.all([...list, ...[...watched.current].map((id) => ({ id }))].filter((s) => !s.may || s.may.includes('inventory')).map((s) => call('GET', `/seller/shops/${s.id}/stock`).catch(() => []))); setMine({ shops: list, offers: stock.flat() }); }, []);
   const openShop = useCallback((id) => { watched.current.add(id); return Promise.all([loadEveryShop(), loadMine()]); }, [loadMine, loadEveryShop]);
   const loadNotices = useCallback(() => call('GET', '/me/notices').then((l) => { setNotices(l.map((n) => ({ ...n, to: who.current }))); return l; }), []);
   const loadMe = useCallback(async (guest) => {
@@ -97,6 +97,7 @@ export function LiveStoreProvider({ children }) {
     const later = {}, soon = (key, work, ms = 400) => { clearTimeout(later[key]); later[key] = setTimeout(() => work().catch(() => {}), ms); };
     return onNews(({ kind, id }) => {
       if (kind === 'shop') { soon('shops', loadShops); soon('offers', loadOffers); if (who.current) soon('mine', loadMine, 600); }
+      if (kind === 'stock' && ownOffers.current.has(id)) soon('mine', loadMine, 600); // a sale changes the shop's own list too
       if (kind === 'stock') soon('stock' + id, () => call('GET', '/offers?id=' + id).then(([o]) => setOffers((l) => (o ? [o, ...l.filter((x) => x.id !== id)] : l.filter((x) => x.id !== id)))));
       if (kind === 'cart') soon('cart', async () => { await queue.current; const r = await call('GET', '/me/cart'), v = await loadVehicles(); setData((d) => ({ ...d, ...lines(r.items, v) })); }, 700);
       if (kind === 'notice') soon('notice', () => loadNotices().then(([n]) => { if (n && !n.read && Date.now() - Date.parse(n.at) < 15000) toast(n.text, n.link && { label: 'Open', to: n.link }); }));
@@ -127,10 +128,6 @@ export function LiveStoreProvider({ children }) {
     after.savedShops.filter((s) => !before.savedShops.some((x) => idOf(x) === idOf(s))).forEach((s) => j('PUT', `/me/places/${encodeURIComponent(idOf(s))}`, { place: typeof s === 'string' ? null : s }));
     before.savedShops.filter((s) => !after.savedShops.some((x) => idOf(x) === idOf(s))).forEach((s) => j('DELETE', `/me/places/${encodeURIComponent(idOf(s))}`));
     if (before.searches.length && !after.searches.length) j('DELETE', '/me/searches');
-    if (before.addresses !== after.addresses) {
-      after.addresses.forEach((a) => { const o = before.addresses.find((x) => x.id === a.id); if (!o) j('POST', '/me/addresses', a, (r) => setData((d) => ({ ...d, addresses: d.addresses.map((x) => (x.id === a.id ? r : x)) }))); else if (o !== a) j('PUT', `/me/addresses/${a.id}`, a); });
-      before.addresses.filter((a) => !after.addresses.some((x) => x.id === a.id)).forEach((a) => j('DELETE', `/me/addresses/${a.id}`));
-    }
     if (jobs.length) queue.current = queue.current.then(async () => { try { for (const job of jobs) await job(); } catch (e) { toast(e.message); await loadMe().catch(failed); } });
   }, [toast, lines, loadMe, failed]);
   const update = useCallback((change) => {
@@ -176,8 +173,14 @@ export function LiveStoreProvider({ children }) {
     const key = `${p.id}@${p.universal ? '' : forVehicle.id}`;
     update((d) => { const old = d.cart.find((l) => l.key === key), line = { key, id: p.id, qty: Math.min(p.stock, 99, (old?.qty || 0) + qty), vehicle: p.universal ? null : forVehicle }; return { cart: old ? d.cart.map((l) => (l.key === key ? line : l)) : [line, ...d.cart], later: d.later.filter((l) => l.key !== key) }; });
     toast(part.shopId ? 'Added to cart' : `Added to cart from ${p.shop.name}`, { label: 'View cart', to: '/cart' });
+    return queue.current; // done once the server has it
   }, [vehicle, update, toast, bestOffer]);
   const lineOf = useCallback((line) => { const product = productById.get(line.id), price = product ? priceFor(product, line.vehicle) : { state: 'gone' }; return { ...line, product, price, total: price.amount && product.price ? price.amount * line.qty : null }; }, [productById]);
+
+  // ---- Addresses. Waited for, because checkout needs the server's own record. ----
+  const loadAddresses = useCallback(async () => { const { addresses } = await call('GET', '/me'); latest.current = { ...latest.current, addresses }; setData((d) => ({ ...d, addresses })); }, []);
+  const saveAddress = useCallback(async (id, a) => { const r = await call(id ? 'PUT' : 'POST', '/me/addresses' + (id ? '/' + id : ''), a); await loadAddresses(); return r; }, [loadAddresses]);
+  const dropAddress = useCallback(async (id) => { await call('DELETE', `/me/addresses/${id}`); await loadAddresses(); }, [loadAddresses]);
 
   // ---- What the shop and seller pages save ----
   const put = useCallback(async (store, item) => {
@@ -207,7 +210,7 @@ export function LiveStoreProvider({ children }) {
   const none = useMemo(() => [], []), noEdits = useMemo(() => new Map(), []);
 
   return <Store.Provider value={{
-    live: true, site: site || {}, call: ask, can, bestOffer, offersOf, loadReviews, loadMe, loadMine, loadSite, loadShops, loadOffers, loadEveryShop, openShop, mineShops: mine.shops,
+    live: true, site: site || {}, call: ask, server: call, saveAddress, dropAddress, can, bestOffer, offersOf, loadReviews, loadMe, loadMine, loadSite, loadShops, loadOffers, loadEveryShop, openShop, mineShops: mine.shops,
     ready, catalogue, shops: allShops, products, published, productById, shopById, visibleShops, orders: none, notices, reports: none, reviews, overrides, edits: noEdits, put, drop, notify: async () => {},
     accounts: me ? [me] : none, account: me, accountId: me?.id || 'guest', online: true, setup: false, sms: false, real: true, byCode: false, refresh: loadMe, data, vehicle, update, ...actions, addToCart, lineOf,
     signOut, editAccount, place, setPlace, settings, theme, setTheme, toast, toasts, dialog, setDialog,

@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import Layout from './components/Layout.jsx';
 import Home from './pages/Home.jsx';
 import NotFound from './pages/NotFound.jsx';
@@ -10,8 +10,11 @@ const from = (load, name) => lazy(() => load().then((m) => ({ default: m[name] }
 const catalogue = () => import('./pages/Catalogue.jsx'), shopping = () => import('./pages/Shopping.jsx'), shops = () => import('./pages/Shops.jsx'), info = () => import('./pages/Info.jsx');
 // With a marketplace server (VITE_API_URL) these areas come from src/live, without one from the demo pages.
 const account = LIVE ? () => import('./live/Account.jsx') : () => import('./pages/Account.jsx'), seller = LIVE ? () => import('./live/Seller.jsx') : () => import('./pages/Seller.jsx');
-const checkout = LIVE ? () => import('./live/Checkout.jsx') : shopping, admin = LIVE ? () => import('./live/Admin.jsx') : () => import('./pages/Admin.jsx');
+const checkout = () => import('./pages/Checkout.jsx'), orders = () => import('./pages/Orders.jsx'), delivery = LIVE ? () => import('./live/Delivery.jsx') : null, admin = LIVE ? () => import('./live/Admin.jsx') : () => import('./pages/Admin.jsx');
 const page = (load, name) => { const P = from(load, name); return <P />; };
+
+// Addresses that were used before 25 December 2026.
+const OldConfirmed = () => <Navigate to={`/order/success/${useParams().id}`} replace />;
 
 export default function App() { return ROUTES; }
 const ROUTES = (
@@ -40,7 +43,17 @@ const ROUTES = (
       <Route path="compare" element={page(shopping, 'Compare')} />
       <Route path="cart" element={page(shopping, 'Cart')} />
       <Route path="checkout" element={page(checkout, 'Checkout')} />
-      <Route path="order-confirmed/:id" element={page(checkout, 'Confirmed')} />
+      <Route path="checkout/address" element={page(checkout, 'Address')} />
+      <Route path="checkout/summary" element={page(checkout, 'Summary')} />
+      <Route path="checkout/payment" element={page(checkout, 'Payment')} />
+      <Route path="order/success/:orderId" element={page(checkout, 'Success')} />
+      <Route path="order-confirmed/:id" element={<OldConfirmed />} />
+      <Route path="payment/failed" element={page(checkout, 'PaymentFailed')} />
+      <Route path="payment/pending" element={page(checkout, 'PaymentPending')} />
+      <Route path="track-order/:orderId" element={page(orders, 'Track')} />
+      <Route path="orders/:id/cancel" element={page(orders, 'Cancel')} />
+      <Route path="orders/:id/return" element={page(orders, 'Return')} />
+      <Route path="orders/:id/refund" element={page(orders, 'Refund')} />
 
       <Route path="login" element={page(account, 'Login')} />
       <Route path="register" element={page(account, 'Login')} />
@@ -49,8 +62,8 @@ const ROUTES = (
         <Route index element={page(account, 'Profile')} />
         <Route path="vehicles" element={page(account, 'Vehicles')} />
         <Route path="addresses" element={page(account, 'Addresses')} />
-        <Route path="orders" element={page(account, 'Orders')} />
-        <Route path="orders/:id" element={page(account, 'OrderDetails')} />
+        <Route path="orders" element={page(orders, 'Orders')} />
+        <Route path="orders/:id" element={page(orders, 'OrderDetails')} />
         <Route path="shops" element={page(account, 'SavedShops')} />
         {LIVE && ['Returns', 'Payments', 'Bookings', 'Enquiries', 'Support'].map((n) => <Route key={n} path={n.toLowerCase()} element={page(account, n)} />)}
       </Route>
@@ -73,7 +86,14 @@ const ROUTES = (
         {LIVE && Object.entries({ returns: 'SellerReturns', bookings: 'SellerBookings', enquiries: 'SellerEnquiries', earnings: 'SellerEarnings', staff: 'Staff', papers: 'Papers' }).map(([path, n]) => <Route key={path} path={path} element={page(seller, n)} />)}
       </Route>
       <Route path="admin/:tab?/:id?" element={page(admin, 'default')} />
-      {LIVE && <Route path="delivery" element={page(() => import('./live/Delivery.jsx'), 'Delivery')} />}
+      {LIVE ? <Route path="delivery" element={page(delivery, 'DeliveryLayout')}>
+        <Route index element={<Navigate to="/delivery/dashboard" replace />} />
+        <Route path="dashboard" element={page(delivery, 'DeliveryHome')} />
+        <Route path="orders" element={page(delivery, 'DeliveryOrders')} />
+        <Route path="order/:id" element={page(delivery, 'DeliveryOrder')} />
+        <Route path="navigation" element={page(delivery, 'DeliveryNavigation')} />
+        <Route path="earnings" element={page(delivery, 'DeliveryEarnings')} />
+      </Route> : <Route path="delivery/*" element={page(info, 'DeliveryOff')} />}
 
       <Route path="about" element={page(info, 'About')} />
       <Route path="contact" element={page(info, 'Contact')} />

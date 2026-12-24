@@ -1,11 +1,10 @@
 // Two windows that open over any page: ask a shop about a part, and book a time at a workshop.
 import { useEffect, useState } from 'react';
 import { useStore } from '../context/Store.jsx';
-import { vehicleName } from '../services/fitment.js';
+import { plain, vehicleName } from '../services/fitment.js';
 import PhotoUpload from '../components/PhotoUpload.jsx';
 import { Dialog, Field, isPhone, Loading, need, Note, useForm } from '../components/ui.jsx';
 import { call } from './api.js';
-import { plain } from './LiveStore.jsx';
 import { rupee } from './parts.jsx';
 
 function NeedAccount({ what }) { const { setDialog, dialog } = useStore(); return <div className="stack"><p className="soft">Sign in so the {what} can answer you. This stays open for you.</p><button className="btn" onClick={() => { const back = dialog; setDialog({ name: 'login', reason: 'Sign in to continue.', then: back }); }}>Sign in</button></div>; }

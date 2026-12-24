@@ -58,7 +58,7 @@ export default function MapView({ center, zoom = 13, me, shops = [], selected, o
   useEffect(() => {
     const g = layers.current.over; g.clearLayers();
     if (me) { if (me.accuracy) L.circle(me, { radius: me.accuracy, color: '#1a66ff', weight: 1, fillOpacity: 0.1, interactive: false }).addTo(g); L.marker(me, { icon: L.divIcon({ className: '', html: '<span class="me" style="display:block"></span>', iconSize: [18, 18] }), title: 'Your location', interactive: false }).addTo(g); }
-    if (pin) { const k = L.marker(pin, { draggable: !!onPin, autoPan: true, title: 'Shop location. Drag to adjust', icon: L.divIcon({ className: '', html: `<span class="pin ours">${cog}</span>`, iconSize: [38, 38], iconAnchor: [19, 43] }) }).addTo(g); k.on('dragend', () => { const p = k.getLatLng(); quiet.current = true; call.current.onPin?.({ lat: p.lat, lng: p.lng }); }); }
+    if (pin) { const k = L.marker(pin, { draggable: !!onPin, autoPan: true, title: 'Chosen place. Drag to adjust', icon: L.divIcon({ className: '', html: `<span class="pin ours">${cog}</span>`, iconSize: [38, 38], iconAnchor: [19, 43] }) }).addTo(g); k.on('dragend', () => { const p = k.getLatLng(); quiet.current = true; call.current.onPin?.({ lat: p.lat, lng: p.lng }); }); }
     if (route) { const line = L.polyline(route.line, { color: '#1a66ff', weight: 5, opacity: 0.85 }).addTo(g); quiet.current = true; map.current.fitBounds(line.getBounds(), { padding: [40, 40] }); setTimeout(() => { quiet.current = false; }, 600); }
   }, [me, pin, route]); // eslint-disable-line
   const searchHere = () => { const b = map.current.getBounds(), c = map.current.getCenter(); setMoved(false); onArea({ lat: c.lat, lng: c.lng }, Math.min(50000, Math.max(1000, Math.round(c.distanceTo(b.getNorthEast()))))); };

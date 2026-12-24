@@ -1,17 +1,18 @@
-// Small pieces shared by the pages that talk to the marketplace server.
+// Small pieces shared by the pages that ask the marketplace server, or the demo store in its place (`server` in the store).
 import { useCallback, useEffect, useState } from 'react';
 import { useStore } from '../context/Store.jsx';
 import { vehicleName } from '../services/fitment.js';
 import { Dialog, Empty, Field, Loading, Note, need, useForm } from '../components/ui.jsx';
-import { call, onNews } from './api.js';
+import { onNews } from '../services/news.js';
+import { totalText } from '../services/text.js';
 
 // const { data, error, reload } = useLoad('/orders', ['order']) loads again when the server announces an 'order'.
 export function useLoad(path, kinds = '') {
-  const [s, set] = useState({});
-  const reload = useCallback(() => (path ? call('GET', path).then((data) => set({ data, path }), (error) => set((x) => (x.path === path ? { ...x, error } : { error, path }))) : Promise.resolve()), [path]);
+  const [s, set] = useState({}), { server } = useStore();
+  const reload = useCallback(() => (path ? server('GET', path).then((data) => set({ data, path }), (error) => set((x) => (x.path === path ? { ...x, error } : { error, path }))) : Promise.resolve()), [path, server]);
   useEffect(() => { reload(); }, [reload]);
   useEffect(() => { let t; const off = onNews((m) => { if (kinds.split(' ').includes(m.kind) || m.kind === 'again') { clearTimeout(t); t = setTimeout(reload, 300); } }); return () => { off(); clearTimeout(t); }; }, [reload, kinds]);
-  return { data: s.path === path ? s.data : undefined, error: s.path === path ? s.error : undefined, reload };
+  return { data: s.path === path ? s.data : undefined, error: s.path === path ? s.error : undefined, reload, show: (data) => set({ data, path }) };
 }
 export const Show = ({ of: { data, error, reload }, children, rows }) => (data !== undefined ? children(data) : error ? <Empty title="This did not load" action="Try again" onClick={reload}>{error.message}</Empty> : <Loading rows={rows} />);
 // A button that waits for the server and shows its answer.
@@ -33,10 +34,18 @@ export const Bars = ({ list }) => { const max = Math.max(...list.map((x) => x[1]
 export const forVehicle = (v) => (v ? vehicleName(v) : 'any vehicle');
 export const when = (t) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 export const rupee = (n) => (n == null ? '' : '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }));
-const TONE = { delivered: 'ok', completed: 'ok', confirmed: 'ok', approved: 'ok', processed: 'ok', paid: 'ok', captured: 'ok', collected: 'ok', answered: 'ok', cancelled: 'bad', declined: 'bad', rejected: 'bad', failed: 'bad', suspended: 'bad', placed: 'warn', requested: 'warn', payment_pending: 'warn', pending: 'warn', open: 'warn', return_requested: 'warn' };
+// A total in which some prices are still to be agreed by phone.
+export const owed = (n, open) => (open ? totalText(n, open) : rupee(n));
+// Opens a file from the server, like an invoice, as a download.
+export async function save(server, path, name) {
+  const blob = await server('GET', path), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const TONE = { delivered: 'ok', completed: 'ok', replaced: 'ok', confirmed: 'ok', approved: 'ok', processed: 'ok', paid: 'ok', captured: 'ok', collected: 'ok', answered: 'ok', cancelled: 'bad', declined: 'bad', rejected: 'bad', failed: 'bad', suspended: 'bad', placed: 'warn', requested: 'warn', payment_pending: 'warn', pending: 'warn', open: 'warn', return_requested: 'warn' };
 export const Status = ({ is, children }) => <span className={`tag ${TONE[is] || ''}`}>{children || is[0].toUpperCase() + is.slice(1).replaceAll('_', ' ')}</span>;
 // While the shop is not open for real orders, every page about money says so.
-export const TestNote = () => { const { site } = useStore(); return site.ordersOpen === false && <Note kind="warn">Test mode. Sparefixer is not open for real orders yet: nothing is delivered{site.online && site.paymentTest ? ' and Razorpay takes no real money' : ''}.</Note>; };
+export const TestNote = () => { const { site, live } = useStore(); if (!live) return <Note kind="warn">This is a demo shop. Orders are kept only in this browser: no one will call, no payment is taken and nothing is delivered.</Note>; return site.ordersOpen === false && <Note kind="warn">Test mode. Sparefixer is not open for real orders yet: nothing is delivered{site.online && site.paymentTest ? ' and Razorpay takes no real money' : ''}.</Note>; };
 
 // Two sides writing to each other: questions to a shop, and support.
 export function Talk({ messages, mine, names, onSend, closed, price }) {

@@ -1,8 +1,9 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { CircleAlert, CircleCheck, CircleX, GitCompareArrows, Heart, LockKeyhole } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { inr, productPath } from '../services/catalogue.js';
 import { canOrder, fitFor, priceFor, stockText, vehicleName } from '../services/fitment.js';
+import BuyButtons, { NoStock } from './BuyButtons.jsx';
 import { ProductPhoto } from './ui.jsx';
 
 // `model` is the model whose page the card is on, so it is the one named first.
@@ -40,27 +41,13 @@ export function Price({ product, vehicle, big }) {
   );
 }
 
-export function useBuyNow() {
-  const nav = useNavigate();
-  const { vehicle, setDialog, toast, bestOffer } = useStore();
-  return function buy(part, qty = 1, v = vehicle) {
-    const product = bestOffer?.(part) || part;
-    if (bestOffer && (v || product.universal) && !product.shopId) return setDialog({ name: 'ask', product, vehicle: v });
-    if (!v && !product.universal) return setDialog({ name: 'vehicle', then: (picked) => buy(part, qty, picked) });
-    const price = priceFor(product, v);
-    if (price.state === 'unlisted') return toast(`This part is not listed for your ${vehicleName(v)}.`);
-    if (!canOrder(product)) return toast('This part is out of stock.');
-    sessionStorage.setItem('sparefixer:buynow', JSON.stringify({ key: 'buynow', id: product.id, qty, vehicle: product.universal ? null : v }));
-    nav('/checkout?buy=now');
-  };
-}
 export function useCompare() {
   const { toggle, toast } = useStore();
   return (id) => { const r = toggle('compare', id, 4); toast(r === 'full' ? 'You can compare four parts at a time. Remove one first.' : r === 'added' ? 'Added to compare' : 'Removed from compare', r === 'removed' ? null : { label: 'Compare', to: '/compare' }); };
 }
 
 export default function ProductCard({ product: p, model }) {
-  const { vehicle, data, toggle, toast, addToCart, bestOffer } = useStore(), offer = bestOffer?.(p);
+  const { vehicle, data, toggle, toast, bestOffer } = useStore(), offer = bestOffer?.(p);
   const compare = useCompare();
   const saved = data.wishlist.includes(p.id), comparing = data.compare.includes(p.id);
   const price = priceFor(p, vehicle), to = productPath(p);
@@ -73,10 +60,10 @@ export default function ProductCard({ product: p, model }) {
       <Link to={to} className="tile-pic" tabIndex={-1} aria-hidden="true"><ProductPhoto product={p} /></Link>
       <div><h3><Link to={to}>{p.name}</Link></h3><p className="meta">{p.brand} <span className="code">{p.partNo}</span></p></div>
       <Fit product={p} vehicle={vehicle} model={model} />
-      <div className="buy"><Price product={p} vehicle={vehicle} />
-        {!canOrder(p) ? <span className="small faint">{stockText(p)}</span> : price.state === 'unlisted' ? <Link className="btn line sm" to={to}>View part</Link> : bestOffer && !offer ? <button className="btn line sm" onClick={() => addToCart(p)}>Ask for price</button> : <button className="btn sm" onClick={() => addToCart(p)}>Add to cart</button>}</div>
+      <div className="buy"><Price product={p} vehicle={vehicle} /></div>
       {!p.shop && offer && <p className="small soft">{price.state !== 'locked' && price.state !== 'unlisted' && `${inr(offer.price)} `}at {offer.shop.name}, {offer.shop.city}</p>}
       {p.shop && <p className="small soft">{stockText(p)} at {p.shop.name}, {p.shop.city}</p>}
+      <div className="card-buy">{!canOrder(p) ? <NoStock product={p} vehicle={vehicle} /> : price.state === 'unlisted' ? <Link className="btn line sm" to={to}>View part</Link> : <BuyButtons product={p} />}</div>
     </article>
   );
 }

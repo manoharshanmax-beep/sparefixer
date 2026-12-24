@@ -5,20 +5,27 @@ import { all, one, pool, tx, type Db, type Row } from '../db.ts';
 import type { Me } from '../middleware/auth.ts';
 import { redact } from '../middleware/route.ts';
 import { notFound, Problem } from '../utils/errors.ts';
+import { remember } from '../utils/cache.ts';
 import { inr, same } from '../utils/values.ts';
 import { commitStock, releaseStock, tellPlaced } from './checkout.ts';
 import { admins, notify } from './messages.ts';
+import { settings } from './settings.ts';
 import { addEvent, orderView, recompute } from './orders.ts';
 
-async function razorpay(method: string, path: string, body?: Row, headers: Record<string, string> = {}): Promise<Row> {
+async function razorpay(method: string, path: string, body?: Row, headers: Record<string, string> = {}, secret = env.RAZORPAY_KEY_SECRET!): Promise<Row> {
   let r: Response;
-  try { r = await fetch(`${env.RAZORPAY_API_URL}/v1/${path}`, { method, headers: { authorization: 'Basic ' + Buffer.from(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`).toString('base64'), 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(20000) }); }
+  try { r = await fetch(`${env.RAZORPAY_API_URL}/v1/${path}`, { method, headers: { authorization: 'Basic ' + Buffer.from(`${env.RAZORPAY_KEY_ID}:${secret}`).toString('base64'), 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(20000) }); }
   catch { throw new Problem('The payment service is not answering. Try again in a minute.', 503, 'payment_down'); }
   const data = (await r.json().catch(() => ({}))) as Row;
   if (!r.ok) { console.error(`Razorpay ${method} ${path}: ${r.status} ${data.error?.description || ''}`); throw Object.assign(new Problem('The payment service refused the request. Try again, or choose cash on delivery.', 502, 'payment_refused'), { reason: data.error?.description, status: r.status >= 500 ? 503 : 502 }); }
   return data;
 }
 
+// The ways to pay that are switched on in the Razorpay account, asked from Razorpay with the public key only.
+export const payMethods = async () => ((await settings()).online_payment_enabled && razorpayOn ? remember('razorpay:methods', 3600, async () => {
+  const m = await razorpay('GET', 'methods', undefined, {}, ''), some = (x: unknown) => (x && typeof x === 'object' ? Object.values(x).some(Boolean) : !!x);
+  return { upi: some(m.upi), card: some(m.card), netbanking: some(m.netbanking), wallet: some(m.wallet), wallets: m.wallet && typeof m.wallet === 'object' ? Object.keys(m.wallet).filter((k) => m.wallet[k]) : [], emi: some(m.emi), paylater: some(m.paylater) };
+}) : null);
 // What the browser needs to open Razorpay's window. Trying again reuses the same Razorpay order, so a customer cannot pay twice by mistake.
 export async function startPayment(orderId: string) {
   if (!razorpayOn) throw new Problem('Online payment is not switched on yet', 409, 'payment');
@@ -35,6 +42,36 @@ export async function payAgain(me: Me, ref: string) {
   const o = await one('select id from orders where ref = $1 and user_id = $2', [ref, me.id]);
   if (!o) throw notFound('That order');
   return startPayment(o.id);
+}
+// Where a payment stands. Asks Razorpay too, so a lost message does not leave the customer waiting.
+export async function paymentState(me: Me, ref: string) {
+  const read = () => one(`select o.id, o.ref, o.status, o.payment_method, o.total_paise, o.expires_at, p.provider_order_id, p.status as paid, p.error from orders o left join payments p on p.order_id = o.id and p.provider = 'razorpay' and p.provider_order_id is not null where o.ref = $1 and o.user_id = $2`, [ref, me.id]);
+  let o = await read();
+  if (!o) throw notFound('That order');
+  let going = false, failed = ''; // `going`: the bank is still working on one
+  if (o.status === 'payment_pending' && o.provider_order_id) {
+    const tries = ((await razorpay('GET', `orders/${o.provider_order_id}/payments`).catch(() => null))?.items || []) as Row[], good = tries.find((p) => p.status === 'captured' || p.status === 'authorized');
+    if (good) { await takePayment(good.id); o = (await read())!; } else { going = tries.some((p) => p.status === 'created'); failed = tries.find((p) => p.status === 'failed')?.error_description || (tries.some((p) => p.status === 'failed') ? 'The bank did not accept the payment' : ''); }
+  }
+  return { id: o.ref, status: o.status !== 'payment_pending' ? (o.status === 'cancelled' ? 'cancelled' : o.payment_method === 'cod' ? 'cash' : 'paid') : going ? 'pending' : o.paid === 'failed' || failed ? 'failed' : 'waiting', reason: o.status === 'payment_pending' ? o.error || failed : '', total: o.total_paise / 100, until: o.expires_at };
+}
+// “Pay in cash instead”, for an order that is still waiting for its online payment.
+export async function payInCash(me: Me, ref: string) {
+  if (!(await settings()).cod_enabled) throw new Problem('Cash on delivery is not offered right now', 409, 'payment');
+  if (['paid', 'cash'].includes((await paymentState(me, ref)).status)) return orderView(me, ref); // the money came after all, or it was pressed twice
+  await tx(async (db) => {
+    const o = await one('select * from orders where ref = $1 and user_id = $2 for update', [ref, me.id], db);
+    if (!o) throw notFound('That order');
+    if (o.status !== 'payment_pending') throw new Problem('The time to pay for this order is over. Place it again from your cart.', 409, 'not_pending');
+    await db.query(`update payments set status = 'cancelled' where order_id = $1 and provider = 'razorpay' and status in ('created', 'failed')`, [o.id]);
+    await db.query(`insert into payments (order_id, seller_order_id, provider, amount_paise, status, test_mode) select order_id, id, 'cod', total_paise, 'due', $2 from seller_orders where order_id = $1`, [o.id, o.is_test]);
+    await db.query(`update orders set payment_method = 'cod', status = 'placed', placed_at = now(), expires_at = null where id = $1`, [o.id]);
+    await db.query(`update seller_orders set status = 'placed' where order_id = $1`, [o.id]);
+    await commitStock(db, o.id);
+    await addEvent(db, o.id, null, 'placed', me.id, 'Changed to cash on delivery');
+    await tellPlaced(db, o.id);
+  });
+  return orderView(me, ref);
 }
 // The browser came back from Razorpay with a signed answer.
 export async function confirmPayment(me: Me, ref: string, d: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) {
@@ -80,8 +117,9 @@ export async function settle(p: Row) {
       await notify(db, [o.user_id], 'payment', `We received ${inr(p.amount)} for order ${o.ref}`, `/account/orders/${o.ref}`, { template: 'payment_received', data: { ref: o.ref, total: inr(p.amount) } });
       await tellPlaced(db, o.id);
     } else {
-      await refund(db, { ...pay, provider_payment_id: p.id }, null, p.amount, 'Paid after the order was closed');
-      await notify(db, [o.user_id], 'refund', `Order ${o.ref} was closed before your payment arrived, so ${inr(p.amount)} is on its way back`, `/account/orders/${o.ref}`, { template: 'refund', data: { ref: o.ref, text: `Your payment of ${inr(p.amount)} arrived after the order had closed and the part was gone. The full amount is being returned.` } });
+      const cash = o.payment_method === 'cod';
+      await refund(db, { ...pay, provider_payment_id: p.id }, null, p.amount, cash ? 'Paid online after choosing cash on delivery' : 'Paid after the order was closed');
+      await notify(db, [o.user_id], 'refund', cash ? `Order ${o.ref} is cash on delivery, so your online payment of ${inr(p.amount)} is on its way back` : `Order ${o.ref} was closed before your payment arrived, so ${inr(p.amount)} is on its way back`, `/account/orders/${o.ref}`, { template: 'refund', data: { ref: o.ref, text: cash ? `You chose cash on delivery, and an online payment of ${inr(p.amount)} arrived afterwards. The full amount is being returned.` : `Your payment of ${inr(p.amount)} arrived after the order had closed and the part was gone. The full amount is being returned.` } });
     }
   });
 }

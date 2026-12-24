@@ -84,7 +84,11 @@ That is all: customers then have real accounts, and sellers can use the mobile n
 | Product card, price and fit wording | `src/components/ProductCard.jsx` |
 | Fit and price rules | `src/services/fitment.js` |
 | Delivery area (PIN codes) | `src/data/delivery.js` |
-| Cart and checkout | `src/pages/Shopping.jsx` |
+| Cart, wishlist, compare | `src/pages/Shopping.jsx` |
+| “Add to cart” and “Buy now” | `src/components/BuyButtons.jsx` |
+| Address, summary, payment, confirmation | `src/pages/Checkout.jsx`, the address form in `src/components/AddressForm.jsx` |
+| My orders, tracking, cancel, return, refund | `src/pages/Orders.jsx` |
+| Demo orders (without the marketplace server) | `src/services/demo.js`, rules in `src/services/orders.js` |
 | Order steps and phone-confirmed prices | `src/services/orders.js`, shown in Admin, Orders |
 | Search | `src/services/search.js` |
 | Distance, GPS, map listings | `src/services/location.js` |

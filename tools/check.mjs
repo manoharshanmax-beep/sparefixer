@@ -5,7 +5,7 @@ import { canOrder, finishVehicle, fitFor, nextQuestion, orderable, priceFor } fr
 import { distance, findVehicle, searchParts } from '../src/services/search.js';
 import { parseCsv, toCsv, totalText } from '../src/services/text.js';
 import { delivers } from '../src/data/delivery.js';
-import { moved, orderTotal, STATUSES, withPrices } from '../src/services/orders.js';
+import { moved, orderJson, orderTotal, quote, STATUSES, withPrices } from '../src/services/orders.js';
 import { OSM } from '../src/services/osm.js';
 import { CATEGORIES, subOf } from '../src/data/categories.js';
 import { logoFile, TYPES } from '../src/data/types.js';
@@ -48,6 +48,15 @@ assert.equal(orderTotal(placed), '₹540 + 1 to confirm');
 assert.equal(orderTotal(agreed), '₹690');
 assert(moved(agreed, STATUSES[1]).log[0].status === 'Confirmed' && placed.lines[1].price === null);
 assert(['625001', '626203', '628501'].every(delivers) && !['600001', '625531', '', undefined].some(delivers));
+// The checkout of the demo store: a price that is not known stays open, and what cannot be bought says why.
+const stock = { a: { id: 'a', name: 'Pad', price: 500, universal: true, stock: 3, shopId: 's', sellerId: 'x', shop: { id: 's', name: 'Shop', pickup: true } }, b: { id: 'b', name: 'Plug', universal: true } };
+const shopStore = { data: { addresses: [{ id: 'in', pin: '625001' }, { id: 'out', pin: '600001' }] }, settings: { deliveryFee: '40' }, reviews: [], shopById: new Map([['s', stock.a.shop]]), lineOf: (l) => ({ ...l, product: stock[l.id], price: priceFor(stock[l.id] || {}, null) }) };
+const asked = (list, more) => quote(shopStore, { items: list.map(([offerId, qty]) => ({ offerId, qty, vehicle: null })), ...more });
+assert.deepEqual([asked([['a', 2], ['b', 1]]).total, asked([['a', 2], ['b', 1]]).open, asked([['a', 2]], { methods: { s: 'pickup' } }).total], [1040, 1, 1000]);
+assert.deepEqual([asked([['a', 4]]).lines[0].problem, asked([['gone', 1]]).lines[0].problem], ['Only 3 left', 'This part is no longer sold']);
+assert(asked([['a', 1]], { addressId: 'out' }).shops[0].problem && !asked([['a', 1]], { addressId: 'in' }).shops[0].problem);
+const saved = (status) => orderJson({ id: 'SF1', status, log: [{ status, at: 1 }], total: 540, fee: 40, lines: [{ name: 'Pad', qty: 1, price: 500, shopId: 's' }, { name: 'Plug', qty: 1, price: null }] }, shopStore);
+assert.deepEqual([saved('Packed').parts.length, saved('Packed').open, saved('Packed').parts[0].canCancel, saved('Shipped').parts[0].canCancel, saved('Out for delivery').status], [2, 1, true, false, 'out_for_delivery']);
 assert(canOrder({ stock: null }) && !canOrder({ stock: 0 }) && !canOrder({ stock: 5, paused: true }));
 
 // Catalogue integrity.

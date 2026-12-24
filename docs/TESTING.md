@@ -1,14 +1,14 @@
 # Tests
 
-All results are from 24 December 2026, on test data that was thrown away afterwards.
+Results are from 24 and 25 December 2026, on test data that was thrown away afterwards.
 
 | What | How | Result |
 |---|---|---|
-| Server | `npm test` in `backend/`: 53 tests on a real PostgreSQL 16 with PostGIS, as a database user without special rights | 53 of 53 pass |
+| Server | `npm test` in `backend/`: 70 tests on a real PostgreSQL 16 with PostGIS, as a database user without special rights | 70 of 70 pass |
 | Whole journeys | Real Chrome browsers for customer, seller, delivery partner and admin at the same time, on phone (390), tablet (768) and desktop (1366) | all pass |
 | Every page of the marketplace | Opened as guest, customer, seller, mechanic, delivery partner and admin at 360, 390, 768, 1024 and 1920 pixels: errors, broken pictures, things that stick out, buttons without a name | no problems |
-| Today’s website without the server | Its earlier tests: 79 steps on phone and desktop, buying, the admin, SMS, every page at 360, 1024 and 1920 | all pass, nothing changed |
-| Speed | 40 visitors at once for 20 seconds, on the test computer | 2,935 answers, no errors, middle 40 to 90 ms, slowest 5% under 0.21 s |
+| Today’s website without the server (demo orders) | 79 steps on phone and desktop. The whole purchase, 66 steps, at 390, 768, 1366 and 1920. The admin, SMS, every page at 360, 1024 and 1920 | all pass |
+| Speed (24 December) | 40 visitors at once for 20 seconds, on the test computer | 2,935 answers, no errors, middle 40 to 90 ms, slowest 5% under 0.21 s |
 | `npm run local` | Fresh start, restart, sign-up, shop, approval, order | passes on Linux. Not tried on Windows |
 
 ## The 22 scenarios
@@ -38,6 +38,23 @@ All results are from 24 December 2026, on test data that was thrown away afterwa
 | 21 | Phone, tablet, desktop | browser |
 | 22 | Design and animations | today’s tests, and the same component files are used |
 
+## Buying, step by step
+
+| Step | What was checked |
+|---|---|
+| Buttons | Every product card on the homepage, all products, search, categories, compatible parts, wishlist and product page has both buttons, and nothing overlaps. Compare and shop pages too |
+| Add to cart | Counter, tick and message. The other device shows it at once. Choosing single lines, all lines, moving to the wishlist, coupon, delivery and GST |
+| Buy now | Vehicle question, choice of shop when several sell it, sign-in, then the address. The cart stays as it was |
+| Sign-in | Closing the window goes back and it does not open again. After signing in the checkout goes on, with the same part, shop and quantity |
+| Address | GPS, map pin, town and state from the PIN code, missing fields, a PIN code outside the area, edit, default, delete |
+| Summary | Quantity, removing, delivery or pickup, a price that changes while the customer looks, an unknown coupon, back and reload |
+| Payment | Only the ways the Razorpay account has. Window closed, bank refuses with its reason, another way to pay, changed to cash, connection lost right after paying. Always one order. Pressing twice, and five times at once, makes one order |
+| After | Success page only when the money is confirmed or it is cash. Only the bought lines leave the cart, and with online payment only once it is paid |
+| Tracking | Seven steps with their real times, live. Position, road and minutes only while a partner is on the way. Deleted after delivery |
+| Cancel, return | Reason needed. One shop’s part of an order alone. Photos. Pickup details. Replacement from stock, or the money when none is left, once |
+| Seller, partner | Accept with the stock left, delivery date, invoice, choosing a partner, the partner’s own pages, handover code, proof photo, earnings |
+| Other people | Another customer sees none of these pages, also not directly in the database |
+
 ## What stood in for the real thing
 
 Razorpay, Resend, the SMS service and the route service were played by small programs on the test computer that check keys and signatures the way the documentation describes. Sign-in ran on Supabase’s own small server (`@supabase/lite`).
@@ -48,6 +65,7 @@ Razorpay, Resend, the SMS service and the route service were played by small pro
 - a payment in Razorpay’s real test window, and its real webhook
 - a real email, a real SMS, Google sign-in
 - push messages (Firebase) and Shiprocket: written from their documentation, never run
+- the PIN code lookup and the address for a map pin (OpenStreetMap) with real answers. The tests used answers in the same format. When it knows nothing, the fields are typed as before
 - map pictures and address search inside the test computer, which has no access to them. They are the same as on today’s website
 - Windows, Safari, and a real phone in someone’s hand
 - many visitors at once over days
@@ -70,6 +88,8 @@ With your own test server and Razorpay test keys:
 - The site loads the whole catalogue at once. That is fine to about 10,000 parts.
 - Delivery areas are by the customer’s PIN code, the same for all shops. A shop far away can still deliver there. Each shop can switch delivery off.
 - Money for sellers is worked out and recorded, but you pay it by bank or UPI and write the reference. Razorpay Route (automatic payouts) is not connected.
+- The delivery date is what the shop says: its usual number of days (Shop form), or a date for one order. Without either, the customer reads that the shop gives it later.
+- The minutes on the tracking map are the road time from the partner’s last position. Traffic is not counted.
 - An order for two shops is one payment and one refund for each shop’s part.
 - Shop owners’ passwords cannot be moved from today’s website.
 - The privacy, terms, shipping and returns pages are drafts with the points you still have to decide.

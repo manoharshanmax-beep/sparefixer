@@ -1,7 +1,7 @@
 // Delivery partners: taking a delivery, showing where they are while it is on the way, and handing it over.
 import { env } from '../config.ts';
 import { all, one, pool, tx, type Row } from '../db.ts';
-import type { Me } from '../middleware/auth.ts';
+import { needShop, type Me } from '../middleware/auth.ts';
 import { remember } from '../utils/cache.ts';
 import { forbidden, notFound, Problem } from '../utils/errors.ts';
 import { rupees } from '../utils/values.ts';
@@ -29,14 +29,14 @@ async function needPartner(me: Me) { const p = await partner(me.id); if (p?.stat
 export async function setAvailable(me: Me, available: boolean) { await needPartner(me); await pool.query('update delivery_partners set available = $2 where user_id = $1', [me.id, available]); return partner(me.id); }
 
 const JOB = `select sh.id, sh.status, sh.fee_paise, sh.note, sh.assigned_at, sh.delivered_at, so.id as so_id, so.ref, so.status as order_status, so.total_paise, o.ref as order_ref, o.payment_method, o.address, o.phone, s.name as shop, s.phone as shop_phone, l.address as shop_address, l.landmark as shop_landmark, l.city as shop_city, l.pin as shop_pin, st_y(l.location::geometry) as shop_lat, st_x(l.location::geometry) as shop_lng,
-    (select st_y(a.location::geometry) from addresses a where a.user_id = o.user_id and a.pin = o.address->>'pin' and a.line = o.address->>'line' and a.location is not null limit 1) as lat, (select st_x(a.location::geometry) from addresses a where a.user_id = o.user_id and a.pin = o.address->>'pin' and a.line = o.address->>'line' and a.location is not null limit 1) as lng,
+    (o.address->'point'->>'lat')::float8 as lat, (o.address->'point'->>'lng')::float8 as lng, so.expected_on::text as expected,
     (select string_agg(qty || ' × ' || name, ', ' order by name) from order_items where seller_order_id = so.id) as items, sh.partner_id
   from shipments sh join seller_orders so on so.id = sh.seller_order_id join orders o on o.id = so.order_id join shops s on s.id = so.shop_id join shop_locations l on l.shop_id = s.id`;
 // The customer's address and number are shown only while the partner is working on the delivery.
 const jobJson = (r: Row) => {
   const open = ['accepted', 'picked_up', 'out_for_delivery'].includes(r.status);
-  return { id: r.id, ref: r.ref, status: r.status, items: r.items, fee: rupees(r.fee_paise), note: r.note, collect: r.payment_method === 'cod' ? rupees(r.total_paise) : null, at: r.assigned_at, deliveredAt: r.delivered_at, shop: { name: r.shop, phone: r.shop_phone, address: [r.shop_address, r.shop_landmark, r.shop_city, r.shop_pin].filter(Boolean).join(', '), point: { lat: r.shop_lat, lng: r.shop_lng } },
-    to: { area: `${r.address.city} ${r.address.pin}`, ...(open && { name: r.address.name, phone: r.phone, address: [r.address.line, r.address.landmark, r.address.city, r.address.pin].filter(Boolean).join(', '), point: r.lat ? { lat: r.lat, lng: r.lng } : null }) } };
+  return { id: r.id, ref: r.ref, status: r.status, items: r.items, fee: rupees(r.fee_paise), note: r.note, collect: r.payment_method === 'cod' ? rupees(r.total_paise) : null, at: r.assigned_at, deliveredAt: r.delivered_at, expected: r.expected, shop: { name: r.shop, phone: r.shop_phone, address: [r.shop_address, r.shop_landmark, r.shop_city, r.shop_pin].filter(Boolean).join(', '), point: { lat: r.shop_lat, lng: r.shop_lng } },
+    to: { area: `${r.address.city} ${r.address.pin}`, ...(open && { name: r.address.name, phone: r.phone, altPhone: r.address.altPhone || '', address: [r.address.line, r.address.landmark, r.address.city, r.address.pin].filter(Boolean).join(', '), point: r.lat ? { lat: r.lat, lng: r.lng } : null }) } };
 };
 export async function myDeliveries(me: Me) {
   await needPartner(me);
@@ -46,6 +46,14 @@ export async function myDeliveries(me: Me) {
   ]);
   const jobs = mine.map(jobJson), done = ['delivered', 'cancelled', 'failed'];
   return { partner: await partner(me.id), open: jobs.filter((j) => !done.includes(j.status)), done: jobs.filter((j) => done.includes(j.status)), waiting: waiting.map(jobJson), earnings: { deliveries: sums!.n, total: rupees(sums!.earned), today: rupees(sums!.today), cashCollected: rupees(sums!.cash) } };
+}
+// A shop can choose who brings its parcel, from the partners who are working now.
+export async function partnersFor(me: Me, shopId: string) { await needShop(me, shopId, 'orders', 'orders'); return all(`select d.user_id as id, d.name, d.vehicle_kind as "vehicleKind", d.city, (select count(*)::int from shipments s where s.partner_id = d.user_id and s.status in ('assigned', 'accepted', 'picked_up', 'out_for_delivery')) as open from delivery_partners d where d.status = 'approved' and d.available order by d.city, d.name limit 200`); }
+export async function assignForShop(me: Me, ref: string, partnerId: string) {
+  const so = await one('select shop_id from seller_orders where ref = $1', [ref]);
+  if (!so) throw notFound('That order');
+  await needShop(me, so.shop_id, 'orders', 'orders');
+  await assign(ref, partnerId);
 }
 export async function assign(shipmentRef: string, partnerId: string) {
   await tx(async (db) => {

@@ -6,7 +6,7 @@ The state of the website on 24 December 2026, before the marketplace server, and
 
 The whole design: pages, colours, both themes, header, footer, cards, buttons, the exploded wheel, the see-through car, the 3D parts, the vehicle steps and the page transitions. Also the catalogue (1,055 part numbers with sources), the vehicle list (1,218 models), the search and fit rules, the map with public listings, and the small Cloudflare server in `worker/`.
 
-Without `VITE_API_URL` the website is built exactly as before. Its old tests still pass (see [TESTING.md](TESTING.md)).
+Without `VITE_API_URL` the website works without the server, with demo orders. Its tests are in [TESTING.md](TESTING.md).
 
 ## What was a demo
 
@@ -16,6 +16,7 @@ Without `VITE_API_URL` the website is built exactly as before. Its old tests sti
 | Cart, wishlist, garage, addresses, history in `localStorage` | In the account. A guest’s things stay in the browser and move over at sign-in |
 | Orders were saved in the browser and nobody got them | Orders in the database, one part for each shop, seen by the seller at once |
 | No payment | Razorpay, in test mode until you approve live keys, and cash on delivery |
+| One page for checkout | Address, summary, payment and confirmation, each with its own page. The checkout is kept in the database (`checkout_sessions`) and becomes one order at most |
 | Order steps were pressed by the same visitor | Seller, delivery partner and customer each do their own part |
 | Reviews without a purchase | Only after delivery, or after finished work |
 | Visit requests to a mechanic were a message | Bookings with real free times. Two people cannot take the same bay |
@@ -35,6 +36,12 @@ These two are in today’s website as well. The fix is in this project and reach
 2. **Search.** Part names were read as vehicles: “air filter” as the Citroen Aircross, “brake disc” as the Land Rover Discovery, “starter motor” as Force Motors. Fixed in `src/services/search.js`.
 
 Smaller ones: a rare error when leaving the homepage while the wheel was moving, and two part names with an unreadable character from the maker’s PDF.
+
+## Where each thing is kept
+
+Carts `carts`, `cart_items`. Customers `profiles`. Addresses `addresses`. Products `products`. Sellers `sellers`, `shops`. Inventory `shop_inventory`, `stock_reservations`. Checkout `checkout_sessions`. Orders `orders`, `seller_orders`, `order_items`, `order_events`. Money `payments`, `payment_events`, `transactions`, `refunds`, `invoices`. Delivery `shipments`, `delivery_partners`, `delivery_tracking`. Also `coupons`, `returns`, `reviews`, `notifications`.
+
+A cancellation is not a table of its own: `seller_orders` holds who cancelled and why, and `order_events` when. That way one shop’s part can be cancelled and the rest goes on.
 
 ## How it is built
 
@@ -56,7 +63,8 @@ Browser (React, the same website)
 
 | Folder | What is in it |
 |---|---|
-| `src/live/` | The pages that talk to the server: sign-in, checkout, account, seller, delivery, admin |
+| `src/pages/Checkout.jsx`, `src/pages/Orders.jsx` | Buying, orders, tracking, cancelling, returns and refunds, the same pages for both websites. With the server they ask the server. Without it `src/services/demo.js` answers in the same form, cash on delivery only, and says that it is a demo |
+| `src/live/` | The pages that need the server: sign-in, account, seller, delivery, admin |
 | `backend/src/routes/` | The addresses of the API, with what each accepts and who may call it |
 | `backend/src/services/` | The work itself: checkout, payments, orders, delivery, shops, search |
 | `backend/src/jobs/` | What happens by itself: emails, unpaid orders, refunds, cleaning up |
