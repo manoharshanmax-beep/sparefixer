@@ -36,6 +36,7 @@ Location only works on HTTPS or on localhost.
 | Fit and price rules | `src/services/fitment.js` |
 | Delivery area (PIN codes) | `src/data/delivery.js` |
 | Cart and checkout | `src/pages/Shopping.jsx` |
+| Order steps and phone-confirmed prices | `src/services/orders.js`, shown in Admin, Orders |
 | Search | `src/services/search.js` |
 | Distance, GPS, map listings | `src/services/location.js` |
 | Policy, FAQ, contact text | `src/pages/Info.jsx` |

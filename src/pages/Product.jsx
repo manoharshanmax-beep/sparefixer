@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ExternalLink, Flag, GitCompareArrows, Heart } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
-import { AREA } from '../data/delivery.js';
+import { AREA, delivers } from '../data/delivery.js';
+import { load, save } from '../services/storage.js';
 import { categoryOf } from '../data/categories.js';
 import { partTypeByName } from '../data/partTypes.js';
 import { inr, productPath, samePart } from '../services/catalogue.js';
@@ -27,6 +28,14 @@ export default function Product() {
     return <NotFound title="We could not find that part" text="It may have been removed by the seller." to="/products" action="Browse all products" />;
   }
   return <Detail key={p.id} p={p} s={s} />;
+}
+
+// The PIN code is remembered and filled in at checkout.
+function PinCheck() {
+  const [pin, setPin] = useState(() => load('pin', '')), full = pin.length === 6;
+  const type = (e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 6); setPin(v); if (v.length === 6) save('pin', v); };
+  return <div className="stack-s"><label className="row-s">Deliver to<input className="input" style={{ width: 130 }} inputMode="numeric" autoComplete="postal-code" placeholder="PIN code" aria-label="PIN code" value={pin} onChange={type} /></label>
+    <p className="small soft measure" role="status">{!full ? `Cash on delivery in the ${AREA} area.` : delivers(pin) ? <b>{pin} is in our delivery area. Pay cash on delivery.</b> : <><b>We do not deliver to {pin} yet.</b> <Link className="link" to="/shops">Find a parts shop near you</Link></>} The price is confirmed by phone before anything is sent.</p></div>;
 }
 
 function Detail({ p, s }) {
@@ -64,9 +73,9 @@ function Detail({ p, s }) {
             <Price product={p} vehicle={vehicle} big />
             {price.state === 'mrp' && <p className="small soft measure">This is the MRP printed in the maker’s list. {['Bosch', 'SKF'].includes(p.brand) ? 'The list is from an earlier year, so the current MRP may differ.' : 'Confirm it on the box.'}</p>}
             <p>{stockText(p)}</p>
-            {sellable ? <div className="row buy-row"><Qty value={qty} max={p.stock ?? 99} onChange={setQty} /><button className="btn line" onClick={() => addToCart(p, qty)}>Add to cart</button><button className="btn" onClick={() => buy(p, qty)}>Buy now</button></div>
+            {sellable ? <div className="row buy-row"><Qty value={qty} max={p.stock ?? 99} onChange={setQty} /><div className="buy-bar"><button className="btn line" onClick={() => addToCart(p, qty)}>Add to cart</button><button className="btn" onClick={() => buy(p, qty)}>Buy now</button></div></div>
               : <div className="row"><Link className="btn" to={`/shops?need=${encodeURIComponent(`${p.brand} ${p.partNo}`)}`}>Find shops near me</Link>{price.state === 'unlisted' && t && <Link className="btn line" to={`/part/${t.id}`}>{t.name} for my {vehicle.model}</Link>}</div>}
-            {sellable && <p className="small soft measure">Cash on delivery in the {AREA} area. The price is confirmed by phone before anything is sent.</p>}
+            {sellable && <PinCheck />}
             <div className="row" style={{ gap: 4, marginLeft: -10 }}><button className="btn quiet sm" aria-pressed={saved} onClick={() => toast(toggle('wishlist', p.id) === 'added' ? 'Saved to wishlist' : 'Removed from wishlist')}><Heart size={17} fill={saved ? 'currentColor' : 'none'} />{saved ? 'Saved' : 'Save to wishlist'}</button><button className="btn quiet sm" onClick={() => compare(p.id)}><GitCompareArrows size={17} />{data.compare.includes(p.id) ? 'Remove from compare' : 'Compare'}</button><button className="btn quiet sm" onClick={() => setReport(true)}><Flag size={17} />Report</button></div>
             <div className="sheet stack-s"><h3>Sold by</h3>{shop ? <><p><Link className="link" to={`/shops/${shop.slug}`}>{shop.name}</Link>, {shop.city}{place && `, ${distanceText(metres(place, shop.point))} straight line`}</p><p className="row small"><a className="link" href={directionsUrl(shop.point)} target="_blank" rel="noopener noreferrer">Get directions</a><a className="link" href={`tel:${shop.phone}`}>Call shop</a></p></> : <p className="soft">No shop has listed this part yet. Demo orders for it are kept by Sparefixer.</p>}</div>
           </div>

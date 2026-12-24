@@ -13,7 +13,7 @@ import { addressText } from '../components/AddressForm.jsx';
 import FitEditor from '../components/FitEditor.jsx';
 import PhotoUpload from '../components/PhotoUpload.jsx';
 import { Confirm, Empty, Field, Loading, need, Note, priceOk, ProductPhoto, ShopScene, Stars, useForm, useSeo } from '../components/ui.jsx';
-import { STATUSES } from './Account.jsx';
+import { STATUSES } from '../services/orders.js';
 import NotFound from './NotFound.jsx';
 
 export function Sell() {
@@ -188,8 +188,7 @@ function StockRow({ p }) {
 }
 
 function OrderList({ orders }) {
-  const { account, shop } = useSeller(), { put, cancelOrder, notify, toast } = useStore();
-  const move = async (o, status) => { if (status === 'Cancelled') await cancelOrder(o); else await put('orders', { ...o, status, log: [...o.log, { status, at: Date.now() }] }); await notify(o.accountId, `Demo order ${o.id} is now ${status.toLowerCase()}`, `/account/orders/${o.id}`); toast(`Order marked ${status.toLowerCase()}`); };
+  const { account, shop } = useSeller(), { moveOrder: move } = useStore();
   return <div className="rows">{orders.map((o) => { const next = STATUSES[STATUSES.indexOf(o.status) + 1]; return <div key={o.id} className="stack-s" style={{ paddingBlock: 16 }}><div className="between"><span><b className="code">{o.id}</b> <span className="small soft">{dateText(o.at)}, {o.customer}</span></span><span className="row"><span className="tag">{o.status}</span><b className="num">{inr(lineTotal(o, account.id, shop?.id))}</b></span></div>{o.lines.filter((l) => l.sellerId === account.id && (!shop || l.shopId === shop.id)).map((l) => <p key={l.productId}>{l.qty} × {l.name} <span className="code soft">{l.partNo}</span> <span className="small soft">for {l.vehicle}</span></p>)}<p className="small soft">Deliver to {o.address.name}, {addressText(o.address)}, {o.address.phone}</p>{next && o.status !== 'Cancelled' && <div className="row"><button className="btn sm" onClick={() => move(o, next)}>Mark {next.toLowerCase()}</button>{o.status === 'Placed' && <button className="btn line sm" onClick={() => move(o, 'Cancelled')}>Decline order</button>}</div>}</div>; })}</div>;
 }
 export function SellerOrders() { const { orders } = useSeller(); useSeo('Seller orders', '', { index: false }); return <div className="stack"><div><h1>Orders</h1><p className="soft">Demo orders placed in this browser for the selected shop.</p></div>{orders.length ? <div className="sheet" style={{ paddingBlock: 4 }}><OrderList orders={orders} /></div> : <Empty title="No orders yet">When a demo customer orders one of your parts, it will appear here.</Empty>}</div>; }

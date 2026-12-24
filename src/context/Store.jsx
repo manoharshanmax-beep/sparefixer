@@ -7,6 +7,7 @@ import { loadParts, useData } from '../services/catalogue.js';
 import { categoryOf, subOf } from '../data/categories.js';
 import { partTypeByName } from '../data/partTypes.js';
 import { fitFor, priceFor, vehicleName } from '../services/fitment.js';
+import { moved } from '../services/orders.js';
 
 const Store = createContext(null);
 export const useStore = () => useContext(Store);
@@ -128,12 +129,18 @@ export function StoreProvider({ children }) {
 
   // Cancelling puts seller stock back.
   const cancelOrder = useCallback(async (order) => {
-    await put('orders', { ...order, status: 'Cancelled', log: [...order.log, { status: 'Cancelled', at: Date.now() }] });
+    await put('orders', moved(order, 'Cancelled'));
     for (const l of order.lines) {
       const item = shared.products.find((p) => p.id === l.productId);
       if (item?.stock != null) await put('products', { ...item, stock: item.stock + l.qty });
     }
   }, [put, shared.products]);
+  // Sellers and the admin move orders along. The customer is told each time.
+  const moveOrder = useCallback(async (order, status) => {
+    await (status === 'Cancelled' ? cancelOrder(order) : put('orders', moved(order, status)));
+    await notify(order.accountId, `Demo order ${order.id} is now ${status.toLowerCase()}`, `/account/orders/${order.id}`);
+    toast(`Order marked ${status.toLowerCase()}`);
+  }, [cancelOrder, notify, put, toast]);
 
   // ---- Demo accounts. No passwords are asked for or stored. ----
   const signIn = useCallback((acc) => {
@@ -174,7 +181,7 @@ export function StoreProvider({ children }) {
 
   const value = {
     ready, catalogue, ...shared, products, published, productById, shopById, visibleShops, edits, put, drop, notify,
-    accounts, account, accountId, data, vehicle, update, ...actions, addToCart, lineOf, cancelOrder,
+    accounts, account, accountId, data, vehicle, update, ...actions, addToCart, lineOf, cancelOrder, moveOrder,
     signIn, register, signOut, editAccount, removeAccount, place, setPlace, settings, setSettings, theme, setTheme, toast, toasts, dialog, setDialog,
   };
   return <Store.Provider value={value}>{children}</Store.Provider>;

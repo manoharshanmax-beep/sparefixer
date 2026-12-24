@@ -5,21 +5,23 @@ import { CATEGORIES, categoryOf } from '../data/categories.js';
 import { logoFile, TYPES, typeOf } from '../data/types.js';
 import { addModel, inr, loadVehicles, normPart, productPath, useData } from '../services/catalogue.js';
 import { newId } from '../services/storage.js';
-import { dateText, download, inSentence, plural, toCsv } from '../services/text.js';
+import { orderTotal, STATUSES, withPrices } from '../services/orders.js';
+import { cost, dateText, download, inSentence, plural, toCsv } from '../services/text.js';
+import { addressText } from '../components/AddressForm.jsx';
 import { DemoNote, isSeller, ROLES } from '../components/LoginDialog.jsx';
 import { kindLabel } from '../components/Shops.jsx';
 import PhotoUpload from '../components/PhotoUpload.jsx';
 import { Confirm, Dialog, Empty, Field, Loading, MakeLogo, need, Note, priceOk, ProductPhoto, useForm, useSeo } from '../components/ui.jsx';
 import NotFound from './NotFound.jsx';
 
-const TABS = { overview: ['Overview', Overview], users: ['Customers', Users], sellers: ['Sellers', Sellers], shops: ['Shops', Shops], products: ['Products', Products], vehicles: ['Vehicles', Vehicles], makers: ['Manufacturers', Makers], categories: ['Categories', Categories], images: ['Images', Images], reports: ['Reports', Reports], catalogue: ['Import and export', Transfer], settings: ['Website settings', Settings] };
+const TABS = { overview: ['Overview', Overview], orders: ['Orders', Orders], users: ['Customers', Users], sellers: ['Sellers', Sellers], shops: ['Shops', Shops], products: ['Products', Products], vehicles: ['Vehicles', Vehicles], makers: ['Manufacturers', Makers], categories: ['Categories', Categories], images: ['Images', Images], reports: ['Reports', Reports], catalogue: ['Import and export', Transfer], settings: ['Website settings', Settings] };
 export default function Admin() {
-  const { tab = 'overview' } = useParams(), { account, accounts, register, signIn, ready } = useStore();
+  const { tab = 'overview' } = useParams(), { account, accounts, register, signIn, ready, orders } = useStore(), fresh = orders.filter((o) => o.status === 'Placed').length;
   useSeo('Admin dashboard', '', { index: false });
   if (account?.role !== 'admin') return <div className="wrap page"><div className="sheet stack" style={{ maxWidth: 560 }}><h1>Admin demo</h1><p className="soft">Manage the shops, products and accounts stored in this browser. This is a preview of the admin area, not a secure login. Real access control needs the backend.</p><DemoNote /><button className="btn" onClick={() => { const a = accounts.find((x) => x.role === 'admin'); if (a) signIn(a); else register({ name: 'Demo admin', email: 'admin@demo.sparefixer.com', role: 'admin' }); }}>Open as demo admin</button></div></div>;
   if (!TABS[tab]) return <NotFound to="/admin" action="Admin overview" />;
   const View = TABS[tab][1];
-  return <div className="wrap page"><div className="dash"><nav className="dash-nav" aria-label="Admin">{Object.entries(TABS).map(([id, [label]]) => <NavLink key={id} to={id === 'overview' ? '/admin' : `/admin/${id}`} end>{label}</NavLink>)}</nav><div className="stack"><h1>{TABS[tab][0]}</h1>{ready ? <View /> : <Loading />}</div></div></div>;
+  return <div className="wrap page"><div className="dash"><nav className="dash-nav" aria-label="Admin">{Object.entries(TABS).map(([id, [label]]) => <NavLink key={id} to={id === 'overview' ? '/admin' : `/admin/${id}`} end>{label}{id === 'orders' && fresh > 0 && <span className="tag warn">{fresh} new</span>}</NavLink>)}</nav><div className="stack"><h1>{TABS[tab][0]}</h1>{ready ? <View /> : <Loading />}</div></div></div>;
 }
 const Table = ({ head, children }) => <div className="sheet scroll-x" style={{ padding: 8 }}><table className="table"><thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
 const Find = ({ q, setQ, label }) => <input className="input" type="search" style={{ maxWidth: 320 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder={label} aria-label={label} />;
@@ -29,6 +31,28 @@ function Overview() {
   const by = CATEGORIES.map((c) => [c.name, published.filter((p) => p.cat === c.id).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
   return <><p className="soft">Counted from this browser’s demo data and the bundled catalogue.</p><div className="stats"><div><b>{accounts.filter((a) => a.role === 'customer').length}</b>Customers</div><div><b>{accounts.filter(isSeller).length}</b>Sellers</div><div><b>{shops.length}</b>Shops</div><div><b>{published.length}</b>Published products</div><div><b>{orders.length}</b>Demo orders</div><div><b>{reports.length}</b>Open reports</div></div>
     <Note kind="warn">{plural(products.filter((p) => !p.img && !p.photos?.length).length, 'part')} still use our picture of the part type instead of a real photo. <Link className="link" to="/admin/images">See what is missing</Link></Note><section className="sheet stack"><h2>Published products by category</h2><div className="bars">{by.map(([k, n]) => <div key={k}><span>{k}</span><i style={{ width: `${(n / by[0][1]) * 100}%` }} /><span className="num">{n}</span></div>)}</div></section></>;
+}
+function Orders() {
+  const { orders } = useStore();
+  if (!orders.length) return <Empty title="No orders yet" action="Browse parts" to="/products">Place an order as a customer and it will appear here.</Empty>;
+  return <><p className="soft measure">Call the customer, agree the price, then confirm the order. These are demo orders from this browser only.</p>{[...orders].sort((a, b) => b.at - a.at).map((o) => <OrderCard key={o.id} o={o} />)}</>;
+}
+function OrderCard({ o }) {
+  const { moveOrder } = useStore(), [prices, setPrices] = useState(() => o.lines.map((l) => l.price || '')), [problem, setProblem] = useState('');
+  const fresh = o.status === 'Placed', next = STATUSES[STATUSES.indexOf(o.status) + 1];
+  const go = () => {
+    if (!fresh) return moveOrder(o, next);
+    if (!prices.every((p) => +p > 0 && +p < 1e7)) return setProblem('Enter a price above zero for every part.');
+    moveOrder(withPrices(o, prices), next);
+  };
+  return (
+    <section className="sheet stack-s"><div className="between"><span><b className="code">{o.id}</b> <span className="small soft">{dateText(o.at)}</span></span><span className="row"><span className="tag">{o.status}</span><b className="num">{orderTotal(o)}</b></span></div>
+      <p>{o.address.name}, <a className="link" href={`tel:${o.address.phone}`}>{o.address.phone}</a><br /><span className="small soft">{addressText(o.address)}</span></p>
+      <div className="rows">{o.lines.map((l, i) => <div key={l.productId + l.vehicle} className="between" style={{ paddingBlock: 10 }}><span>{l.qty} × {l.name} <span className="code soft">{l.partNo}</span><br /><span className="small soft">{l.brand}, for {l.vehicle}. {l.shop}</span></span>
+        {fresh ? <label className="row-s small">Price each (₹)<input className="input" style={{ width: 110 }} inputMode="decimal" value={prices[i]} onChange={(e) => { setPrices(prices.map((p, j) => (j === i ? e.target.value.trim() : p))); setProblem(''); }} aria-label={`Price of ${l.name}`} /></label> : <span className="num">{cost(l.price * l.qty)}</span>}</div>)}</div>
+      {problem && <Note kind="bad">{problem}</Note>}
+      {next && <div className="row"><button className="btn sm" onClick={go}>{fresh ? 'Confirm order' : `Mark ${next.toLowerCase()}`}</button>{fresh && <button className="btn line sm" onClick={() => moveOrder(o, 'Cancelled')}>Decline order</button>}</div>}</section>
+  );
 }
 function AccountTable({ list, empty }) {
   const { shops, orders, removeAccount, account, toast } = useStore(), [ask, setAsk] = useState(null);

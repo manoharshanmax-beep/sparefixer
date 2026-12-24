@@ -4,7 +4,8 @@ import { Trash2 } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { inr, productPath } from '../services/catalogue.js';
 import { canOrder, fitFor, orderable, stockText, vehicleName } from '../services/fitment.js';
-import { newId } from '../services/storage.js';
+import { load } from '../services/storage.js';
+import { orderTotal } from '../services/orders.js';
 import { cost, dateText, plural, totalText } from '../services/text.js';
 import { AREA, delivers } from '../data/delivery.js';
 import { categoryOf } from '../data/categories.js';
@@ -112,7 +113,7 @@ export function Checkout() {
     const fee = +settings.deliveryFee || 0;
     const order = {
       id: 'SF' + Date.now().toString(36).toUpperCase(), accountId: account.id, customer: account.name, address, payment: 'cod', fee, at: Date.now(), status: 'Placed', log: [{ status: 'Placed', at: Date.now() }], demo: true,
-      lines: lines.map((l) => ({ productId: l.id, name: l.product.name, brand: l.product.brand, partNo: l.product.partNo, qty: l.qty, price: l.price.amount || null, basis: l.price.state, sellerId: l.product.sellerId || null, shopId: l.product.shopId || null, shop: sellerName(l.product), vehicle: l.vehicle ? vehicleName(l.vehicle) : 'Universal' })),
+      lines: lines.map((l) => ({ productId: l.id, name: l.product.name, brand: l.product.brand, partNo: l.product.partNo, qty: l.qty, price: l.price.amount || null, basis: l.price.state, sellerId: l.product.sellerId || null, shopId: l.product.shopId || null, shop: sellerName(l.product), vehicle: l.vehicle ? vehicleName(l.vehicle) : 'Universal', car: l.vehicle })),
     };
     order.total = order.lines.reduce((n, l) => n + l.price * l.qty, 0) + fee;
     try {
@@ -130,7 +131,7 @@ export function Checkout() {
         <div className="stack">
           <section className="sheet stack"><div className="between"><h2>Deliver to</h2>{data.addresses.length > 0 && !adding && <button className="link" onClick={() => setAdding(true)}>Add new address</button>}</div>
             {data.addresses.map((a) => <label key={a.id} className="pick"><input type="radio" name="address" checked={where === a.id} onChange={() => setWhere(a.id)} /><span><b>{a.name}</b><br /><span className="soft">{addressText(a)}<br />{a.phone}{!delivers(a.pin) && <><br /><b>We do not deliver to this PIN code yet</b></>}</span></span></label>)}
-            {(adding || !data.addresses.length) && <AddressForm start={{ name: account.name }} onCancel={data.addresses.length ? () => setAdding(false) : null} onSave={(a) => { update((d) => ({ addresses: [a, ...d.addresses] })); setWhere(a.id); setAdding(false); setProblem(''); toast('Address saved'); }} />}</section>
+            {(adding || !data.addresses.length) && <AddressForm start={{ name: account.name, pin: load('pin', '') }} onCancel={data.addresses.length ? () => setAdding(false) : null} onSave={(a) => { update((d) => ({ addresses: [a, ...d.addresses] })); setWhere(a.id); setAdding(false); setProblem(''); toast('Address saved'); }} />}</section>
           <section className="sheet stack"><h2>Payment</h2><p><b>Cash on delivery</b><br /><span className="small soft">Pay when the part reaches you. The price is confirmed by phone before anything is sent.</span></p></section>
         </div>
         <aside className="sheet stack-s"><h2>Order summary</h2><div className="rows">{lines.map((l) => <div key={l.key} style={{ paddingBlock: 12 }} className="stack-s"><div className="between" style={{ flexWrap: 'nowrap', alignItems: 'start' }}><span><b>{l.product.name}</b><br /><span className="small soft">{l.product.brand} <span className="code">{l.product.partNo}</span><br />{l.vehicle ? `For ${vehicleName(l.vehicle)}` : 'Universal'}<br />{sellerName(l.product)}</span></span><span className="num">{cost(l.total)}</span></div>{now ? <Qty value={l.qty} max={l.product.stock || 99} onChange={(qty) => { const n = { ...quick, qty }; setQuick(n); sessionStorage.setItem('sparefixer:buynow', JSON.stringify(n)); }} /> : <span className="small soft">Quantity {l.qty}. <Link className="link" to="/cart">Change</Link></span>}{l.vehicle && fitFor(l.product, l.vehicle).state === 'maybe' && <Fit product={l.product} vehicle={l.vehicle} />}</div>)}</div>
@@ -146,8 +147,8 @@ export function Confirmed() {
   if (!ready) return <div className="wrap page"><Loading /></div>;
   if (!o) return <NotFound title="We could not find that order" text="Orders are visible only to the demo account that placed them." to="/account/orders" action="My orders" />;
   return (
-    <div className="wrap page"><div className="sheet stack" style={{ maxWidth: 680 }}><h1>Order placed</h1><p className="soft measure">Order <b className="code">{o.id}</b>, {dateText(o.at)}. {PAID_BY[o.payment]}.</p><Note kind="warn">This is a demo order. It is saved only in this browser, so no one will call and nothing will be delivered.</Note>
-      <div className="rows">{o.lines.map((l) => <div key={l.productId} className="between" style={{ paddingBlock: 10 }}><span>{l.name} <span className="soft small">× {l.qty}, for {l.vehicle}</span></span><span className="num">{cost(l.price * l.qty)}</span></div>)}</div><p className="total big"><span>Total</span><span className="num">{totalText(o.total, o.lines.filter((l) => !l.price).length)}</span></p><p className="small soft">Deliver to {o.address.name}, {addressText(o.address)}</p>
+    <div className="wrap page"><div className="sheet stack" style={{ maxWidth: 680 }}><h1>Order placed</h1><p className="soft measure">Order <b className="code">{o.id}</b>, {dateText(o.at)}. {PAID_BY[o.payment]}.</p><Note kind="warn">This is a demo order. It is saved only in this browser, so no one will call and nothing will be delivered. To see the shop’s side, open <Link className="link" to="/admin/orders">Orders in the admin demo</Link>.</Note>
+      <div className="rows">{o.lines.map((l) => <div key={l.productId} className="between" style={{ paddingBlock: 10 }}><span>{l.name} <span className="soft small">× {l.qty}, for {l.vehicle}</span></span><span className="num">{cost(l.price * l.qty)}</span></div>)}</div><p className="total big"><span>Total</span><span className="num">{orderTotal(o)}</span></p><p className="small soft">Deliver to {o.address.name}, {addressText(o.address)}</p>
       <div className="row"><Link className="btn" to={`/account/orders/${o.id}`}>View order</Link><Link className="btn line" to="/products">Keep browsing</Link></div></div></div>
   );
 }

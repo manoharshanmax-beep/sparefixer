@@ -5,6 +5,7 @@ import { canOrder, finishVehicle, fitFor, nextQuestion, orderable, priceFor } fr
 import { distance, findVehicle, searchParts } from '../src/services/search.js';
 import { parseCsv, toCsv, totalText } from '../src/services/text.js';
 import { delivers } from '../src/data/delivery.js';
+import { moved, orderTotal, STATUSES, withPrices } from '../src/services/orders.js';
 import { OSM } from '../src/services/osm.js';
 import { CATEGORIES, subOf } from '../src/data/categories.js';
 import { logoFile, TYPES } from '../src/data/types.js';
@@ -41,6 +42,10 @@ assert.equal(fitFor({ rules: [{ k: 'car|Tata|Tiago', d: 'Tiago diesel' }] }, { t
 const cartLine = (state, total = null, product = { stock: null }) => ({ product, total, price: { state } });
 assert(orderable(cartLine('mrp', 500)) && orderable(cartLine('unavailable')) && !orderable(cartLine('unlisted')) && !orderable(cartLine('unavailable', null, { stock: 0 })) && !orderable(cartLine('gone', null, undefined)));
 assert.deepEqual([totalText(500, 0), totalText(500, 2), totalText(0, 1)], ['₹500', '₹500 + 2 to confirm', 'To be confirmed']);
+const placed = { status: 'Placed', fee: 40, total: 540, log: [], lines: [{ price: 500, qty: 1 }, { price: null, qty: 2 }] }, agreed = withPrices(placed, ['450', '100']);
+assert.equal(orderTotal(placed), '₹540 + 1 to confirm');
+assert.equal(orderTotal(agreed), '₹690');
+assert(moved(agreed, STATUSES[1]).log[0].status === 'Confirmed' && placed.lines[1].price === null);
 assert(['625001', '626203', '628501'].every(delivers) && !['600001', '625531', '', undefined].some(delivers));
 assert(canOrder({ stock: null }) && !canOrder({ stock: 0 }) && !canOrder({ stock: 5, paused: true }));
 
