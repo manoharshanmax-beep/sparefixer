@@ -6,7 +6,7 @@ import { GROUPS } from '../data/categories.js';
 import { isOpen } from '../services/hours.js';
 import { directionsUrl, distanceText, drivingRoute, gps, metres, publicListings } from '../services/location.js';
 import { plural, searchable } from '../services/text.js';
-import { kindLabel, mapPath, OpenState, ShopCard, ShopFront, ShopRow, telOf, useSaveShop } from './Shops.jsx';
+import { kindLabel, mapPath, OpenState, ShopCard, ShopFront, ShopRow, RemoveShop, telOf, useSaveShop, withoutRemoved } from './Shops.jsx';
 import PlacePicker from './PlacePicker.jsx';
 import { Dialog, Loading, Note } from './ui.jsx';
 const MapView = lazy(() => import('./MapView.jsx'));
@@ -16,11 +16,11 @@ const RADII = [1, 5, 10, 25, 50];
 // `own` keeps registered shops in the list however far away they are, and before a location is known:
 // 'far' for those in these groups, 'all' for every kind of business.
 function useNearby(groups, at, own) {
-  const { place, setPlace, visibleShops } = useStore();
+  const { place, setPlace, visibleShops, overrides } = useStore();
   const [finding, setFinding] = useState(false), [problem, setProblem] = useState('');
   const [km, setKm] = useState(10), [only, setOnly] = useState([]), [openNow, setOpenNow] = useState(false);
   const [area, setArea] = useState(null); // a map area being searched instead of `place`
-  const [found, setFound] = useState(null);
+  const [raw, setFound] = useState(null), found = useMemo(() => raw && { ...raw, list: withoutRemoved(raw.list, overrides) }, [raw, overrides]);
   const point = at?.point || area?.point || place, radius = at?.radius || area?.radius || km * 1000;
   const locate = useCallback(async () => { setFinding(true); setProblem(''); try { setArea(null); setPlace(await gps()); } catch (e) { setProblem(e.message); } setFinding(false); }, [setPlace]);
   const asked = useRef(false);
@@ -106,7 +106,7 @@ function MapAll() {
 // One shop at its exact position, with its details and what is around it.
 const BACK = { shops: ['/shops', 'All shops'], mechanics: ['/mechanics', 'All mechanics'], centres: ['/service-centres', 'All service centres'] };
 function MapFocus({ id, point, from }) {
-  const { state } = useLocation(), nav = useNavigate(), { place, visibleShops, shops } = useStore(), save = useSaveShop();
+  const { state } = useLocation(), nav = useNavigate(), { place, shops, online } = useStore(), save = useSaveShop();
   const at = useMemo(() => ({ point, radius: 1500 }), [point.lat, point.lng]); // eslint-disable-line
   const n = useNearby(ALL, at), [route, setRoute] = useState(null);
   const shop = shops.find((s) => s.id === id) || n.found?.list.find((s) => s.id === id) || state?.shop;
@@ -122,9 +122,9 @@ function MapFocus({ id, point, from }) {
         {!shop ? n.found ? <div className="stack-s"><h1>That place is no longer listed</h1><p className="soft">The pin shows where it was.</p></div> : <Loading rows={2} /> : <>
           {shop.cover && <div className="photo cover" style={{ aspectRatio: 2, borderRadius: 14 }}><ShopFront shop={shop} /></div>}
           <div><h1>{shop.name}</h1><p className="soft">{kindLabel(shop)}</p></div>
-          <div className="row">{place && <span className="tag" title="Straight-line distance">{distanceText(metres(place, shop.point))} away</span>}{!shop.listing || shop.hours ? <OpenState shop={shop} /> : null}<span className="tag">{shop.listing ? `Public listing, ${shop.listing}` : 'Sparefixer demo shop'}</span></div>
+          <div className="row">{place && <span className="tag" title="Straight-line distance">{distanceText(metres(place, shop.point))} away</span>}{!shop.listing || shop.hours ? <OpenState shop={shop} /> : null}<span className="tag">{shop.listing ? `Public listing, ${shop.listing}` : online ? 'On Sparefixer' : 'Sparefixer demo shop'}</span></div>
           {(shop.address || shop.city) && <p>{[shop.address, shop.landmark, shop.city, shop.pin].filter(Boolean).join(', ')}</p>}
-          <div className="focus-acts">{!shop.listing && <Link className="btn" to={`/shops/${shop.slug}`}>Visit shop page</Link>}<a className={`btn ${shop.listing ? '' : 'line'}`} href={directionsUrl(shop.point)} target="_blank" rel="noopener noreferrer"><Navigation size={17} />Directions</a>{shop.phone && <a className="btn line" href={telOf(shop.phone)}><Phone size={17} />Call {shop.phone.split(/[;,]/)[0]}</a>}{place && <button className="btn line" onClick={showRoute} disabled={route?.busy}><Route size={17} />Show route</button>}<button className="btn line" aria-pressed={save.isSaved(shop.id)} onClick={() => save.flip(shop)}><Bookmark size={17} fill={save.isSaved(shop.id) ? 'currentColor' : 'none'} />{save.isSaved(shop.id) ? 'Saved' : 'Save'}</button></div>
+          <div className="focus-acts">{!shop.listing && <Link className="btn" to={`/shops/${shop.slug}`}>Visit shop page</Link>}<a className={`btn ${shop.listing ? '' : 'line'}`} href={directionsUrl(shop.point)} target="_blank" rel="noopener noreferrer"><Navigation size={17} />Directions</a>{shop.phone && <a className="btn line" href={telOf(shop.phone)}><Phone size={17} />Call {shop.phone.split(/[;,]/)[0]}</a>}{place && <button className="btn line" onClick={showRoute} disabled={route?.busy}><Route size={17} />Show route</button>}<button className="btn line" aria-pressed={save.isSaved(shop.id)} onClick={() => save.flip(shop)}><Bookmark size={17} fill={save.isSaved(shop.id) ? 'currentColor' : 'none'} />{save.isSaved(shop.id) ? 'Saved' : 'Save'}</button><RemoveShop shop={shop} className="btn line" onDone={() => nav(to)} /></div>
           {route && <Note kind={route.error ? 'warn' : ''}>{route.busy ? 'Finding a driving route' : route.error ? 'The route service is not answering. Use Directions to open it in Google Maps.' : <><b>{distanceText(route.metres)} by road</b>, about {route.minutes} minutes without traffic.</>}</Note>}
         </>}
         {others.length > 0 && <section><h2 className="h3">Close by</h2><div className="rows">{others.slice(0, 5).map((s) => <Link key={s.id} className="close-by" to={mapPath(s, from)} state={{ shop: s }}><span>{s.name}<small>{kindLabel(s)}</small></span><span className="num small">{distanceText(s.metres)}</span></Link>)}</div></section>}

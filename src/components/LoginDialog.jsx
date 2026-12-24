@@ -33,7 +33,7 @@ const again = (v, all) => (v === all.password ? '' : 'The two passwords are diff
 // Creates the one admin account, with the setup code that came with the website.
 export function SetupForm({ onDone }) {
   const { login, toast } = useStore(), [busy, setBusy] = useState(false), [problem, setProblem] = useState('');
-  const form = useForm({ code: '', name: '', email: '', password: '', repeat: '' }, { code: need('the setup code'), name: need('your name'), email: isEmail, password: longEnough, repeat: again });
+  const form = useForm({ code: '', name: '', email: '', phone: '', password: '', repeat: '' }, { code: need('the setup code'), name: need('your name'), email: isEmail, phone: isPhone, password: longEnough, repeat: again });
   const submit = async (e) => {
     e.preventDefault();
     if (!form.check()) return;
@@ -41,19 +41,19 @@ export function SetupForm({ onDone }) {
     const { repeat, ...fields } = form.values;
     try { const a = await login('setup', fields); toast('Your admin account is ready'); onDone?.(a); } catch (err) { setProblem(err.message); setBusy(false); }
   };
-  return <form className="form" onSubmit={submit} noValidate><Field label="Setup code" name="code" form={form} autoComplete="off" autoCapitalize="characters" spellCheck="false" hint="It works once. After that, only your email and password open the admin area." /><div className="cols"><Field label="Your name" name="name" form={form} autoComplete="name" /><Field label="Email" name="email" type="email" form={form} autoComplete="username" /></div><div className="cols"><Field label="Choose a password" name="password" type="password" form={form} autoComplete="new-password" hint="At least 10 characters. Do not share it." /><Field label="Type it again" name="repeat" type="password" form={form} autoComplete="new-password" /></div>{problem && <Note kind="bad">{problem}</Note>}<button className="btn" disabled={busy}>{busy ? 'Creating your account' : 'Create my admin account'}</button></form>;
+  return <form className="form" onSubmit={submit} noValidate><Field label="Setup code" name="code" form={form} autoComplete="off" autoCapitalize="characters" spellCheck="false" hint="It works once." /><div className="cols"><Field label="Your name" name="name" form={form} autoComplete="name" /><Field label="Email" name="email" type="email" form={form} autoComplete="username" /></div><Field label="Your mobile number" name="phone" type="tel" form={form} autoComplete="tel" hint="If you forget the password, a code sent to this phone opens the admin area. Check it twice." /><div className="cols"><Field label="Choose a password" name="password" type="password" form={form} autoComplete="new-password" hint="At least 10 characters. Do not share it." /><Field label="Type it again" name="repeat" type="password" form={form} autoComplete="new-password" /></div>{problem && <Note kind="bad">{problem}</Note>}<button className="btn" disabled={busy}>{busy ? 'Creating your account' : 'Create my admin account'}</button></form>;
 }
 export function ChangePassword() {
-  const { toast } = useStore(), [busy, setBusy] = useState(false), start = { old: '', password: '', repeat: '' };
-  const form = useForm(start, { old: need('your current password'), password: longEnough, repeat: again });
+  const { toast, byCode, refresh } = useStore(), [busy, setBusy] = useState(false), start = { old: '', password: '', repeat: '' };
+  const form = useForm(start, { old: (v) => (byCode || v ? '' : 'Enter your current password'), password: longEnough, repeat: again });
   const submit = async (e) => {
     e.preventDefault();
     if (!form.check()) return;
     setBusy(true);
-    try { await api('POST', 'password', { old: form.values.old, password: form.values.password }); form.setValues(start); toast('Password changed. Other devices are signed out.'); } catch (err) { form.setErrors({ old: err.message }); }
+    try { await api('POST', 'password', { old: form.values.old, password: form.values.password }); form.setValues(start); toast('Password changed. Other devices are signed out.'); refresh(true); } catch (err) { form.setErrors({ [byCode ? 'password' : 'old']: err.message }); }
     setBusy(false);
   };
-  return <form className="sheet form" onSubmit={submit} noValidate><h2>Change password</h2><div className="cols"><Field label="Current password" name="old" type="password" form={form} autoComplete="current-password" /><Field label="New password" name="password" type="password" form={form} autoComplete="new-password" /><Field label="New password again" name="repeat" type="password" form={form} autoComplete="new-password" /></div><button className="btn" style={{ justifySelf: 'start' }} disabled={busy}>Change password</button></form>;
+  return <form className="sheet form" onSubmit={submit} noValidate><h2>{byCode ? 'Set a new password' : 'Change password'}</h2>{byCode && <p className="soft">You signed in with a code, so the old password is not needed for the next 15 minutes.</p>}<div className="cols">{!byCode && <Field label="Current password" name="old" type="password" form={form} autoComplete="current-password" />}<Field label="New password" name="password" type="password" form={form} autoComplete="new-password" /><Field label="New password again" name="repeat" type="password" form={form} autoComplete="new-password" /></div><button className="btn" style={{ justifySelf: 'start' }} disabled={busy}>{byCode ? 'Save new password' : 'Change password'}</button></form>;
 }
 export function LoginForm({ onDone, role = 'customer', roles = ['customer'] }) {
   const { accounts, signIn, register, toast } = useStore();
@@ -86,9 +86,13 @@ const WHO = { customer: [ShoppingBag, 'Customer', 'Buy parts and save your vehic
 const ten = (v) => String(v || '').replace(/\D/g, '').slice(-10);
 const spaced = (n, at) => `${n.slice(0, at)} ${n.slice(at)}`;
 // The floating sign-in window: who are you, then a code by SMS or a password.
-export default function LoginDialog({ onClose, onDone, reason, start }) {
+export default function LoginDialog({ onClose, onDone, reason, start, forgot }) {
   const { ready, online, sms, setup, accounts, signIn, register, refresh, toast } = useStore();
-  const [who, setWho] = useState(start || (reason ? 'customer' : '')), [sent, setSent] = useState(null), [password, setPassword] = useState(false);
+  const [who, setWho] = useState(start || (reason ? 'customer' : '')), [sent, setSent] = useState(null), [way, setWay] = useState(forgot ? 'code' : '');
+  // Sellers start with a code by SMS, the admin with the password. Both can switch.
+  const byCode = sms && (way || (who === 'seller' ? 'code' : 'password')) === 'code';
+  const swap = sms ? <button className="btn quiet" onClick={() => setWay(byCode ? 'password' : 'code')}>{byCode ? 'Use email and password instead' : 'Forgot password? Get a code by SMS'}</button>
+    : <p className="small soft">Forgot your password? Signing in with a code by SMS will work here once SMS is switched on.</p>;
   const send = async (phone) => {
     if (sms) await api('POST', 'code', { phone, role: who });
     // Without an SMS service a customer account is a demo in this browser, so its code is simply shown.
@@ -113,17 +117,17 @@ export default function LoginDialog({ onClose, onDone, reason, start }) {
     : who === 'customer' ? <>{reason && <p className="soft">{reason}</p>}<PhoneForm send={send} demo={!sms} />
         {!sms && mine.length > 0 && <div className="stack-s"><p className="small soft">Or use an account already in this browser</p>{mine.map((a) => <button key={a.id} className="pick" onClick={() => { signIn(a); toast(`Signed in as ${a.name}`); onDone?.(a); }}><span><b>{a.name}</b><br /><span className="small soft">{a.email || a.phone}</span></span></button>)}</div>}</>
     : who === 'seller' ? (!online ? <LoginForm role="seller" roles={['seller', 'mechanic', 'provider', 'centre']} onDone={onDone} />
-      : <>{sms && !password ? <PhoneForm send={send} /> : <PasswordForm onDone={onDone} />}{sms && <button className="btn quiet" onClick={() => setPassword(!password)}>{password ? 'Get a code by SMS instead' : 'Use email and password instead'}</button>}
+      : <>{byCode ? <PhoneForm send={send} /> : <PasswordForm onDone={onDone} />}{swap}
         <p className="small soft">No shop account yet? <Link className="link" to="/sell" onClick={onClose}>See how to join</Link></p></>)
-    : online ? <><PasswordForm onDone={onDone} />{setup && <p className="small soft">First time here? <Link className="link" to="/admin" onClick={onClose}>Create the admin account</Link></p>}</>
+    : online ? <>{byCode ? <PhoneForm send={send} hint="Use the mobile number registered for the admin." /> : <PasswordForm onDone={onDone} />}{swap}{setup && <p className="small soft">First time here? <Link className="link" to="/admin" onClick={onClose}>Create the admin account</Link></p>}</>
       : <Link className="btn" to="/admin" onClick={onClose}>Open the admin demo</Link>;
   return (
     <Dialog className="glass" top={<LogoStamp />} title={sent ? 'Enter the code' : who ? `${WHO[who][1]} sign-in` : 'Who is signing in?'} onClose={onClose}>
-      <div className="stack step" key={who + sent?.at + password}>{body}{who && !sent && <button className="btn quiet" onClick={back}><ArrowLeft size={16} aria-hidden="true" />Someone else</button>}</div>
+      <div className="stack step" key={who + sent?.at + byCode}>{body}{who && !sent && <button className="btn quiet" onClick={back}><ArrowLeft size={16} aria-hidden="true" />Someone else</button>}</div>
     </Dialog>
   );
 }
-function PhoneForm({ send, demo }) {
+function PhoneForm({ send, demo, hint = 'We send a 6-digit code to this number by SMS.' }) {
   const form = useForm({ phone: '' }, { phone: isPhone }), [busy, setBusy] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
@@ -131,5 +135,5 @@ function PhoneForm({ send, demo }) {
     setBusy(true);
     try { await send(ten(form.values.phone)); } catch (err) { form.setErrors({ phone: err.message }); setBusy(false); }
   };
-  return <form className="form" onSubmit={submit} noValidate><Field label="Mobile number" name="phone" type="tel" form={form} autoComplete="tel" placeholder="98765 43210" autoFocus hint={demo ? 'A demo for now: no SMS is sent, the code is shown here.' : 'We send a 6-digit code to this number by SMS.'} /><button className="btn" disabled={busy}>{busy ? 'Sending the code' : 'Get my code'}</button></form>;
+  return <form className="form" onSubmit={submit} noValidate><Field label="Mobile number" name="phone" type="tel" form={form} autoComplete="tel" placeholder="98765 43210" autoFocus hint={demo ? 'A demo for now: no SMS is sent, the code is shown here.' : hint} /><button className="btn" disabled={busy}>{busy ? 'Sending the code' : 'Get my code'}</button></form>;
 }

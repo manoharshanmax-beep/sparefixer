@@ -104,7 +104,7 @@ export default function Layout() {
       {menu === 'drawer' && <Drawer close={() => setMenu('')} />}
       {menu === 'place' && <Dialog title="Where are you?" onClose={() => setMenu('')}><PlacePicker onDone={() => setMenu('')} /></Dialog>}
       {dialog?.name === 'vehicle' && <VehicleDialog />}
-      {dialog?.name === 'login' && <LoginDialog reason={dialog.reason} start={dialog.who} onClose={() => { setDialog(null); dialog.onCancel?.(); }} onDone={(a) => { setDialog(null); if (dialog.next) nav(dialog.next); else if (!dialog.reason && a.role !== 'customer') nav(a.role === 'admin' ? '/admin' : '/seller'); }} />}
+      {dialog?.name === 'login' && <LoginDialog reason={dialog.reason} start={dialog.who} forgot={dialog.forgot} onClose={() => { setDialog(null); dialog.onCancel?.(); }} onDone={(a) => { setDialog(null); if (dialog.next) nav(dialog.next); else if (!dialog.reason && a.role !== 'customer') nav(a.role === 'admin' ? '/admin' : '/seller'); }} />}
       <div className="toasts" role="status" aria-live="polite">{toasts.map((t) => <div key={t.id} className="toast"><span>{t.text}</span>{t.action && <Link to={t.action.to}>{t.action.label}</Link>}</div>)}</div>
     </>
   );

@@ -34,7 +34,7 @@ function Hero() {
 }
 
 export default function Home() {
-  const { published, vehicle, data, productById, catalogue } = useStore();
+  const { published, vehicle, data, productById, catalogue, online } = useStore();
   useSeo('', '', { schema: { '@context': 'https://schema.org', '@graph': [{ '@type': 'Organization', name: 'Sparefixer', url: 'https://sparefixer.com', email: 'manohar@sparefixer.com', telephone: '+919626750414', sameAs: ['https://www.instagram.com/sparefixer/'] }, { '@type': 'WebSite', name: 'Sparefixer', url: 'https://sparefixer.com', potentialAction: { '@type': 'SearchAction', target: 'https://sparefixer.com/search?q={q}', 'query-input': 'required name=q' } }] } });
   // One part from each category, so the row shows a real spread. Parts a shop is selling come first.
   const shelf = useMemo(() => {
@@ -58,7 +58,7 @@ export default function Home() {
         <section className="wrap"><div className="head"><h2>{vehicle ? `For your ${vehicleName(vehicle)}` : 'From the catalogue'}</h2><Link className="link" to="/products">See all</Link></div>
           {catalogue.error ? <LoadError retry={catalogue.retry} /> : catalogue.loading ? <Loading rows={2} /> : shelf.length ? <div className="grid five">{shelf.map((p) => <ProductCard key={p.id} product={p} />)}</div> : <p className="soft">No part numbers on file for this vehicle yet. <Link className="link" to="/parts">See every kind of part it uses</Link></p>}</section>
         <div className="wrap"><section className="sell"><div><h2>Give your shop its own page</h2>
-          <ol className="how"><li><h3>Create a seller account</h3><p className="soft">For parts shops, mechanics, tyre and battery shops, and service centres.</p></li><li><h3>Add your shop</h3><p className="soft">Photos, hours and the exact spot. It shows on the Shops page and on the map.</p></li><li><h3>List your parts</h3><p className="soft">Pick them from the catalogue and set your own price and stock.</p></li></ol>
+          <ol className="how"><li><h3>{online ? 'Ask for an account' : 'Create a seller account'}</h3><p className="soft">For parts shops, mechanics, tyre and battery shops, and service centres.</p></li><li><h3>Add your shop</h3><p className="soft">Photos, hours and the exact spot. It shows on the Shops page and on the map.</p></li><li><h3>List your parts</h3><p className="soft">Pick them from the catalogue and set your own price and stock.</p></li></ol>
           <Link className="btn" to="/sell">Add my shop</Link></div><ShopScene /></section></div>
         {recent.length > 0 && <section className="wrap"><div className="head"><h2>Recently viewed</h2></div><div className="grid five">{recent.map((p) => <ProductCard key={p.id} product={p} />)}</div></section>}
         <section className="wrap"><div className="head"><h2>Guides</h2><Link className="link" to="/guides">All guides</Link></div><GuideCards list={GUIDES.slice(0, 3)} /></section>

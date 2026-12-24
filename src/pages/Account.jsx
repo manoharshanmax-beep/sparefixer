@@ -10,7 +10,7 @@ import { cost, dateText } from '../services/text.js';
 import { ChangePassword, ROLES } from '../components/LoginDialog.jsx';
 import AddressForm, { addressText } from '../components/AddressForm.jsx';
 import { mapPath, ShopRow } from '../components/Shops.jsx';
-import { Confirm, Empty, Field, Loading, Note, Plate, Stars, isEmail, need, useForm, useSeo } from '../components/ui.jsx';
+import { Confirm, Empty, Field, Loading, Note, Plate, Stars, isEmail, isPhone, need, useForm, useSeo } from '../components/ui.jsx';
 import { PAID_BY } from './Shopping.jsx';
 import NotFound from './NotFound.jsx';
 
@@ -27,17 +27,20 @@ export function AccountLayout() {
   return <div className="wrap page"><div className="dash"><nav className="dash-nav" aria-label="Account">{links.map(([to, I, label]) => <NavLink key={to} to={to} end>{<I size={17} />}{label}</NavLink>)}{account && <button onClick={() => { signOut(); nav('/'); }}>Sign out</button>}</nav><Outlet /></div></div>;
 }
 export function NeedAccount({ children }) {
-  const { account, setDialog } = useStore();
+  const { account, setDialog, ready } = useStore();
+  if (!ready) return <Loading />;
   if (!account) return <Empty top title="Sign in to see this" action="Sign in" onClick={() => setDialog({ name: 'login' })}>Each demo account keeps its own orders, addresses and saved items on this device.</Empty>;
   return children;
 }
-export function Profile() {
+// The form is only built once the account is here, or it would start out empty.
+export const Profile = () => <NeedAccount><ProfileForm /></NeedAccount>;
+function ProfileForm() {
   const { account, editAccount, toast, accounts, removeAccount, signOut, real } = useStore(), bySms = real && account.role === 'customer';
   const [ask, setAsk] = useState(false), nav = useNavigate();
   useSeo('My account', '', { index: false });
-  const form = useForm({ name: account?.name || '', email: account?.email || '', phone: account?.phone || '' }, { name: need('your name'), email: (v) => (!v && account.role === 'customer' ? '' : isEmail(v)) || (v && accounts.some((a) => a.id !== account.id && a.email === v.trim().toLowerCase()) ? 'Another demo account uses this email' : '') });
-  return <NeedAccount>{account && <div className="stack"><h1>Profile</h1><form className="sheet form" noValidate onSubmit={async (e) => { e.preventDefault(); if (!form.check()) return; try { await editAccount(account.id, { ...form.values, email: form.values.email.trim().toLowerCase() }); toast('Profile saved'); } catch { /* the store has shown why */ } }}><div className="cols"><Field label="Name" name="name" form={form} />{!bySms && <Field label={account.role === 'customer' ? 'Email (optional)' : 'Email'} name="email" type="email" form={form} readOnly={real} hint={real ? 'Ask Sparefixer to change this.' : ''} />}<Field label="Mobile" name="phone" type="tel" form={form} readOnly={bySms} hint={bySms ? 'You sign in with this number.' : ''} /></div><p className="small soft">{ROLES[account.role]}{real ? '' : ' demo'} account, created {dateText(account.at)}</p><button className="btn" style={{ justifySelf: 'start' }}>Save profile</button></form>
-    {real ? <>{!bySms && <ChangePassword />}<p className="soft">To close this account, <Link className="link" to="/contact">contact Sparefixer</Link>.</p></> : <button className="btn bad sm" style={{ justifySelf: 'start' }} onClick={() => setAsk(true)}>Delete this demo account</button>}{ask && <Confirm title="Delete this demo account?" text="Its cart, wishlist, addresses and vehicles will be removed from this browser." action="Delete account" onClose={() => setAsk(false)} onYes={() => { signOut(); removeAccount(account.id); nav('/'); }} />}</div>}</NeedAccount>;
+  const form = useForm({ name: account?.name || '', email: account?.email || '', phone: account?.phone || '' }, { name: need('your name'), phone: (v) => (v ? isPhone(v) : ''), email: (v) => (!v && account.role === 'customer' ? '' : isEmail(v)) || (v && accounts.some((a) => a.id !== account.id && a.email === v.trim().toLowerCase()) ? 'Another demo account uses this email' : '') });
+  return <div className="stack"><h1>Profile</h1><form className="sheet form" noValidate onSubmit={async (e) => { e.preventDefault(); if (!form.check()) return; try { await editAccount(account.id, { ...form.values, email: form.values.email.trim().toLowerCase() }); toast('Profile saved'); } catch { /* the store has shown why */ } }}><div className="cols"><Field label="Name" name="name" form={form} />{!bySms && <Field label={account.role === 'customer' ? 'Email (optional)' : 'Email'} name="email" type="email" form={form} readOnly={real} hint={real ? 'Ask Sparefixer to change this.' : ''} />}<Field label="Mobile" name="phone" type="tel" form={form} readOnly={bySms} hint={bySms ? 'You sign in with this number.' : real ? `A code sent to this phone opens ${account.role === 'admin' ? 'the admin area' : 'your shop account'}. Check it twice.` : ''} /></div><p className="small soft">{ROLES[account.role]}{real ? '' : ' demo'} account, created {dateText(account.at)}</p><button className="btn" style={{ justifySelf: 'start' }}>Save profile</button></form>
+    {real ? <>{!bySms && <ChangePassword />}<p className="soft">To close this account, <Link className="link" to="/contact">contact Sparefixer</Link>.</p></> : <button className="btn bad sm" style={{ justifySelf: 'start' }} onClick={() => setAsk(true)}>Delete this demo account</button>}{ask && <Confirm title="Delete this demo account?" text="Its cart, wishlist, addresses and vehicles will be removed from this browser." action="Delete account" onClose={() => setAsk(false)} onYes={() => { signOut(); removeAccount(account.id); nav('/'); }} />}</div>;
 }
 export function Vehicles() {
   const { data, vehicle, pickVehicle, dropVehicle, setDialog, toast } = useStore();

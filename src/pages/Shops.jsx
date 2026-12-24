@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Bookmark, Flag, MapPin, Navigation, Phone, Plus } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { DAYS } from '../data/categories.js';
@@ -12,14 +12,14 @@ import MapPage, { NearList } from '../components/ShopFinder.jsx';
 import { isSeller } from '../components/LoginDialog.jsx';
 import ProductCard from '../components/ProductCard.jsx';
 import ReportForm from '../components/ReportForm.jsx';
-import { kindLabel, mapPath, OpenState, SELLS, ratingOf, ShopFront, telOf, useSaveShop } from '../components/Shops.jsx';
+import { kindLabel, mapPath, OpenState, RemoveShop, SELLS, ratingOf, ShopFront, telOf, useSaveShop } from '../components/Shops.jsx';
 import { Dialog, Empty, Field, Loading, Note, Stars, Stored, isPhone, need, useForm, useSeo } from '../components/ui.jsx';
 import NotFound from './NotFound.jsx';
 import MapView from '../components/MapView.jsx';
 
 const MECH = ['mechanic', 'service', 'emergency'], CENTRE = ['service'];
 const Page = ({ title, text, children, ...rest }) => <div className="wrap page stack-l" style={{ gap: 24 }}><div className="between"><div><h1>{title}</h1><p className="soft measure">{text}</p></div>{children}</div><NearList {...rest} /></div>;
-const AddMine = () => { const { account } = useStore(); return <Link className="btn" to={isSeller(account) ? '/seller/shops/new' : '/sell'}><Plus size={17} />Add my shop</Link>; };
+const AddMine = () => { const { account } = useStore(); return <Link className="btn" to={account?.role === 'admin' ? '/admin/shops/new' : isSeller(account) ? '/seller/shops/new' : '/sell'}><Plus size={17} />Add my shop</Link>; };
 export function Shops() { useSeo('Automobile shops near you', 'Find spare parts, tyre, battery and electrical shops near you, sorted by distance.'); return <Page title="Shops near you" text="Spare parts, tyre, battery and electrical shops. Choose one to see its exact place on the map." groups={SELLS} noun="shops" from="shops"><AddMine /></Page>; }
 export function Mechanics() { useSeo('Mechanics near you', 'Find car, bike and truck mechanics and service centres near you.'); return <Page title="Mechanics near you" text="Garages and service centres for cars, bikes and trucks. Choose one to see its exact place on the map." groups={MECH} noun="mechanics" from="mechanics"><AddMine /></Page>; }
 export function Centres() { useSeo('Service centres near you', 'Find automobile service centres near you.'); return <Page title="Service centres near you" text="Choose one to see its exact place on the map. “Authorised” appears only when the centre says so." groups={CENTRE} noun="service centres" from="centres" />; }
@@ -34,7 +34,7 @@ export function ShopProfile() {
 }
 function Profile({ shop, s }) {
   const { published, place, reviews, accountId } = s;
-  const save = useSaveShop(), [params] = useSearchParams();
+  const save = useSaveShop(), nav = useNavigate(), [params] = useSearchParams();
   const [q, setQ] = useState(params.get('q') || ''), [report, setReport] = useState(false), [visit, setVisit] = useState(false), [shot, setShot] = useState(null);
   const own = useMemo(() => published.filter((p) => p.shopId === shop.id), [published, shop.id]);
   const list = q.trim() ? searchParts(q, own, null).results : own;
@@ -44,7 +44,7 @@ function Profile({ shop, s }) {
   return (
     <div className="wrap page stack-l" style={{ gap: 48 }}>
       <div className="stack">
-        {owner && <div className={`note ${params.get('new') ? 'ok' : ''} owner`}><div><b>{params.get('new') ? (boss ? 'The shop is live' : 'Your shop is live') : boss ? 'You manage this shop as admin' : 'This is your shop page'}</b><p>{params.get('new') ? 'It has its own page now, and it shows on the Shops page and on the map. Next, list the parts you stock.' : `Customers see it exactly like this.${shop.cover ? '' : ' Add a photo of the shop front so they recognise it from the road.'}`}</p></div><div className="row"><Link className="btn sm" to={`/seller/products/quick?shop=${shop.id}`}><Plus size={16} />Add parts</Link><Link className="btn line sm" to="/shops">See it on the Shops page</Link><Link className="btn line sm" to={boss ? `/admin/shops/${shop.id}` : `/seller/shops/${shop.id}/edit`}>Edit shop</Link></div></div>}
+        {owner && <div className={`note ${params.get('new') ? 'ok' : ''} owner`}><div><b>{params.get('new') ? (boss ? 'The shop is live' : 'Your shop is live') : boss ? 'You manage this shop as admin' : 'This is your shop page'}</b><p>{params.get('new') ? 'It has its own page now, and it shows on the Shops page and on the map. Next, list the parts you stock.' : `Customers see it exactly like this.${shop.cover ? '' : ' Add a photo of the shop front so they recognise it from the road.'}`}</p></div><div className="row"><Link className="btn sm" to={`/seller/products/quick?shop=${shop.id}`}><Plus size={16} />Add parts</Link><Link className="btn line sm" to="/shops">See it on the Shops page</Link><Link className="btn line sm" to={boss ? `/admin/shops/${shop.id}` : `/seller/shops/${shop.id}/edit`}>Edit shop</Link><RemoveShop shop={shop} className="btn line sm" onDone={() => nav('/admin/shops')} /></div></div>}
         {shop.hidden && <Note kind="warn">This shop is hidden{boss ? '' : ' by the admin'}. {boss ? 'Only you and its owner' : 'Only you'} can see this page.</Note>}
         <div className="store-head">
           <div className="photo cover store-cover"><ShopFront shop={shop} /></div>

@@ -1,5 +1,6 @@
 import { inSentence } from '../services/text.js';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Check, CircleAlert, Info, Minus, Plus, Star, X } from 'lucide-react';
 import { asset } from '../services/catalogue.js';
@@ -77,12 +78,12 @@ export function Plate({ vehicle: v }) {
 export function Dialog({ title, top, onClose, children, className = '' }) {
   const ref = useRef(null);
   useEffect(() => { const d = ref.current; if (!d.open) d.showModal(); document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = ''; }; }, []);
-  return (
+  // Drawn outside the page, so the styles of a card or list it was opened from do not reach it.
+  return createPortal(
     <dialog ref={ref} className={className} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onMouseDown={(e) => e.target === ref.current && onClose()}>
       <div className="dialog-head">{top}<h2>{title}</h2><button className="icon-btn" onClick={onClose} aria-label="Close"><X size={20} /></button></div>
       <div className="dialog-body">{children}</div>
-    </dialog>
-  );
+    </dialog>, document.body);
 }
 export function Confirm({ title, text, action, onYes, onClose }) {
   return <Dialog title={title} onClose={onClose}><div className="stack"><p className="soft">{text}</p><div className="row"><button className="btn" onClick={() => { onYes(); onClose(); }}>{action}</button><button className="btn line" onClick={onClose}>Keep it</button></div></div></Dialog>;

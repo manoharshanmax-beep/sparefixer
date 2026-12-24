@@ -32,10 +32,10 @@ Going back to a version from before the server needs an extra step: Cloudflare r
 
 ## The admin
 
-Open `/admin` on sparefixer.com. The first time, it asks for the setup code and lets you choose your email and password. The code works once and is not in this project, only its fingerprint in `worker/setup.js`. Lost the admin password? The top of that file says what to do.
+Open `/admin` on sparefixer.com. The first time, it asks for the setup code and lets you choose your email and password. The code works once and is not in this project, only its fingerprint in `worker/setup.js`. Forgot the password? Press “Forgot password?” and use the code sent to your registered phone. Without SMS, add a Cloudflare secret named `SETUP_CODE` (16 characters or more, your own choice): `/admin` then asks for that code once and sets up the admin again. Shops and accounts stay.
 
 - Admin, Accounts: add, edit, block or remove shop owners and other admins. They sign in at `/sell`.
-- Admin, Shops: add, edit, hide or delete any shop, and open its parts and prices.
+- Admin, Shops: add, edit, hide or remove any shop, and open its parts and prices. Signed in as admin, every shop in the lists and on the map also has a Remove button, public map listings included. Those can be put back from Admin, Shops.
 - Admin, Activity: who changed what. Admin, Import and export: download a backup.
 
 ## Sign-in with a code by SMS
@@ -45,7 +45,7 @@ The sign-in window (`src/components/LoginDialog.jsx`, the code form is `Otp.jsx`
 1. Make an account at [StartMessaging](https://startmessaging.com), add money and create an API key.
 2. In Cloudflare open the Worker that runs sparefixer.com, then Settings, Variables and Secrets, and add a **Secret** named `SMS_KEY` with that key. Never put the key in this project.
 
-That is all: customers then have real accounts, and sellers can use the mobile number on their account. The admin always needs the password. Another service can be used by changing the one `fetch` in `sendCode` in `worker/index.js`. A number gets at most 4 codes in 30 minutes, a visitor 10 an hour, and the whole site 300 a day.
+That is all: customers then have real accounts, and sellers can use the mobile number on their account. The admin signs in with the password, or with a code to the registered mobile number (at most 5 a day) and can then set a new password. Another service can be used by changing the one `fetch` in `sendCode` in `worker/index.js`. A number gets at most 4 codes in 30 minutes, a visitor 10 an hour, and the whole site 300 a day.
 
 ## Where things are
 

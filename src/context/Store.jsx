@@ -212,7 +212,7 @@ export function StoreProvider({ children }) {
 
   const value = {
     ready, catalogue, ...shared, products, published, productById, shopById, visibleShops, edits, put, drop, notify,
-    accounts: known, account, accountId, online, setup: !!web?.setup, sms: !!web?.sms, real: !!me && accountId === me.id, refresh: reload, login, saveAccount, data, vehicle, update, ...actions, addToCart, lineOf, cancelOrder, moveOrder,
+    accounts: known, account, accountId, online, setup: !!web?.setup, sms: !!web?.sms, real: !!me && accountId === me.id, byCode: !!me?.byCode, refresh: reload, login, saveAccount, data, vehicle, update, ...actions, addToCart, lineOf, cancelOrder, moveOrder,
     signIn, register, signOut, editAccount, removeAccount, place, setPlace, settings, setSettings, theme, setTheme, toast, toasts, dialog, setDialog,
   };
   return <Store.Provider value={value}>{children}</Store.Provider>;

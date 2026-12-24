@@ -9,7 +9,7 @@ import { orderTotal, STATUSES, withPrices } from '../services/orders.js';
 import { cost, dateText, download, inSentence, plural, toCsv } from '../services/text.js';
 import { addressText } from '../components/AddressForm.jsx';
 import { ChangePassword, DemoNote, isSeller, longEnough, PasswordForm, ROLES, SetupForm } from '../components/LoginDialog.jsx';
-import { kindLabel } from '../components/Shops.jsx';
+import { RemoveShop, kindLabel } from '../components/Shops.jsx';
 import PhotoUpload from '../components/PhotoUpload.jsx';
 import { Confirm, Dialog, Empty, Field, isEmail, isPhone, Loading, MakeLogo, need, Note, priceOk, ProductPhoto, useForm, useSeo } from '../components/ui.jsx';
 import NotFound from './NotFound.jsx';
@@ -28,19 +28,22 @@ export default function Admin() {
 }
 // What anyone else sees at /admin.
 function Gate() {
-  const { account, accounts, register, signIn, signOut, online, setup } = useStore(), [making, setMaking] = useState(setup);
+  const { account, accounts, register, signIn, signOut, online, setup, setDialog } = useStore(), [making, setMaking] = useState(setup);
   if (!online) return <><h1>Admin demo</h1><p className="soft">Manage the shops, products and accounts stored in this browser. This copy of the site has no server, so this is a preview and not a secure login.</p><DemoNote /><button className="btn" onClick={() => { const a = accounts.find((x) => x.role === 'admin'); if (a) signIn(a); else register({ name: 'Demo admin', email: 'admin@demo.sparefixer.com', role: 'admin' }); }}>Open as demo admin</button></>;
   if (account) return <><h1>Admin only</h1><p className="soft">You are signed in as {account.name}, which is not an admin account.</p><button className="btn" onClick={signOut}>Sign out and use another account</button></>;
   if (making) return <><h1>Create the admin account</h1><p className="soft">This is done once. The admin can add and change every shop, part and account on Sparefixer.</p><SetupForm /><button className="btn quiet" onClick={() => setMaking(false)}>I already have an admin account</button></>;
-  return <><h1>Admin sign-in</h1><PasswordForm />{setup && <button className="btn quiet" onClick={() => setMaking(true)}>Use a setup code instead</button>}</>;
+  return <><h1>Admin sign-in</h1><PasswordForm /><button className="btn quiet" onClick={() => setDialog({ name: 'login', who: 'admin', forgot: true })}>Forgot password?</button>{setup && <button className="btn quiet" onClick={() => setMaking(true)}>Use a setup code instead</button>}</>;
 }
 const Table = ({ head, children }) => <div className="sheet scroll-x" style={{ padding: 8 }}><table className="table"><thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
 const Find = ({ q, setQ, label }) => <input className="input" type="search" style={{ maxWidth: 320 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder={label} aria-label={label} />;
 
 function Overview() {
-  const { accounts, shops, published, orders, reports, products, online } = useStore();
+  const { accounts, shops, published, orders, reports, products, online, account, byCode } = useStore();
   const by = CATEGORIES.map((c) => [c.name, published.filter((p) => p.cat === c.id).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
-  return <><p className="soft">{online ? 'Shops, accounts, parts and reports are live on the site. Orders are a demo from this browser.' : 'Counted from this browser’s demo data and the bundled catalogue.'}</p><div className="row"><Link className="btn" to="/admin/shops/new">Add shop</Link><Link className="btn line" to="/admin/accounts">Manage accounts</Link></div><div className="stats"><div><b>{shops.length}</b>Shops</div><div><b>{accounts.filter(isSeller).length}</b>Shop accounts</div><div><b>{published.length}</b>Published products</div><div><b>{orders.length}</b>Demo orders</div><div><b>{reports.length}</b>Open reports</div></div>
+  return <><p className="soft">{online ? 'Shops, accounts, parts and reports are live on the site. Orders are a demo from this browser.' : 'Counted from this browser’s demo data and the bundled catalogue.'}</p>
+    {byCode && <Note>You signed in with a code. <Link className="link" to="/admin/settings">Set a new password</Link> now, while the old one is not needed.</Note>}
+    {online && !account.phone && <Note kind="warn">No mobile number is registered for you. <Link className="link" to="/account">Add it</Link>, so a code by SMS can let you in if you forget the password.</Note>}
+    <div className="row"><Link className="btn" to="/admin/shops/new">Add shop</Link><Link className="btn line" to="/admin/accounts">Manage accounts</Link></div><div className="stats"><div><b>{shops.length}</b>Shops</div><div><b>{accounts.filter(isSeller).length}</b>Shop accounts</div><div><b>{published.length}</b>Published products</div><div><b>{orders.length}</b>Demo orders</div><div><b>{reports.length}</b>Open reports</div></div>
     <Note kind="warn">{plural(products.filter((p) => !p.img && !p.photos?.length).length, 'part')} still use our picture of the part type instead of a real photo. <Link className="link" to="/admin/images">See what is missing</Link></Note><section className="sheet stack"><h2>Published products by category</h2><div className="bars">{by.map(([k, n]) => <div key={k}><span>{k}</span><i style={{ width: `${(n / by[0][1]) * 100}%` }} /><span className="num">{n}</span></div>)}</div></section></>;
 }
 function Orders() {
@@ -94,13 +97,14 @@ function AccountForm({ acc, onDone }) {
   return <form className="form" onSubmit={save} noValidate autoComplete="off"><Field label="Account type" name="role" as="select" form={form}>{Object.entries(ROLES).filter(([r]) => r !== 'customer').map(([r, label]) => <option key={r} value={r}>{label}</option>)}</Field>{form.values.role === 'admin' && <Note kind="warn">An administrator can change everything on the site, including your account.</Note>}<Field label="Name" name="name" form={form} /><Field label="Email" name="email" type="email" form={form} /><Field label="Mobile (optional)" name="phone" type="tel" form={form} hint="Used for sign-in with a code by SMS, once that is switched on." /><Field label={acc.id ? 'New password (optional)' : 'First password'} name="password" form={form} autoComplete="off" spellCheck="false" hint={acc.id ? 'Leave empty to keep the current one. A new one signs them out everywhere.' : 'At least 10 characters. Tell it to the owner, who can change it after signing in.'} />{problem && <Note kind="bad">{problem}</Note>}<button className="btn" disabled={busy}>{acc.id ? 'Save account' : 'Add account'}</button></form>;
 }
 function Shops() {
-  const { shops, accounts, products, put, drop, toast, notify } = useStore(), [q, setQ] = useState(''), [ask, setAsk] = useState(null);
+  const { shops, accounts, products, overrides, put, drop, toast, notify } = useStore(), [q, setQ] = useState(''), gone = overrides.filter((o) => o.place);
   const count = (s) => products.filter((p) => p.shopId === s.id).length, list = shops.filter((s) => !q || normPart(s.name + s.city).includes(normPart(q))).sort((a, b) => b.at - a.at);
   const flip = async (s) => { await put('shops', { ...s, hidden: !s.hidden }); await notify(s.sellerId, `${s.name} was ${s.hidden ? 'made visible' : 'hidden'} by the admin`, '/seller/shops'); toast(s.hidden ? 'Shop is visible again' : 'Shop hidden'); };
   return <><div className="between"><Find q={q} setQ={setQ} label="Find by name or town" /><Link className="btn" to="/admin/shops/new">Add shop</Link></div><Leftovers />
-    {list.length ? <Table head={['Shop', 'Status', 'Owner account', 'Parts']}>{list.map((s) => <tr key={s.id}><td><b>{s.name}</b><br /><span className="small soft">{kindLabel(s)}, {s.city}</span><Acts><Link className="link" to={`/shops/${s.slug}`}>Open</Link><Link className="link" to={`/admin/shops/${s.id}`}>Edit</Link><Link className="link" to={`/seller/products?shop=${s.id}`}>Parts</Link><button className="link" onClick={() => flip(s)}>{s.hidden ? 'Show' : 'Hide'}</button><button className="link" onClick={() => setAsk(s)}>Delete</button></Acts></td><td>{s.hidden ? <span className="tag bad">Hidden</span> : s.closed ? <span className="tag">Closed by seller</span> : <span className="tag ok">Visible</span>}</td><td>{accounts.find((a) => a.id === s.sellerId)?.name || 'Removed'}</td><td>{count(s)}</td></tr>)}</Table>
+    {list.length ? <Table head={['Shop', 'Status', 'Owner account', 'Parts']}>{list.map((s) => <tr key={s.id}><td><b>{s.name}</b><br /><span className="small soft">{kindLabel(s)}, {s.city}</span><Acts><Link className="link" to={`/shops/${s.slug}`}>Open</Link><Link className="link" to={`/admin/shops/${s.id}`}>Edit</Link><Link className="link" to={`/seller/products?shop=${s.id}`}>Parts</Link><button className="link" onClick={() => flip(s)}>{s.hidden ? 'Show' : 'Hide'}</button><RemoveShop shop={s} /></Acts></td><td>{s.hidden ? <span className="tag bad">Hidden</span> : s.closed ? <span className="tag">Closed by seller</span> : <span className="tag ok">Visible</span>}</td><td>{accounts.find((a) => a.id === s.sellerId)?.name || 'Removed'}</td><td>{count(s)}</td></tr>)}</Table>
       : <Empty title={q ? 'No shops match' : 'No shops yet'} action={q ? undefined : 'Add shop'} to="/admin/shops/new">{q ? 'Try the town, or part of the name.' : 'Shops you or shop owners add appear here.'}</Empty>}
-    {ask && <Confirm title={`Delete ${ask.name}?`} text={`Its page, map pin and ${plural(count(ask), 'part')} will be removed for everyone. This cannot be undone. To take it off the site for a while, use Hide.`} action="Delete shop" onClose={() => setAsk(null)} onYes={async () => { for (const p of products.filter((x) => x.shopId === ask.id)) await drop('products', p.id); await drop('shops', ask.id); toast('Shop deleted'); }} />}</>;
+    <p className="soft measure">Shops marked “public listing” come from open map data. To take one off the site, open <Link className="link" to="/shops">Shops</Link> or <Link className="link" to="/mechanics">Mechanics</Link> and press Remove.</p>
+    {gone.length > 0 && <section className="sheet stack-s"><h2>Removed map listings</h2><div className="rows">{gone.map((o) => <div key={o.id} className="between" style={{ paddingBlock: 10 }}><span>{o.name}<br /><span className="small soft">{o.address}</span></span><button className="link" onClick={() => drop('overrides', o.id).then(() => toast(`${o.name} is back on the site`), () => {})}>Put back</button></div>)}</div></section>}</>;
 }
 // Shops added in this browser before the site kept them online.
 function Leftovers() {
