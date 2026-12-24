@@ -19,9 +19,9 @@ npm run coverage  # rewrites COVERAGE.md
 
 The site must be **built** first. Publishing the source folder as it is will show a blank page.
 
-- **GitHub Pages (how sparefixer.com appears to run now):** push this project, then open the repository's Settings, Pages, and set Source to **GitHub Actions**. `.github/workflows/pages.yml` builds and publishes on every push to `main`. `public/CNAME` keeps the domain.
+- **Cloudflare (runs sparefixer.com):** Cloudflare Workers builds and publishes every push to `main` by itself. Settings are in `wrangler.jsonc`.
+- **GitHub Pages (a second copy):** in the repository's Settings, Pages, Source is **GitHub Actions**, and `.github/workflows/pages.yml` publishes every push to `main`.
 - **Vercel:** import the repository. `vercel.json` has the settings.
-- **Cloudflare Pages:** build command `npm run build`, output folder `dist`.
 
 Location only works on HTTPS or on localhost.
 
