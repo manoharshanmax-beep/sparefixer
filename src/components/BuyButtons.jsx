@@ -13,7 +13,8 @@ import { Dialog, Field, isPhone, need, useForm } from './ui.jsx';
 export const WANT = 'sparefixer:buy';
 export function useCheckout() {
   const nav = useNavigate();
-  return (want) => { sessionStorage.setItem(WANT, JSON.stringify(want)); nav('/checkout'); };
+  // The button stays locked while the next page is fetched, so that page opens at once.
+  return async (want) => { const from = location.href; sessionStorage.setItem(WANT, JSON.stringify(want)); await Promise.all([import('../pages/Checkout.jsx').catch(() => {}), new Promise((r) => setTimeout(r, 400))]); if (location.href === from) nav('/checkout'); };
 }
 // Every shop this part can be bought from right now, for the vehicle.
 export function sellersOf(s, p) {
@@ -24,15 +25,15 @@ export function sellersOf(s, p) {
 // Both buttons go through the same questions: which vehicle, does it fit, which shop. Answers false when nothing was bought yet.
 export function useBuy() {
   const s = useStore(), checkout = useCheckout(), { vehicle, setDialog, toast, addToCart } = s;
-  const finish = (act, p, qty, v, how) => (act === 'cart' ? addToCart(p, qty, v) : (checkout({ source: 'now', items: [{ offerId: p.id, qty, vehicle: p.universal ? null : plain(v) }], ...(how && p.shopId && { methods: { [p.shopId]: how } }) }), true));
-  return function go(act, p, qty = 1, v = vehicle, how = '') {
-    if (!v && !p.universal) { setDialog({ name: 'vehicle', then: (picked) => go(act, p, qty, picked, how) }); return false; }
+  const finish = (act, p, qty, v, how, lock) => (act === 'cart' ? addToCart(p, qty, v) : (lock?.(), checkout({ source: 'now', items: [{ offerId: p.id, qty, vehicle: p.universal ? null : plain(v) }], ...(how && p.shopId && { methods: { [p.shopId]: how } }) }), true));
+  return function go(act, p, qty = 1, v = vehicle, how = '', lock) {
+    if (!v && !p.universal) { setDialog({ name: 'vehicle', then: (picked) => go(act, p, qty, picked, how, lock) }); return false; }
     if (priceFor(p, v).state === 'unlisted' || fitFor(p, v).state === 'no') { toast(`This part is not listed for your ${vehicleName(v)}.`); return false; }
     if (!canOrder(p)) { toast('This part is out of stock.'); return false; }
     const sellers = sellersOf(s, p);
     if (!sellers.length || (s.live && (!sellers[0].price || sellers[0].stock == null))) { setDialog({ name: 'ask', product: p, vehicle: v }); return false; }
-    if (sellers.length > 1) { setDialog({ name: 'sellers', product: p, vehicle: v, list: sellers, act, onPick: (o) => finish(act, o, qty, v, how) }); return false; }
-    return finish(act, sellers[0], qty, v, how);
+    if (sellers.length > 1) { setDialog({ name: 'sellers', product: p, vehicle: v, list: sellers, act, onPick: (o) => finish(act, o, qty, v, how, lock) }); return false; }
+    return finish(act, sellers[0], qty, v, how, lock);
   };
 }
 
@@ -47,7 +48,7 @@ export default function BuyButtons({ product: p, qty = 1, wide, vehicle, how }) 
     setState(r === false ? '' : 'added');
     if (r !== false) setTimeout(() => alive.current && setState(''), 1400);
   };
-  const buy = () => { setState('buying'); if (go('buy', p, qty, v, how) === false) setState(''); };
+  const buy = () => go('buy', p, qty, v, how, () => setState('buying'));
   if (s.live && canOrder(p) && !sellersOf(s, p).some((o) => o.price > 0 && o.stock != null)) return <button className={`btn line${size}`} onClick={() => s.setDialog({ name: 'ask', product: p, vehicle: v })}>Ask for price{wide && ' and stock'}</button>;
   const I = { adding: LoaderCircle, added: Check }[state] || ShoppingCart;
   return <><button className={`btn line${size}`} disabled={state === 'adding'} onClick={add}><I size={wide ? 18 : 16} className={state === 'adding' ? 'wheel' : state === 'added' ? 'pop' : ''} aria-hidden="true" />{state === 'added' ? 'Added' : 'Add to cart'}</button>

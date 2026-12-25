@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Trash2 } from 'lucide-react';
+import { LoaderCircle, Trash2 } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { inr, productPath } from '../services/catalogue.js';
 import { canOrder, orderable, plain, stockText, vehicleName } from '../services/fitment.js';
@@ -57,7 +57,7 @@ export function Line({ line, children }) {
 const SKIP = 'sparefixer:skip'; // the lines someone unticked, for this tab
 export function Cart() {
   const { data, lineOf, setQty, dropLine, saveForLater, backToCart, settings, catalogue, ready, live, site, account, server, toggle, toast } = useStore(), checkout = useCheckout();
-  const [skip, setSkipState] = useState(() => { try { return JSON.parse(sessionStorage.getItem(SKIP)) || []; } catch { return []; } }), [typed, setTyped] = useState(''), [coupon, setCoupon] = useState(''), [quote, setQuote] = useState(null), asked = useRef(0);
+  const [skip, setSkipState] = useState(() => { try { return JSON.parse(sessionStorage.getItem(SKIP)) || []; } catch { return []; } }), [typed, setTyped] = useState(''), [coupon, setCoupon] = useState(''), [quote, setQuote] = useState(null), [going, setGoing] = useState(false), asked = useRef(0);
   const setSkip = (l) => { setSkipState(l); sessionStorage.setItem(SKIP, JSON.stringify(l)); };
   useSeo('Cart', '', { index: false });
   const lines = data.cart.map(lineOf), later = data.later.map(lineOf), good = lines.filter((l) => orderable(l) && (!live || l.total > 0)), chosen = good.filter((l) => !skip.includes(l.key)), stuck = lines.length - good.length;
@@ -87,7 +87,7 @@ export function Cart() {
             {quote ? <QuoteTotals q={quote} /> : <Totals lines={chosen} fee={live ? null : settings.deliveryFee} unknown={live ? 'Shown at checkout' : undefined} />}{live && !account && <p className="small soft">Sign in at checkout to use a coupon and see delivery and GST.</p>}
             {quote?.lines.filter((l) => l.problem).map((l) => <Note key={l.key} kind="warn"><b>{l.name}</b>: {l.problem}</Note>)}
             {stuck > 0 && <Note kind="warn">{plural(stuck, 'item')} not in stock or not listed for your vehicle will stay in your cart and not be ordered.</Note>}
-            <Next total={total}><button className="btn full" disabled={!chosen.length} onClick={() => checkout({ source: 'cart', items, ...(quote?.coupon && { coupon }) })}>Proceed to checkout</button></Next><p className="small faint">{!live ? 'Demo checkout. No money is taken.' : site.ordersOpen ? 'Prices and stock are checked again at checkout.' : 'Test mode. Orders are not real yet and nothing is delivered.'}</p></aside>
+            <Next total={total}><button className="btn full" disabled={!chosen.length || going} onClick={() => { setGoing(true); checkout({ source: 'cart', items, ...(quote?.coupon && { coupon }) }); }}>{going && <LoaderCircle size={16} className="wheel" aria-hidden="true" />}Proceed to checkout</button></Next><p className="small faint">{!live ? 'Demo checkout. No money is taken.' : site.ordersOpen ? 'Prices and stock are checked again at checkout.' : 'Test mode. Orders are not real yet and nothing is delivered.'}</p></aside>
         </div>)}
       {later.length > 0 && <section><h2>Saved for later</h2><div className="sheet rows" style={{ marginTop: 16, paddingBlock: 4 }}>{later.map((l) => <Line key={l.key} line={l}><button className="btn line sm" onClick={() => backToCart(l.key)}>Move to cart</button><button className="link small" onClick={() => dropLine(l.key)}>Remove</button></Line>)}</div></section>}
     </div>

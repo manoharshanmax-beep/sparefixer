@@ -9,7 +9,7 @@ import { productPath } from '../services/catalogue.js';
 import { orderable, plain, withId } from '../services/fitment.js';
 import { payOnline } from '../services/razorpay.js';
 import { load } from '../services/storage.js';
-import AddressForm, { addressText, KINDS } from '../components/AddressForm.jsx';
+import AddressForm, { addressText } from '../components/AddressForm.jsx';
 import { WANT } from '../components/BuyButtons.jsx';
 import { Fit } from '../components/ProductCard.jsx';
 import { Next, QuoteTotals } from '../components/Totals.jsx';
@@ -29,7 +29,7 @@ function SignInFirst() {
   return <Wrap><Empty top title="Sign in to finish your order" action={dialog ? undefined : 'Sign in'} onClick={open}>Your items will be waiting.</Empty></Wrap>;
 }
 
-// ---- Start: what was chosen becomes a checkout ----
+// ---- Start: what was chosen becomes a checkout. With a saved address we deliver to, it opens at the summary, where it can be changed ----
 function wanted(data, lineOf) {
   try { const w = JSON.parse(sessionStorage.getItem(WANT)); if (w?.items?.length) return w; } catch { /* nothing kept */ }
   const items = data.cart.map(lineOf).filter(orderable).map((l) => ({ offerId: l.id, qty: l.qty, vehicle: plain(l.vehicle) }));
@@ -43,7 +43,7 @@ export function Checkout() {
     started.current = true;
     const want = wanted(data, lineOf);
     if (!want) return setProblem('empty');
-    server('POST', '/checkout', want).then((c) => { sessionStorage.removeItem(WANT); nav(`/checkout/address?session=${c.id}`, { replace: true }); }, (e) => { started.current = false; setProblem(e.message); });
+    server('POST', '/checkout', want).then((c) => { sessionStorage.removeItem(WANT); nav(`/checkout/${c.addressId && !c.quote?.shops.some((x) => x.problem) ? 'summary' : 'address'}?session=${c.id}`, { replace: true }); }, (e) => { started.current = false; setProblem(e.message); });
   }, [here, account]); // eslint-disable-line
   if (problem === 'empty') return <Wrap><Empty top title="There is nothing to check out" action="Go to cart" to="/cart">Parts must be in stock and listed for your vehicle before they can be ordered.</Empty></Wrap>;
   if (problem) return <Wrap><Empty top title="Checkout did not open" action="Go to cart" to="/cart">{problem}</Empty></Wrap>;
@@ -73,19 +73,19 @@ const shortNames = (lines) => <div className="rows">{lines.map((l) => <div key={
 
 // ---- 1. Address ----
 export const Address = step('Delivery address', 0, function ChooseAddress({ c, patch }) {
-  const { data, account, saveAddress, dropAddress } = useStore(), nav = useNavigate(), list = data.addresses, [edit, setEdit] = useState(null), [picked, setPicked] = useState(c.addressId), [problem, setProblem] = useState(''), [busy, setBusy] = useState(false);
+  const { data, saveAddress, dropAddress } = useStore(), nav = useNavigate(), list = data.addresses, [edit, setEdit] = useState(null), [picked, setPicked] = useState(c.addressId), [problem, setProblem] = useState(''), [busy, setBusy] = useState(false);
   const at = list.find((a) => a.id === picked) || list.find((a) => a.id === c.addressId), form = edit || (!list.length ? {} : null), stuck = c.quote.shops.filter((x) => x.problem);
   const tryTo = async (work) => { setBusy(true); setProblem(''); try { return await work(); } catch (e) { setProblem(e.message); } finally { setBusy(false); } };
   const pick = (id) => { setPicked(id); return tryTo(() => patch({ addressId: id })); };
-  const keep = async (a) => { const r = await saveAddress(edit?.id || null, a); setEdit(null); await pick(r.id); };
-  const go = () => tryTo(async () => { const r = await patch({ addressId: at.id }); if (!r.quote.shops.some((x) => x.problem)) nav(`/checkout/summary?session=${c.id}`); });
+  const go = (id) => { setPicked(id); return tryTo(async () => { const r = await patch({ addressId: id }); if (!r.quote.shops.some((x) => x.problem)) nav(`/checkout/summary?session=${c.id}`); }); };
+  const keep = async (a) => { const r = await saveAddress(edit?.id || null, a); setEdit(null); await go(r.id); };
   return <div className="stack" style={{ maxWidth: 820 }}>
-    {!form && list.map((a) => <div key={a.id} className="sheet stack-s"><label className="pick"><input type="radio" name="address" checked={at?.id === a.id} onChange={() => pick(a.id)} /><span><b>{a.name}</b> <span className="tag">{KINDS[a.kind] || 'Home'}</span>{a.isDefault && list.length > 1 && <> <span className="tag ok">Default</span></>}<br /><span className="soft">{addressText(a)}<br />{a.phone}{a.altPhone && `, ${a.altPhone}`}</span></span></label>
+    {!form && list.map((a) => <div key={a.id} className="sheet stack-s"><label className="pick"><input type="radio" name="address" checked={at?.id === a.id} onChange={() => pick(a.id)} /><span><b>{a.name}</b>{a.isDefault && list.length > 1 && <> <span className="tag ok">Default</span></>}<br /><span className="soft">{addressText(a)}<br />{a.phone}{a.altPhone && `, ${a.altPhone}`}</span></span></label>
       <div className="row-s" style={{ gap: 18 }}><button className="link small" onClick={() => setEdit(a)}>Edit</button><button className="link small" onClick={() => tryTo(() => dropAddress(a.id))}>Delete</button>{!a.isDefault && <button className="link small" onClick={() => tryTo(() => saveAddress(a.id, { ...a, isDefault: true }))}>Make default</button>}</div></div>)}
-    {form ? <div className="sheet"><AddressForm start={{ name: account.name, phone: account.phone || '', pin: load('pin', ''), ...form }} onSave={keep} onCancel={list.length ? () => setEdit(null) : null} /></div> : <button className="btn line" style={{ justifySelf: 'start' }} onClick={() => setEdit({})}>Add a new address</button>}
+    {form ? <div className="sheet"><AddressForm start={{ pin: load('pin', ''), ...form }} action="Save and continue" onSave={keep} onCancel={list.length ? () => setEdit(null) : null} /></div> : <button className="btn line" style={{ justifySelf: 'start' }} onClick={() => setEdit({})}>Add a new address</button>}
     {!form && at && stuck.map((x) => <Note key={x.id} kind="bad"><b>{x.problem}</b><span className="row" style={{ marginTop: 10 }}>{x.canPickup && <button className="btn sm" disabled={busy} onClick={() => tryTo(() => patch({ methods: { ...c.methods, [x.id]: 'pickup' } }))}>Pick up at {x.name}</button>}<Link className="link small" to="/shops">Find a parts shop near you</Link></span></Note>)}
     {!form && at && !stuck.length && delivers(at.pin) && <Note kind="ok">We deliver to {at.pin}.</Note>}{problem && <Note kind="bad">{problem}</Note>}
-    {!form && <Next total={owed(c.quote.total, c.quote.open)}><button className="btn" style={{ justifySelf: 'start' }} disabled={busy || !at || !!stuck.length} onClick={go}>Deliver to this address</button></Next>}</div>;
+    {!form && <Next total={owed(c.quote.total, c.quote.open)}><button className="btn" style={{ justifySelf: 'start' }} disabled={busy || !at || !!stuck.length} onClick={() => go(at.id)}>{busy && <LoaderCircle size={16} className="wheel" aria-hidden="true" />}Deliver to this address</button></Next>}</div>;
 });
 
 // ---- 2. Summary ----
@@ -115,7 +115,7 @@ export const Summary = step('Order summary', 1, function Review({ c, patch }) {
       {live && <><form className="row-s" onSubmit={(e) => { e.preventDefault(); change({ coupon: typed.trim() }); }}><input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Coupon code" aria-label="Coupon code" /><button className="btn line sm" style={{ minHeight: 44 }}>Apply</button></form>
         {q.coupon && <p className="small" style={{ color: 'var(--ok)' }}>{q.coupon.code} applied. <button className="link" onClick={() => { setTyped(''); change({ coupon: '' }); }}>Remove</button></p>}{c.coupon && q.couponProblem && <p className="err">{q.couponProblem} <button className="link" onClick={() => { setTyped(''); change({ coupon: '' }); }}>Remove it</button></p>}</>}
       <QuoteTotals q={q} />{bad.length > 0 && <Note kind="warn">Remove the parts that cannot be ordered to continue. They stay in your cart.</Note>}{problem && <Note kind="bad">{problem}</Note>}
-      <Next total={owed(q.total, q.open)}><button className="btn full" disabled={busy || !!bad.length || !!stuck.length || !!(c.coupon && q.couponProblem)} onClick={go}>{busy ? 'Checking price and stock' : 'Continue to payment'}</button></Next></aside></div>;
+      <Next total={owed(q.total, q.open)}><button className="btn full" disabled={busy || !!bad.length || !!stuck.length || !!(c.coupon && q.couponProblem)} onClick={go}>{busy && <LoaderCircle size={16} className="wheel" aria-hidden="true" />}{busy ? 'Checking price and stock' : 'Continue to payment'}</button></Next></aside></div>;
 });
 
 // ---- 3. Payment ----

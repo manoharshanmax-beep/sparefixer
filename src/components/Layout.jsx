@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, Bike, CalendarClock, Car, ChevronDown, GitCompareArrows, Heart, LayoutDashboard, LogOut, MapPin, Menu, Moon, Package, Plus, Settings, ShoppingCart, Store as Shop, Sun, User, X } from 'lucide-react';
+import { Bell, Bike, CalendarClock, Car, ChevronDown, GitCompareArrows, Heart, House, LayoutDashboard, LogOut, MapPin, Menu, Moon, Package, Plus, Search as Glass, ShoppingCart, Store as Shop, Sun, User, X } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { MARK, WORD } from '../data/logo.js';
 import { vehicleName } from '../services/fitment.js';
@@ -50,6 +50,22 @@ function Drawer({ close }) {
         <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}{theme === 'dark' ? 'Light theme' : 'Dark theme'}</button>
       </nav>
     </Dialog>
+  );
+}
+
+// The phone's menu, under the thumb. Not in the checkout, where only the next step matters.
+function Tabs({ cartCount, menu, setMenu }) {
+  const { account, notices, setDialog } = useStore(), { pathname } = useLocation();
+  if (/^\/(checkout|payment)\b/.test(pathname)) return null;
+  return (
+    <nav className="tabs" aria-label="Quick menu">
+      <NavLink to="/" end aria-label="Home"><House size={25} /></NavLink>
+      <NavLink to="/parts" aria-label="Look for parts"><Glass size={25} /></NavLink>
+      <NavLink to="/cart" aria-label={`Cart, ${cartCount} items`}><ShoppingCart size={25} />{cartCount > 0 && <span className="count" aria-hidden="true" key={cartCount}>{cartCount}</span>}</NavLink>
+      <button aria-label="Open menu" onClick={() => setMenu('drawer')}><Menu size={26} /></button>
+      {account ? <div className="account-wrap"><button aria-label={`Account menu for ${account.name}`} aria-expanded={menu === 'account'} onClick={() => setMenu(menu ? '' : 'account')}><span className="face">{account.name[0]?.toUpperCase() || <User size={18} />}</span>{notices.some((n) => n.to === account.id && !n.read) && <span className="dot" />}</button>{menu === 'account' && <AccountMenu close={() => setMenu('')} />}</div>
+        : <button aria-label="Sign in" onClick={() => setDialog({ name: 'login' })}><User size={25} /></button>}
+    </nav>
   );
 }
 
@@ -106,6 +122,7 @@ export default function Layout() {
       <main id="main" tabIndex={-1} style={{ outline: 'none' }}>{LIVE && pathname === '/' && s.site.banners?.length > 0 && <div className="wrap stack-s" style={{ paddingTop: 16 }}>{s.site.banners.map((b) => <Banner key={b.id} b={b} />)}</div>}<Suspense fallback={<div className="wrap page"><Loading /></div>}><Outlet /></Suspense></main>
       <Footer />
       <CompareTray />
+      <Tabs cartCount={cartCount} menu={menu} setMenu={setMenu} />
       {menu === 'drawer' && <Drawer close={() => setMenu('')} />}
       {menu === 'place' && <Dialog title="Where are you?" onClose={() => setMenu('')}><PlacePicker onDone={() => setMenu('')} /></Dialog>}
       {dialog?.name === 'vehicle' && <VehicleDialog />}

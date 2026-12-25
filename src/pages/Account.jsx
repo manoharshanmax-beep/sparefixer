@@ -5,7 +5,7 @@ import { useStore } from '../context/Store.jsx';
 import { vehicleDetail } from '../services/fitment.js';
 import { dateText } from '../services/text.js';
 import { ChangePassword, ROLES } from '../components/LoginDialog.jsx';
-import AddressForm, { addressText, KINDS } from '../components/AddressForm.jsx';
+import AddressForm, { addressText } from '../components/AddressForm.jsx';
 import { mapPath, ShopRow } from '../components/Shops.jsx';
 import { Confirm, Empty, Field, Loading, Plate, isEmail, isPhone, need, useForm, useSeo } from '../components/ui.jsx';
 
@@ -51,7 +51,7 @@ export function Addresses() {
   const tell = (work, done) => work.then(() => done && toast(done), (e) => toast(e.message));
   return <NeedAccount><div className="stack"><div className="between"><h1>Saved addresses</h1>{!edit && <button className="btn" onClick={() => setEdit({})}>Add an address</button>}</div>
     {edit && <div className="sheet"><AddressForm key={edit.id || 'new'} start={edit} onSave={async (a) => { await saveAddress(edit.id || null, a); setEdit(null); toast('Address saved'); }} onCancel={() => setEdit(null)} /></div>}
-    {data.addresses.length ? <div className="sheet rows" style={{ paddingBlock: 4 }}>{data.addresses.map((a) => <div key={a.id} className="between" style={{ paddingBlock: 14 }}><div><b>{a.name}</b> <span className="tag">{KINDS[a.kind] || 'Home'}</span>{a.isDefault && data.addresses.length > 1 && <> <span className="tag ok">Default</span></>}<p className="soft">{addressText(a)}<br />{a.phone}{a.altPhone && `, ${a.altPhone}`}</p></div><div className="row"><button className="link small" onClick={() => setEdit(a)}>Edit</button>{!a.isDefault && <button className="link small" onClick={() => tell(saveAddress(a.id, { ...a, isDefault: true }))}>Make default</button>}<button className="link small" onClick={() => tell(dropAddress(a.id), 'Address removed')}>Remove</button></div></div>)}</div> : !edit && <p className="soft">No addresses yet. You can also add one at checkout.</p>}</div></NeedAccount>;
+    {data.addresses.length ? <div className="sheet rows" style={{ paddingBlock: 4 }}>{data.addresses.map((a) => <div key={a.id} className="between" style={{ paddingBlock: 14 }}><div><b>{a.name}</b>{a.isDefault && data.addresses.length > 1 && <> <span className="tag ok">Default</span></>}<p className="soft">{addressText(a)}<br />{a.phone}{a.altPhone && `, ${a.altPhone}`}</p></div><div className="row"><button className="link small" onClick={() => setEdit(a)}>Edit</button>{!a.isDefault && <button className="link small" onClick={() => tell(saveAddress(a.id, { ...a, isDefault: true }))}>Make default</button>}<button className="link small" onClick={() => tell(dropAddress(a.id), 'Address removed')}>Remove</button></div></div>)}</div> : !edit && <p className="soft">No addresses yet. You can also add one at checkout.</p>}</div></NeedAccount>;
 }
 export function SavedShops() {
   const { data, visibleShops } = useStore();

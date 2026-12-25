@@ -49,7 +49,7 @@ export async function reverse(point) {
     address: [a.house_number, a.road, a.neighbourhood || a.suburb].filter(Boolean).join(', '),
     street: a.road || '', area: a.neighbourhood || a.suburb || '',
     city: a.city || a.town || a.village || a.municipality || '',
-    district: a.state_district || a.county || '', state: a.state || '', pin: a.postcode || '',
+    district: a.state_district || a.county || '', state: a.state || '', pin: (a.postcode || '').replace(/\D/g, ''),
   };
 }
 
