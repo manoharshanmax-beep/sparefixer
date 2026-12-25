@@ -46,6 +46,9 @@ export function useData(loader) {
 }
 
 export { inr } from './text.js';
-export const productPath = (p) => `/product/${[p.brand, p.name, p.partNo].join(' ').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}--${p.id}`;
+// A kind of part, ordered without a part number. Which one fits, and its price, are agreed by phone before anything is sent.
+// shortcut: the demo store only, add it to backend/ before orders by kind are wanted with the marketplace server.
+export const typeItem = (t) => ({ id: 'type-' + t.id, asType: t, name: t.name, brand: 'Exact part number confirmed by phone', partNo: '', cat: t.cat, sub: t.name, pic: t.pic, about: t.does });
+export const productPath = (p) => p.asType ? `/part/${p.asType.id}` : `/product/${[p.brand, p.name, p.partNo].join(' ').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}--${p.id}`;
 export const normPart = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 export const samePart = (a, b) => normPart(a.brand) === normPart(b.brand) && normPart(a.partNo) && normPart(a.partNo) === normPart(b.partNo);

@@ -5,9 +5,9 @@
 import { flushSync } from 'react-dom';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import * as db from '../services/storage.js';
-import { loadParts, useData } from '../services/catalogue.js';
+import { loadParts, typeItem, useData } from '../services/catalogue.js';
 import { categoryOf, subOf } from '../data/categories.js';
-import { partTypeByName } from '../data/partTypes.js';
+import { PART_TYPES, partTypeByName } from '../data/partTypes.js';
 import { fitFor, priceFor, vehicleName } from '../services/fitment.js';
 import { answer } from '../services/demo.js';
 import { tellNews } from '../services/news.js';
@@ -125,7 +125,7 @@ export function StoreProvider({ children }) {
   }, [catalogue.data, edits, shared.products, shopById]);
   // Published = has a picture, is not hidden by an admin, and its shop is visible.
   const published = useMemo(() => products.filter((p) => !p.hidden && (p.pic || p.img || p.photos?.length) && (!p.sellerId || (p.shop && !p.shop.hidden && !p.shop.closed))), [products]);
-  const productById = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const productById = useMemo(() => new Map([...PART_TYPES.map(typeItem), ...products].map((p) => [p.id, p])), [products]);
   const visibleShops = useMemo(() => shared.shops.filter((s) => !s.hidden), [shared.shops]);
 
   const vehicle = data.vehicles.find((v) => v.id === data.vehicleId) || null;

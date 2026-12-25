@@ -13,7 +13,7 @@ export function Fit({ product, vehicle, long, model }) {
   const says = {
     yes: ['yes', CircleCheck, `Fits your ${name}`],
     any: ['any', CircleCheck, 'Fits all vehicles'],
-    maybe: ['maybe', CircleAlert, long ? `${product.brand} lists this for the ${vehicle?.model} (“${fit.rule?.d || 'model listed'}”). Match the part number on your old part before you buy.` : `Listed for ${vehicle?.model}. Check the part number`],
+    maybe: ['maybe', CircleAlert, product.asType ? `Matched to your ${name} by phone` : long ? `${product.brand} lists this for the ${vehicle?.model} (“${fit.rule?.d || 'model listed'}”). Match the part number on your old part before you buy.` : `Listed for ${vehicle?.model}. Check the part number`],
     no: ['', CircleX, `Not listed for your ${name}`],
     none: ['', CircleAlert, listed(product, model)],
   }[fit.state];

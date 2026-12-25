@@ -13,9 +13,10 @@ import { inSentence, plural, searchable, span } from '../services/text.js';
 import Listing from '../components/Listing.jsx';
 import PartsList, { PartsRail, PartTile } from '../components/PartsList.jsx';
 import Turntable from '../components/Turntable.jsx';
+import BuyButtons from '../components/BuyButtons.jsx';
 import ProductCard from '../components/ProductCard.jsx';
 import VehiclePicker from '../components/VehiclePicker.jsx';
-import { Empty, LoadError, Loading, MakeLogo, Note, Plate, useSeo, VehiclePic } from '../components/ui.jsx';
+import { Empty, LoadError, Loading, MakeLogo, Note, Plate, Qty, useSeo, VehiclePic } from '../components/ui.jsx';
 import { LIVE } from '../services/live.js';
 import { call } from '../live/api.js';
 import NotFound from './NotFound.jsx';
@@ -142,7 +143,7 @@ export function ModelPage() {
 // One kind of part: what it does, when to change it, what to match, and the numbers on file for a vehicle.
 export function PartTypePage() {
   const { id } = useParams(), [q] = useSearchParams();
-  const { published, vehicle, catalogue } = useStore();
+  const { published, vehicle, catalogue, productById, live } = useStore(), [qty, setQty] = useState(1);
   const t = partType(id);
   const asked = q.get('model') ? { type: q.get('type'), make: q.get('make'), model: q.get('model') } : null;
   const same = vehicle && (!asked || (vehicle.make === asked.make && vehicle.model === asked.model));
@@ -150,9 +151,10 @@ export function PartTypePage() {
   const all = useMemo(() => published.filter((p) => p.sub === t?.name), [published, t]);
   const mine = useMemo(() => fitting(all, v), [all, v]);
   const list = v ? mine : all;
+  useEffect(() => setQty(1), [id]);
   useSeo(t?.name, t && `${t.name}: ${t.does} What to check and what to match when you buy.`);
   if (!t) return <NotFound title="We do not have that part" to="/categories" action="See all parts" />;
-  const cat = categoryOf(t.cat), name = v && vehicleName(v), need = `/shops?need=${encodeURIComponent(t.name + (v ? ` for ${name}` : ''))}`;
+  const buy = !live && (!v || applies(t, v.type, { ev: v.ev, fuel: v.fuel })), cat = categoryOf(t.cat), name = v && vehicleName(v), need = `/shops?need=${encodeURIComponent(t.name + (v ? ` for ${name}` : ''))}`;
   const near = cat.subs.map(([s]) => partTypeByName(s)).filter((x) => x && x.id !== t.id && (!v || applies(x, v.type, { ev: v.ev, fuel: v.fuel }))).slice(0, 6);
   return (
     <div className="wrap page stack-l" style={{ gap: 56 }}>
@@ -164,14 +166,15 @@ export function PartTypePage() {
             <div><h1>{t.name}{v && ` for ${name}`}</h1><p style={{ fontSize: 18, marginTop: 8 }}>{t.does}</p>{v && !applies(t, v.type, { ev: v.ev, fuel: v.fuel }) && <p className="soft" style={{ marginTop: 10 }}>{typeOf(v.type).many}{v.ev ? ' that run on batteries' : ''} do not usually have this part. <Link className="link" to={v === vehicle ? '/parts' : modelPath(v.type, v.make, v.model)}>See the parts your {v.model} uses</Link></p>}{FUEL_NOTE[t.fuel] && <p style={{ marginTop: 10 }}><span className="tag">{FUEL_NOTE[t.fuel]}</span></p>}</div>
             <div><h2 className="h3">Signs it needs replacing</h2><ul className="ticks">{t.signs.map((s) => <li key={s}>{s[0].toUpperCase() + s.slice(1)}</li>)}</ul></div>
             <div><h2 className="h3">What to match when you buy</h2><p className="measure">{t.match}.</p></div>
-            <div className="row"><Link className="btn" to={need}><MapPin size={17} />Find shops near me</Link><Link className="btn line" to={need.replace('/shops', '/mechanics')}>Find a mechanic</Link></div>
+            {buy && <div className="stack-s"><div className="row buy-row"><Qty value={qty} onChange={setQty} /><div className="buy-bar"><BuyButtons product={productById.get('type-' + t.id)} qty={qty} wide vehicle={same ? vehicle : null} /></div></div><p className="small soft measure">The exact part and its price are confirmed by phone before anything is sent. Cash on delivery.</p></div>}
+            <div className="row"><Link className={`btn ${buy ? 'line' : ''}`} to={need}><MapPin size={17} />Find shops near me</Link><Link className="btn line" to={need.replace('/shops', '/mechanics')}>Find a mechanic</Link></div>
           </div>
         </div>
         <p className="small faint">The picture shows a typical part. Yours may look different.</p>
       </div>
       <section><div className="head"><div><h2>{v ? `Part numbers for the ${name}` : 'Part numbers on file'}</h2></div>{list.length > 8 && <Link className="link" to={`/categories/${cat.id}?sub=${encodeURIComponent(t.name)}${v && !same ? '&fit=0' : ''}`}>See all {list.length}</Link>}</div>
         {catalogue.loading ? <Loading rows={2} /> : list.length ? <div className="grid">{list.slice(0, 8).map((p) => <ProductCard key={p.id} product={p} model={v?.model} />)}</div>
-          : <div className="sheet row" style={{ gap: 20 }}><ShopIcon size={28} aria-hidden="true" /><p className="measure" style={{ flex: 1, minWidth: 240 }}>{v ? `The makers’ lists we hold do not give a number for this part on the ${v.model}.` : 'No part number on file yet.'} Take your old part, or the number printed on it, to a shop near you.</p><Link className="btn line" to={need}>Find shops near me</Link></div>}</section>
+          : <div className="sheet row" style={{ gap: 20 }}><ShopIcon size={28} aria-hidden="true" /><p className="measure" style={{ flex: 1, minWidth: 240 }}>{v ? `The makers’ lists we hold do not give a number for this part on the ${v.model}.` : 'No part number on file yet.'} {buy ? 'Buy it above and we match it by phone, or take your old part to a shop near you.' : 'Take your old part, or the number printed on it, to a shop near you.'}</p><Link className="btn line" to={need}>Find shops near me</Link></div>}</section>
       {near.length > 0 && <section><div className="head"><h2>More {cat.name.toLowerCase()} parts</h2><Link className="link" to={v ? modelPath(v.type, v.make, v.model) : `/categories/${cat.id}`}>{v ? `All ${v.model} parts` : `All ${cat.name.toLowerCase()}`}</Link></div><div className="tiles">{near.map((x) => <PartTile key={x.id} type={x} to={`/part/${x.id}${asked ? '?' + q : ''}`} />)}</div></section>}
     </div>
   );

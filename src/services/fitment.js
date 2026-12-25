@@ -1,4 +1,6 @@
 // Pure fitment rules: no browser APIs, covered by `npm test`.
+import { applies } from '../data/partTypes.js';
+
 export const vehicleKey = (v) => [v.type, v.make, v.model].join('|');
 // The answers that name a vehicle, without its pictures, and back again with the id the site uses for it.
 export const plain = (v) => v && { type: v.type, make: v.make, model: v.model, year: v.year, gen: v.gen || '', generation: v.generation || '', fuel: v.fuel || '', engine: v.engine || '', trans: v.trans || '', variant: v.variant || '' };
@@ -19,6 +21,7 @@ const DIESEL = /diesel|ddis|crdi|tdi\b|tdci|crde|multijet|quadrajet|dicor|hdi|\b
 export function fitFor(product, v) {
   if (product.universal) return { state: 'any' };
   if (!v) return { state: 'none' };
+  if (product.asType) return { state: applies(product.asType, v.type, v) ? 'maybe' : 'no' };
   const key = vehicleKey(v);
   let best = { state: 'no' };
   for (const r of product.rules || []) {

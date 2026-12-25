@@ -1,7 +1,7 @@
 // npm test: checks the rules that decide fit, price, search and import.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { canOrder, finishVehicle, fitFor, nextQuestion, orderable, priceFor } from '../src/services/fitment.js';
+import { canOrder, finishVehicle, fitFor, nextQuestion, orderable, plain, priceFor, withId } from '../src/services/fitment.js';
 import { distance, findVehicle, searchParts } from '../src/services/search.js';
 import { parseCsv, toCsv, totalText } from '../src/services/text.js';
 import { delivers } from '../src/data/delivery.js';
@@ -39,6 +39,12 @@ assert.equal(priceFor(pads, swift24).state, 'mrp');
 assert.equal(priceFor({ ...pads, mrp: null }, swift24).state, 'unavailable');
 assert.equal(priceFor({ universal: true, price: 400 }, null).amount, 400);
 assert.equal(fitFor({ rules: [{ k: 'car|Tata|Tiago', d: 'Tiago diesel' }] }, { type: 'car', make: 'Tata', model: 'Tiago', fuel: 'Petrol' }).state, 'no');
+// Every kind of part can be bought for the vehicles that use it, never with a price, and the fit survives the way through the checkout.
+for (const t of PART_TYPES) for (const v of [swift24, choose('bike', 'Bajaj', 'Pulsar NS160', { year: 2022 })]) {
+  const item = { asType: t }, state = applies(t, v.type, v) ? 'maybe' : 'no';
+  assert.equal(fitFor(item, v).state, state, t.name); assert.equal(fitFor(item, withId(plain(v))).state, state, t.name);
+  assert.equal(priceFor(item, v).state, state === 'no' ? 'unlisted' : 'unavailable'); assert.equal(priceFor(item, null).state, 'locked');
+}
 // Buying: a part with no price can be ordered, one that is not listed for the vehicle or is out of stock cannot.
 const cartLine = (state, total = null, product = { stock: null }) => ({ product, total, price: { state } });
 assert(orderable(cartLine('mrp', 500)) && orderable(cartLine('unavailable')) && !orderable(cartLine('unlisted')) && !orderable(cartLine('unavailable', null, { stock: 0 })) && !orderable(cartLine('gone', null, undefined)));
