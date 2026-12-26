@@ -23,6 +23,7 @@ No account is needed anywhere. The terminal shows the website's address and an a
 |---|---|
 | [docs/SETUP.md](docs/SETUP.md) | Running it on your computer, all commands |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Putting it online: Supabase, Render, DNS, Google, Razorpay, emails, backups, going back |
+| [docs/REPORT.md](docs/REPORT.md) | The changes of 26 December 2026: faults, repairs, pictures, tests, limits, going back |
 | [docs/TESTING.md](docs/TESTING.md) | What was tested, what was not, and known limits |
 | [docs/AUDIT.md](docs/AUDIT.md) | What was a demo before, the faults found, how it is built |
 | [docs/DATABASE.md](docs/DATABASE.md) | The tables, with diagrams |

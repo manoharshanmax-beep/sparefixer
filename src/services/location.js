@@ -1,6 +1,7 @@
 import { OSM } from './osm.js';
 import { fetchData } from './catalogue.js';
 import { searchable } from './text.js';
+import { inIndia, readFound, readPlace, savedTowns, uniquePlaces } from './address.js';
 
 export const metres = OSM.meters; // Haversine straight-line distance
 export const distanceText = (m) => (m < 950 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 9950 ? 1 : 0)} km`);
@@ -10,12 +11,19 @@ const GPS_ERRORS = {
   2: 'Your device could not find its position. Choose your area below.',
   3: 'Finding your position took too long. Try again, or choose your area below.',
 };
-export function gps() {
+// Always a fresh position, never one the browser kept from another place. A phone's first answer is often rough, so with `wait`
+// (milliseconds) it keeps listening for a better one and stops early once it is within 25 m.
+export function gps(wait = 0) {
   return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) return reject(Error('This browser cannot share its location. Choose your area below.'));
-    const ok = (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, source: 'gps', label: 'Your location' });
-    const rough = (e) => (e.code === 1 ? reject(Error(GPS_ERRORS[1])) : navigator.geolocation.getCurrentPosition(ok, (e2) => reject(Error(GPS_ERRORS[e2.code] || GPS_ERRORS[2])), { timeout: 12000, maximumAge: 300000 }));
-    navigator.geolocation.getCurrentPosition(ok, rough, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+    const geo = navigator.geolocation;
+    if (!geo) return reject(Error('This browser cannot share its location. Choose your area below.'));
+    let best = null, over = !wait;
+    const finish = (code) => { geo.clearWatch(id); clearTimeout(timer); if (best && !inIndia(best)) reject(Error('Your device gave a position outside India. Search for the place, or move the pin.')); else if (best) resolve(best); else reject(Error(GPS_ERRORS[code] || GPS_ERRORS[2])); };
+    const got = ({ coords: c }) => { if (!best || c.accuracy <= best.accuracy) best = { lat: c.latitude, lng: c.longitude, accuracy: Math.round(c.accuracy), source: 'gps', label: 'Your location' }; if (over || c.accuracy <= 25) finish(); };
+    // Indoors the exact way can fail where the rough one still answers.
+    const failed = (e) => { if (best) finish(); else if (e.code === 1) finish(1); else { over = true; geo.getCurrentPosition(got, (e2) => finish(e2.code), { timeout: 12000, maximumAge: 0 }); } };
+    const id = geo.watchPosition(got, failed, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    const timer = setTimeout(() => { over = true; if (best) finish(); }, wait);
   });
 }
 
@@ -25,33 +33,32 @@ async function getJson(url, options = {}, ms = 12000) {
   return r.json();
 }
 
-// Saved Tamil Nadu towns answer first; anything else goes to OpenStreetMap's search.
-export async function findPlaces(text) {
-  const q = searchable(text);
-  if (!q) return [];
-  const rank = { city: 0, town: 1, suburb: 2 };
-  const towns = await fetchData('towns').catch(() => []);
-  const local = towns.filter((t) => searchable(t[0]).startsWith(q)).sort((a, b) => rank[a[1]] - rank[b[1]]).slice(0, 6)
-    .map(([label, , lat, lng]) => ({ label, note: 'Tamil Nadu region', lat, lng, source: 'manual' }));
-  if (local.length) return local;
-  const found = await getJson(`https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=in&limit=6&q=${encodeURIComponent(text)}`)
-    .catch(() => { throw Error('Place search is not reachable right now. Try a nearby town, or pick a point on the map.'); });
-  return found.map((f) => { const [label, ...rest] = f.display_name.split(', '); return { label, note: rest.slice(0, 3).join(', '), lat: +f.lat, lng: +f.lon, source: 'manual' }; });
+// The address service: OpenStreetMap's own, or another server that speaks the same language (VITE_GEOCODER_URL).
+// Its rules allow one question a second, so questions wait their turn.
+const MAP = (import.meta.env.VITE_GEOCODER_URL || 'https://nominatim.openstreetmap.org').replace(/\/$/, '');
+let free = 0;
+async function askMap(path, q) {
+  const now = Date.now(), wait = Math.max(0, free - now);
+  free = now + wait + 1050;
+  if (wait) await new Promise((r) => setTimeout(r, wait));
+  return getJson(`${MAP}/${path}?${new URLSearchParams({ format: 'jsonv2', addressdetails: 1, 'accept-language': 'en', ...q })}`);
+}
+// Places in India with their town, district, state and PIN code, one line for each real place, nearest to `from` first.
+export async function findPlaces(text, from) {
+  if (!searchable(text)) return [];
+  try { return uniquePlaces((await askMap('search', { q: text, countrycodes: 'in', limit: 15 })).map(readFound), from); } catch {
+    const towns = uniquePlaces(savedTowns(await fetchData('towns').catch(() => []), text), from);
+    if (towns.length) return towns;
+    throw Error('Place search is not reachable right now. Try a nearby town, or pick a point on the map.');
+  }
 }
 // Town, district and state of a PIN code, or null when OpenStreetMap does not know it.
 export async function findPin(pin) {
-  const [f] = await getJson(`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=in&limit=1&postalcode=${pin}`), a = f?.address;
+  const [f] = await askMap('search', { countrycodes: 'in', limit: 1, postalcode: pin }), a = f?.address;
   return a?.state ? { city: a.city || a.town || a.village || a.municipality || '', district: a.state_district || a.county || '', state: a.state } : null;
 }
-export async function reverse(point) {
-  const { address: a } = await getJson(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${point.lat}&lon=${point.lng}`);
-  return {
-    address: [a.house_number, a.road, a.neighbourhood || a.suburb].filter(Boolean).join(', '),
-    street: a.road || '', area: a.neighbourhood || a.suburb || '',
-    city: a.city || a.town || a.village || a.municipality || '',
-    district: a.state_district || a.county || '', state: a.state || '', pin: (a.postcode || '').replace(/\D/g, ''),
-  };
-}
+// The address of exactly this spot, or nothing where the map service only knows something further away.
+export const reverse = async (point) => readPlace(await askMap('reverse', { lat: point.lat.toFixed(6), lon: point.lng.toFixed(6), zoom: 18 }), point);
 
 // ---- Public listings. Never shown as Sparefixer sellers. ----
 const row = ([id, name, lat, lng, kind, address, phone]) => ({ id: 'ov-' + id, name, point: { lat, lng }, groups: [kind], address, phone, hours: '', listing: 'Overture Maps' });

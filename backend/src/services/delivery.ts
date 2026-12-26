@@ -36,7 +36,7 @@ const JOB = `select sh.id, sh.status, sh.fee_paise, sh.note, sh.assigned_at, sh.
 const jobJson = (r: Row) => {
   const open = ['accepted', 'picked_up', 'out_for_delivery'].includes(r.status);
   return { id: r.id, ref: r.ref, status: r.status, items: r.items, fee: rupees(r.fee_paise), note: r.note, collect: r.payment_method === 'cod' ? rupees(r.total_paise) : null, at: r.assigned_at, deliveredAt: r.delivered_at, expected: r.expected, shop: { name: r.shop, phone: r.shop_phone, address: [r.shop_address, r.shop_landmark, r.shop_city, r.shop_pin].filter(Boolean).join(', '), point: { lat: r.shop_lat, lng: r.shop_lng } },
-    to: { area: `${r.address.city} ${r.address.pin}`, ...(open && { name: r.address.name, phone: r.phone, altPhone: r.address.altPhone || '', address: [r.address.line, r.address.landmark, r.address.city, r.address.pin].filter(Boolean).join(', '), point: r.lat ? { lat: r.lat, lng: r.lng } : null }) } };
+    to: { area: [r.address.city || r.address.district || 'Roadside', r.address.pin].filter(Boolean).join(' '), ...(open && { name: r.address.name, phone: r.phone, altPhone: r.address.altPhone || '', full: { ...r.address, phone: r.phone }, address: [r.address.line, r.address.landmark, r.address.city, r.address.pin].filter(Boolean).join(', '), point: r.lat ? { lat: r.lat, lng: r.lng } : null }) } };
 };
 export async function myDeliveries(me: Me) {
   await needPartner(me);

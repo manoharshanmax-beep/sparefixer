@@ -19,7 +19,7 @@ What you need: a [Supabase](https://supabase.com) project, a host for the server
    npm run seed
    ```
 
-   This makes the tables, the security rules, and adds 1,218 vehicle models and 1,055 part numbers.
+   This makes the tables, the security rules, and adds 1,218 vehicle models and 1,068 part numbers.
 5. The two storage folders are made by the server at its first start: `public-images` (shop and part photos) and `documents` (business papers, delivery proof), which opens only with links that end after five minutes.
 6. **Authentication, URL Configuration**: Site URL `https://sparefixer.com`. Redirect URLs: `https://sparefixer.com/**` and `http://localhost:5173/**`.
 7. **Authentication, Sign In / Providers, Email**: on, with “Confirm email” on. Smallest password length 10. Code length 6.

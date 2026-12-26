@@ -11,6 +11,8 @@ export function load(key, fallback) {
 export function save(key, value) {
   try { localStorage.setItem(PREFIX + key, JSON.stringify(value)); return true; } catch { return false; }
 }
+// What this device noted for the person who just left: their PIN code, what they were buying and what they unticked in the cart.
+export function forget() { try { localStorage.removeItem(PREFIX + 'pin'); ['buy', 'skip', 'later'].forEach((k) => sessionStorage.removeItem(PREFIX + k)); } catch { /* storage is blocked */ } }
 
 export const STORES = ['shops', 'products', 'photos', 'orders', 'notices', 'reports', 'reviews', 'overrides'];
 let opening;

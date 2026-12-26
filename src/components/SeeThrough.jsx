@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { SEE_THROUGH } from '../data/seeThrough.js';
+import { applies } from '../data/partTypes.js';
 import { can3d } from '../services/can3d.js';
 import { asset } from '../services/catalogue.js';
 
@@ -11,9 +12,9 @@ import { asset } from '../services/catalogue.js';
 export default function SeeThrough() {
   const { vehicle } = useStore(), go = useNavigate();
   const box = useRef(null), car = useRef(null), drag = useRef(null), frame = useRef(0);
-  const [kind, setKind] = useState(/bike|scooter/.test(vehicle?.type) ? 'bike' : 'car');
+  const [shown, setKind] = useState('car'), kind = vehicle ? (/bike|scooter/.test(vehicle.type) ? 'bike' : 'car') : shown; // your own kind of vehicle, and only the parts it has
   const [near, setNear] = useState(false), [live, setLive] = useState(false), [on, setOn] = useState(null);
-  const groups = SEE_THROUGH[kind], typeOf = (pic) => groups.flatMap(([, list]) => list).find(([p]) => p === pic)?.[1], part = on && typeOf(on);
+  const groups = SEE_THROUGH[kind].map(([title, list]) => [title, list.filter(([, t]) => !vehicle || applies(t, vehicle.type, vehicle))]).filter(([, list]) => list.length), typeOf = (pic) => groups.flatMap(([, list]) => list).find(([p]) => p === pic)?.[1], part = on && typeOf(on);
 
   useEffect(() => {
     if (!can3d()) return;
@@ -47,7 +48,7 @@ export default function SeeThrough() {
     const far = drag.current?.far; drag.current = null;
     if (!car.current || far > 6 || e.target.closest('a')) return;
     const touch = e.nativeEvent.pointerType === 'touch', pic = car.current.pick(e.clientX, e.clientY, touch ? 16 : 0);
-    if (pic && !touch) go(`/part/${typeOf(pic).id}`);
+    if (typeOf(pic) && !touch) go(`/part/${typeOf(pic).id}`);
   };
   const light = (pic) => () => car.current?.light(pic);
 
@@ -57,7 +58,7 @@ export default function SeeThrough() {
         <div className="see-copy">
           <h2>Don’t know its name? Point at it.</h2>
           <p>Every part sits where it does on a typical petrol {kind}. {live ? 'Drag to turn it. Pick a part to see what it does and which number fits yours.' : 'Pick a part to see what it does and which number fits yours.'}</p>
-          <div className="see-switch" role="group" aria-label="Vehicle">{['car', 'bike'].map((k) => <button key={k} aria-pressed={k === kind} onClick={() => setKind(k)}>{k === 'car' ? 'Car' : 'Bike'}</button>)}</div>
+          {!vehicle && <div className="see-switch" role="group" aria-label="Vehicle">{['car', 'bike'].map((k) => <button key={k} aria-pressed={k === kind} onClick={() => setKind(k)}>{k === 'car' ? 'Car' : 'Bike'}</button>)}</div>}
         </div>
         <div className="see-list">{groups.map(([title, list], i) => <details key={kind + title} name="see" open={!i}><summary>{title}<ChevronDown size={18} aria-hidden="true" /></summary>
           <div>{list.map(([pic, t]) => <Link key={pic} to={`/part/${t.id}`} className={pic === on ? 'on' : ''} onPointerEnter={light(pic)} onPointerLeave={light(null)} onFocus={light(pic)} onBlur={light(null)}>{t.name}</Link>)}</div></details>)}</div>

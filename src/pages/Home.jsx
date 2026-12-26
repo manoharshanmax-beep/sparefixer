@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import { useStore } from '../context/Store.jsx';
 import { TYPES } from '../data/types.js';
 import { CATEGORIES } from '../data/categories.js';
-import { fitFor, vehicleDetail, vehicleName } from '../services/fitment.js';
-import { plural } from '../services/text.js';
+import { fitFor, sure, vehicleDetail, vehicleName } from '../services/fitment.js';
 import { GUIDES } from '../data/guides.js';
 import ProductCard from '../components/ProductCard.jsx';
+import { Cards, fitTally } from '../components/Listing.jsx';
 import { GuideCards, LoadError, Loading, MakeLogo, PartPic, Plate, ShopScene, useSeo, VehiclePic } from '../components/ui.jsx';
 import HeroScene from '../components/HeroScene.jsx';
 import NearbyStrip from '../components/NearbyStrip.jsx';
@@ -16,10 +16,10 @@ const MAKES = [['Maruti Suzuki', 'car'], ['Hyundai', 'car'], ['Tata', 'car'], ['
 
 function Hero() {
   const { vehicle, setDialog, published } = useStore();
-  const count = useMemo(() => (vehicle ? published.filter((p) => fitFor(p, vehicle).state !== 'no').length : 0), [published, vehicle]);
+  const count = useMemo(() => (vehicle ? fitTally(published.filter((p) => fitFor(p, vehicle).state !== 'no'), vehicle) : ''), [published, vehicle]);
   if (vehicle) return (
     <section className="hero garage"><div className="wrap hero-mine">
-      <div><Plate vehicle={vehicle} /><h1>Parts for your {vehicle.model}</h1><p>{vehicleDetail(vehicle) || vehicle.make}{count > 0 && `. ${plural(count, 'part number')} on file.`}</p>
+      <div><Plate vehicle={vehicle} /><h1>Parts for your {vehicle.model}</h1><p>{vehicleDetail(vehicle) || vehicle.make}{count && `. ${count}.`}</p>
         <div className="row"><Link className="btn" to="/parts">See every part</Link><button className="btn line" onClick={() => setDialog({ name: 'vehicle' })}>Change vehicle</button></div></div>
       <VehiclePic type={vehicle.type} photo={vehicle.img} alt={vehicleName(vehicle)} eager />
     </div></section>
@@ -38,7 +38,7 @@ export default function Home() {
   useSeo('', '', { schema: { '@context': 'https://schema.org', '@graph': [{ '@type': 'Organization', name: 'Sparefixer', url: 'https://sparefixer.com', email: 'manohar@sparefixer.com', telephone: '+919626750414', sameAs: ['https://www.instagram.com/sparefixer/'] }, { '@type': 'WebSite', name: 'Sparefixer', url: 'https://sparefixer.com', potentialAction: { '@type': 'SearchAction', target: 'https://sparefixer.com/search?q={q}', 'query-input': 'required name=q' } }] } });
   // One part from each category, so the row shows a real spread. Parts a shop is selling come first.
   const shelf = useMemo(() => {
-    const pool = (vehicle ? published.filter((p) => fitFor(p, vehicle).state !== 'no') : published).slice().sort((a, b) => !!b.shop - !!a.shop);
+    const pool = (vehicle ? published.filter((p) => fitFor(p, vehicle).state !== 'no') : published).slice().sort((a, b) => !!b.shop - !!a.shop || (vehicle ? sure(fitFor(b, vehicle).state) - sure(fitFor(a, vehicle).state) : 0));
     const seen = new Set(), first = pool.filter((p) => !seen.has(p.cat) && seen.add(p.cat));
     return [...first, ...pool.filter((p) => !first.includes(p))].slice(0, 5);
   }, [published, vehicle]);
@@ -56,7 +56,7 @@ export default function Home() {
         <section className="trench"><div className="wrap"><div className="head"><h2>Vehicle brands</h2><Link className="link" to="/brands">All brands</Link></div>
           <div className="brands seven">{MAKES.map(([m, t, label]) => <Link key={m + t} to={`/brands/${t}/${encodeURIComponent(m)}`}><MakeLogo make={m} type={t} /><span>{label || m}</span></Link>)}</div></div></section>
         <section className="wrap"><div className="head"><h2>{vehicle ? `For your ${vehicleName(vehicle)}` : 'From the catalogue'}</h2><Link className="link" to="/products">See all</Link></div>
-          {catalogue.error ? <LoadError retry={catalogue.retry} /> : catalogue.loading ? <Loading rows={2} /> : shelf.length ? <div className="grid five">{shelf.map((p) => <ProductCard key={p.id} product={p} />)}</div> : <p className="soft">No part numbers on file for this vehicle yet. <Link className="link" to="/parts">See every kind of part it uses</Link></p>}</section>
+          {catalogue.error ? <LoadError retry={catalogue.retry} /> : catalogue.loading ? <Loading rows={2} /> : shelf.length ? <Cards list={shelf} vehicle={vehicle} className="grid five" /> : <p className="soft">No verified compatible part found for this vehicle yet. <Link className="link" to="/parts">See every kind of part it uses</Link></p>}</section>
         <div className="wrap"><section className="sell"><div><h2>Give your shop its own page</h2>
           <ol className="how"><li><h3>{online ? 'Ask for an account' : 'Create a seller account'}</h3><p className="soft">For parts shops, mechanics, tyre and battery shops, and service centres.</p></li><li><h3>Add your shop</h3><p className="soft">Photos, hours and the exact spot. It shows on the Shops page and on the map.</p></li><li><h3>List your parts</h3><p className="soft">Pick them from the catalogue and set your own price and stock.</p></li></ol>
           <Link className="btn" to="/sell">Add my shop</Link></div><ShopScene /></section></div>

@@ -14,7 +14,7 @@ function Mark({ text, query }) {
 }
 
 export default function Search({ initial = '' }) {
-  const { published, visibleShops, data, searched, update } = useStore();
+  const { published, visibleShops, data, searched, update, vehicle } = useStore();
   const [text, setText] = useState(initial);
   const [settled, setSettled] = useState(''); // text after typing pauses
   const [open, setOpen] = useState(false);
@@ -31,8 +31,8 @@ export default function Search({ initial = '' }) {
   const items = useMemo(() => {
     if (!open) return [];
     if (!settled) return (data.searches.length ? data.searches : popular).map((s) => ({ kind: 'recent', label: s, to: `/search?q=${encodeURIComponent(s)}` }));
-    return suggest(settled, { products: published, vehicles, shops: visibleShops });
-  }, [open, settled, published, vehicles, visibleShops, data.searches, popular]);
+    return suggest(settled, { products: published, vehicles, shops: visibleShops, mine: vehicle });
+  }, [open, settled, published, vehicles, visibleShops, data.searches, popular, vehicle]);
 
   const go = (item) => { setOpen(false); setAt(-1); input.current?.blur(); nav(item.product ? productPath(item.product) : item.to); };
   const submit = (e) => {

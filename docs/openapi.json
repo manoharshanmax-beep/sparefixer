@@ -898,6 +898,22 @@
           "type": "string",
           "maxLength": 500
          },
+         "age": {
+          "anyOf": [
+           {
+            "type": "integer",
+            "minimum": 13,
+            "maximum": 110
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "profiled": {
+          "type": "boolean",
+          "const": true
+         },
          "wantsEmail": {
           "type": "boolean"
          },
@@ -1295,94 +1311,114 @@
      "content": {
       "application/json": {
        "schema": {
-        "type": "object",
-        "properties": {
-         "name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-         },
-         "phone": {
-          "type": "string"
-         },
-         "altPhone": {
-          "anyOf": [
-           {
+        "oneOf": [
+         {
+          "type": "object",
+          "properties": {
+           "name": {
             "type": "string",
-            "const": ""
+            "minLength": 1,
+            "maxLength": 80
            },
-           {
+           "phone": {
             "type": "string"
-           }
-          ]
-         },
-         "house": {
-          "default": "",
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 80
-         },
-         "street": {
-          "default": "",
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 120
-         },
-         "area": {
-          "default": "",
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 120
-         },
-         "line": {
-          "default": "",
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 320
-         },
-         "landmark": {
-          "default": "",
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 120
-         },
-         "city": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-         },
-         "district": {
-          "default": "",
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 80
-         },
-         "state": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 60
-         },
-         "country": {
-          "default": "India",
-          "type": "string",
-          "const": "India"
-         },
-         "pin": {
-          "type": "string",
-          "pattern": "^[1-9]\\d{5}$"
-         },
-         "kind": {
-          "default": "home",
-          "type": "string",
-          "enum": [
-           "home",
-           "work",
-           "other"
-          ]
-         },
-         "point": {
-          "anyOf": [
-           {
+           },
+           "altPhone": {
+            "anyOf": [
+             {
+              "type": "string",
+              "const": ""
+             },
+             {
+              "type": "string"
+             }
+            ]
+           },
+           "house": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 80
+           },
+           "street": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 160
+           },
+           "area": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 120
+           },
+           "line": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 320
+           },
+           "landmark": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 120
+           },
+           "district": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 80
+           },
+           "country": {
+            "default": "India",
+            "type": "string",
+            "const": "India"
+           },
+           "instructions": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 300
+           },
+           "once": {
+            "default": false,
+            "type": "boolean"
+           },
+           "isDefault": {
+            "default": false,
+            "type": "boolean"
+           },
+           "kind": {
+            "type": "string",
+            "const": "roadside"
+           },
+           "city": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 80
+           },
+           "state": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 60
+           },
+           "pin": {
+            "default": "",
+            "anyOf": [
+             {
+              "type": "string",
+              "const": ""
+             },
+             {
+              "type": "string",
+              "pattern": "^[1-9]\\d{5}$"
+             }
+            ]
+           },
+           "point": {
             "type": "object",
             "properties": {
              "lat": {
@@ -1401,22 +1437,195 @@
              "lng"
             ]
            },
-           {
-            "type": "null"
+           "details": {
+            "default": {},
+            "type": "object",
+            "properties": {
+             "accuracy": {
+              "default": null,
+              "anyOf": [
+               {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "source": {
+              "default": "",
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 20
+             },
+             "colour": {
+              "default": "",
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 30
+             },
+             "plate": {
+              "default": "",
+              "type": "string",
+              "pattern": "^([A-Z0-9]{5,11})?$"
+             },
+             "handover": {
+              "default": "call",
+              "type": "string",
+              "enum": [
+               "call",
+               "pin",
+               "mechanic",
+               "workshop"
+              ]
+             }
+            }
            }
+          },
+          "required": [
+           "name",
+           "phone",
+           "kind",
+           "point"
           ]
          },
-         "isDefault": {
-          "default": false,
-          "type": "boolean"
+         {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+           },
+           "phone": {
+            "type": "string"
+           },
+           "altPhone": {
+            "anyOf": [
+             {
+              "type": "string",
+              "const": ""
+             },
+             {
+              "type": "string"
+             }
+            ]
+           },
+           "house": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 80
+           },
+           "street": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 160
+           },
+           "area": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 120
+           },
+           "line": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 320
+           },
+           "landmark": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 120
+           },
+           "district": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 80
+           },
+           "country": {
+            "default": "India",
+            "type": "string",
+            "const": "India"
+           },
+           "instructions": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 300
+           },
+           "once": {
+            "default": false,
+            "type": "boolean"
+           },
+           "isDefault": {
+            "default": false,
+            "type": "boolean"
+           },
+           "kind": {
+            "type": "string",
+            "enum": [
+             "home",
+             "work",
+             "other"
+            ]
+           },
+           "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+           },
+           "state": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+           },
+           "pin": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{5}$"
+           },
+           "point": {
+            "anyOf": [
+             {
+              "type": "object",
+              "properties": {
+               "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+               },
+               "lng": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+               }
+              },
+              "required": [
+               "lat",
+               "lng"
+              ]
+             },
+             {
+              "type": "null"
+             }
+            ]
+           }
+          },
+          "required": [
+           "name",
+           "phone",
+           "kind",
+           "city",
+           "state",
+           "pin"
+          ]
          }
-        },
-        "required": [
-         "name",
-         "phone",
-         "city",
-         "state",
-         "pin"
         ]
        }
       }
@@ -1466,94 +1675,114 @@
      "content": {
       "application/json": {
        "schema": {
-        "type": "object",
-        "properties": {
-         "name": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-         },
-         "phone": {
-          "type": "string"
-         },
-         "altPhone": {
-          "anyOf": [
-           {
+        "oneOf": [
+         {
+          "type": "object",
+          "properties": {
+           "name": {
             "type": "string",
-            "const": ""
+            "minLength": 1,
+            "maxLength": 80
            },
-           {
+           "phone": {
             "type": "string"
-           }
-          ]
-         },
-         "house": {
-          "default": "",
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 80
-         },
-         "street": {
-          "default": "",
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 120
-         },
-         "area": {
-          "default": "",
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 120
-         },
-         "line": {
-          "default": "",
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 320
-         },
-         "landmark": {
-          "default": "",
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 120
-         },
-         "city": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80
-         },
-         "district": {
-          "default": "",
-          "type": "string",
-          "minLength": 0,
-          "maxLength": 80
-         },
-         "state": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 60
-         },
-         "country": {
-          "default": "India",
-          "type": "string",
-          "const": "India"
-         },
-         "pin": {
-          "type": "string",
-          "pattern": "^[1-9]\\d{5}$"
-         },
-         "kind": {
-          "default": "home",
-          "type": "string",
-          "enum": [
-           "home",
-           "work",
-           "other"
-          ]
-         },
-         "point": {
-          "anyOf": [
-           {
+           },
+           "altPhone": {
+            "anyOf": [
+             {
+              "type": "string",
+              "const": ""
+             },
+             {
+              "type": "string"
+             }
+            ]
+           },
+           "house": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 80
+           },
+           "street": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 160
+           },
+           "area": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 120
+           },
+           "line": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 320
+           },
+           "landmark": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 120
+           },
+           "district": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 80
+           },
+           "country": {
+            "default": "India",
+            "type": "string",
+            "const": "India"
+           },
+           "instructions": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 300
+           },
+           "once": {
+            "default": false,
+            "type": "boolean"
+           },
+           "isDefault": {
+            "default": false,
+            "type": "boolean"
+           },
+           "kind": {
+            "type": "string",
+            "const": "roadside"
+           },
+           "city": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 80
+           },
+           "state": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 60
+           },
+           "pin": {
+            "default": "",
+            "anyOf": [
+             {
+              "type": "string",
+              "const": ""
+             },
+             {
+              "type": "string",
+              "pattern": "^[1-9]\\d{5}$"
+             }
+            ]
+           },
+           "point": {
             "type": "object",
             "properties": {
              "lat": {
@@ -1572,22 +1801,195 @@
              "lng"
             ]
            },
-           {
-            "type": "null"
+           "details": {
+            "default": {},
+            "type": "object",
+            "properties": {
+             "accuracy": {
+              "default": null,
+              "anyOf": [
+               {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1000000
+               },
+               {
+                "type": "null"
+               }
+              ]
+             },
+             "source": {
+              "default": "",
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 20
+             },
+             "colour": {
+              "default": "",
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 30
+             },
+             "plate": {
+              "default": "",
+              "type": "string",
+              "pattern": "^([A-Z0-9]{5,11})?$"
+             },
+             "handover": {
+              "default": "call",
+              "type": "string",
+              "enum": [
+               "call",
+               "pin",
+               "mechanic",
+               "workshop"
+              ]
+             }
+            }
            }
+          },
+          "required": [
+           "name",
+           "phone",
+           "kind",
+           "point"
           ]
          },
-         "isDefault": {
-          "default": false,
-          "type": "boolean"
+         {
+          "type": "object",
+          "properties": {
+           "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+           },
+           "phone": {
+            "type": "string"
+           },
+           "altPhone": {
+            "anyOf": [
+             {
+              "type": "string",
+              "const": ""
+             },
+             {
+              "type": "string"
+             }
+            ]
+           },
+           "house": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 80
+           },
+           "street": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 160
+           },
+           "area": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 120
+           },
+           "line": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 320
+           },
+           "landmark": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 120
+           },
+           "district": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 80
+           },
+           "country": {
+            "default": "India",
+            "type": "string",
+            "const": "India"
+           },
+           "instructions": {
+            "default": "",
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 300
+           },
+           "once": {
+            "default": false,
+            "type": "boolean"
+           },
+           "isDefault": {
+            "default": false,
+            "type": "boolean"
+           },
+           "kind": {
+            "type": "string",
+            "enum": [
+             "home",
+             "work",
+             "other"
+            ]
+           },
+           "city": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+           },
+           "state": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 60
+           },
+           "pin": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{5}$"
+           },
+           "point": {
+            "anyOf": [
+             {
+              "type": "object",
+              "properties": {
+               "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+               },
+               "lng": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+               }
+              },
+              "required": [
+               "lat",
+               "lng"
+              ]
+             },
+             {
+              "type": "null"
+             }
+            ]
+           }
+          },
+          "required": [
+           "name",
+           "phone",
+           "kind",
+           "city",
+           "state",
+           "pin"
+          ]
          }
-        },
-        "required": [
-         "name",
-         "phone",
-         "city",
-         "state",
-         "pin"
         ]
        }
       }
@@ -3048,6 +3450,10 @@
            "cod",
            "online"
           ]
+         },
+         "checked": {
+          "default": false,
+          "type": "boolean"
          }
         },
         "required": [
@@ -3246,6 +3652,10 @@
           "type": "string",
           "minLength": 0,
           "maxLength": 500
+         },
+         "checked": {
+          "default": false,
+          "type": "boolean"
          }
         },
         "required": [
@@ -3409,10 +3819,29 @@
         "type": "object",
         "properties": {
          "reason": {
+          "type": "string",
+          "enum": [
+           "Ordered by mistake",
+           "Selected the wrong spare part",
+           "Selected the wrong vehicle",
+           "Product is incompatible with my vehicle",
+           "Incorrect delivery address",
+           "Delivery is taking too long",
+           "Found a better price elsewhere",
+           "Product is no longer required",
+           "Purchased from a nearby shop",
+           "My vehicle has already been repaired",
+           "Payment-related issue",
+           "Seller requested cancellation",
+           "Delivery charges are too high",
+           "Other reason"
+          ]
+         },
+         "text": {
           "default": "",
           "type": "string",
           "minLength": 0,
-          "maxLength": 300
+          "maxLength": 500
          },
          "parts": {
           "minItems": 1,
@@ -3424,7 +3853,10 @@
            "maxLength": 40
           }
          }
-        }
+        },
+        "required": [
+         "reason"
+        ]
        }
       }
      }

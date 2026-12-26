@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom';
 import { CircleAlert, CircleCheck, CircleX, GitCompareArrows, Heart, LockKeyhole } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { inr, productPath } from '../services/catalogue.js';
-import { canOrder, fitFor, priceFor, stockText, vehicleName } from '../services/fitment.js';
-import BuyButtons, { NoStock } from './BuyButtons.jsx';
+import { fitFor, priceFor, stockText, vehicleName } from '../services/fitment.js';
+import BuyButtons from './BuyButtons.jsx';
 import { ProductPhoto } from './ui.jsx';
 
 // `model` is the model whose page the card is on, so it is the one named first.
@@ -11,10 +11,10 @@ export function Fit({ product, vehicle, long, model }) {
   const fit = fitFor(product, vehicle);
   const name = vehicleName(vehicle);
   const says = {
-    yes: ['yes', CircleCheck, `Fits your ${name}`],
-    any: ['any', CircleCheck, 'Fits all vehicles'],
-    maybe: ['maybe', CircleAlert, product.asType ? `Matched to your ${name} by phone` : long ? `${product.brand} lists this for the ${vehicle?.model} (“${fit.rule?.d || 'model listed'}”). Match the part number on your old part before you buy.` : `Listed for ${vehicle?.model}. Check the part number`],
-    no: ['', CircleX, `Not listed for your ${name}`],
+    yes: ['yes', CircleCheck, `Verified fit for your ${name}`],
+    any: ['any', CircleCheck, 'Universal, fits all vehicles'],
+    maybe: ['maybe', CircleAlert, product.asType ? `The number for your ${name} still has to be matched` : long ? `${product.brand} lists this for the ${vehicle?.model} (“${fit.rule?.d || 'model listed'}”). That is not a confirmed fit for your exact version, so match the part number on your old part before you buy.` : `Needs checking: listed for ${vehicle?.model}, match the number`],
+    no: ['', CircleX, `Not compatible with your ${name}`],
     none: ['', CircleAlert, listed(product, model)],
   }[fit.state];
   const I = says[1];
@@ -28,15 +28,15 @@ function listed(p, model) {
 // A catalogue part that a shop sells shows that shop's price instead of the printed MRP.
 export const asSold = (p, best) => (best && !p.shopId ? { ...p, price: best.price, mrp: best.mrp || p.mrp } : p);
 export function Price({ product, vehicle, big }) {
-  const { setDialog, bestOffer, live } = useStore();
+  const { setDialog, bestOffer } = useStore();
   const p = priceFor(asSold(product, bestOffer?.(product)), vehicle);
   const cls = `price ${big ? 'big' : ''}`;
   if (p.state === 'locked') return <div className={cls}><button className="row-s small link" style={{ alignItems: 'start' }} onClick={() => setDialog({ name: 'vehicle' })}><LockKeyhole size={15} style={{ flex: 'none', marginTop: 2 }} aria-hidden="true" />Select your vehicle to check compatibility and price</button></div>;
-  if (p.state === 'unlisted') return <div className={cls}><small>Price is shown for listed vehicles only</small></div>;
-  if (p.state === 'unavailable') return <div className={cls}><small>{live ? 'Ask for the price' : 'Price confirmed by phone'}</small></div>;
+  if (p.state === 'unlisted') return <div className={cls}><small>No price, because it is not compatible</small></div>;
+  if (p.state === 'unavailable') return <div className={cls}><small>No shop price yet</small></div>;
   return (
     <div className={cls}><b>{inr(p.amount)}</b><br />
-      <small>{p.state === 'mrp' ? 'Printed MRP' : p.mrp ? <><s>{inr(p.mrp)}</s> MRP</> : 'Seller price'}</small>
+      <small>{p.state === 'mrp' ? 'Printed MRP, not a selling price' : p.mrp ? <><s>{inr(p.mrp)}</s> MRP</> : 'Seller price'}</small>
     </div>
   );
 }
@@ -63,7 +63,7 @@ export default function ProductCard({ product: p, model }) {
       <div className="buy"><Price product={p} vehicle={vehicle} /></div>
       {!p.shop && offer && <p className="small soft">{price.state !== 'locked' && price.state !== 'unlisted' && `${inr(offer.price)} `}at {offer.shop.name}, {offer.shop.city}</p>}
       {p.shop && <p className="small soft">{stockText(p)} at {p.shop.name}, {p.shop.city}</p>}
-      <div className="card-buy">{!canOrder(p) ? <NoStock product={p} vehicle={vehicle} /> : price.state === 'unlisted' ? <Link className="btn line sm" to={to}>View part</Link> : <BuyButtons product={p} />}</div>
+      <div className="card-buy">{price.state === 'unlisted' ? <Link className="btn line sm" to={to}>View part</Link> : <BuyButtons product={p} />}</div>
     </article>
   );
 }

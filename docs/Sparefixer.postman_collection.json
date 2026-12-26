@@ -1268,7 +1268,7 @@
       ],
       "body": {
        "mode": "raw",
-       "raw": "{\n  \"name\": \"\",\n  \"phone\": \"\",\n  \"city\": \"\",\n  \"state\": \"\",\n  \"pin\": \"\"\n}"
+       "raw": "{\n  \"name\": \"\",\n  \"phone\": \"\",\n  \"kind\": \"roadside\",\n  \"point\": {\n    \"lat\": -90,\n    \"lng\": -180\n  }\n}"
       }
      }
     },
@@ -1303,7 +1303,7 @@
       ],
       "body": {
        "mode": "raw",
-       "raw": "{\n  \"name\": \"\",\n  \"phone\": \"\",\n  \"city\": \"\",\n  \"state\": \"\",\n  \"pin\": \"\"\n}"
+       "raw": "{\n  \"name\": \"\",\n  \"phone\": \"\",\n  \"kind\": \"roadside\",\n  \"point\": {\n    \"lat\": -90,\n    \"lng\": -180\n  }\n}"
       }
      }
     },
@@ -2046,7 +2046,7 @@
       ],
       "body": {
        "mode": "raw",
-       "raw": "{}"
+       "raw": "{\n  \"reason\": \"Ordered by mistake\"\n}"
       }
      }
     },

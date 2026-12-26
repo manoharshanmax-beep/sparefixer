@@ -1,10 +1,10 @@
 # Tests
 
-Results are from 24 and 25 December 2026, on test data that was thrown away afterwards.
+Results are from 24 to 26 December 2026, on test data that was thrown away afterwards. The 18 tests of 26 December are in [REPORT.md](REPORT.md).
 
 | What | How | Result |
 |---|---|---|
-| Server | `npm test` in `backend/`: 70 tests on a real PostgreSQL 16 with PostGIS, as a database user without special rights | 70 of 70 pass |
+| Server | `npm test` in `backend/`: 76 tests on a real PostgreSQL 16 with PostGIS, as a database user without special rights | 76 of 76 pass |
 | Whole journeys | Real Chrome browsers for customer, seller, delivery partner and admin at the same time, on phone (390), tablet (768) and desktop (1366) | all pass |
 | Every page of the marketplace | Opened as guest, customer, seller, mechanic, delivery partner and admin at 360, 390, 768, 1024 and 1920 pixels: errors, broken pictures, things that stick out, buttons without a name | no problems |
 | Today’s website without the server (demo orders) | 79 steps on phone and desktop. The whole purchase, 66 steps, at 390, 768, 1366 and 1920. The admin, SMS, every page at 360, 1024 and 1920 | all pass |
@@ -65,7 +65,7 @@ Razorpay, Resend, the SMS service and the route service were played by small pro
 - a payment in Razorpay’s real test window, and its real webhook
 - a real email, a real SMS, Google sign-in
 - push messages (Firebase) and Shiprocket: written from their documentation, never run
-- the PIN code lookup and the address for a map pin (OpenStreetMap) with real answers. The tests used answers in the same format. When it knows nothing, the fields are typed as before
+- the PIN code lookup with a real answer. The addresses of map pins were tested with real answers of OpenStreetMap, saved and played back
 - map pictures and address search inside the test computer, which has no access to them. They are the same as on today’s website
 - Windows, Safari, and a real phone in someone’s hand
 - many visitors at once over days

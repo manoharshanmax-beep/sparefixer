@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { CATEGORIES, PART_MAKERS, subOf } from '../src/data/categories.js';
 import { logoFile, TYPES } from '../src/data/types.js';
 import { applies, PART_TYPES } from '../src/data/partTypes.js';
+import { finishVehicle, fitFor, nextQuestion, vehicleName } from '../src/services/fitment.js';
 
 const read = (n) => JSON.parse(readFileSync(new URL(`../public/data/${n}.json`, import.meta.url)));
 const V = read('vehicles'), all = read('parts').items, live = all.filter((p) => p.img);
@@ -15,6 +16,11 @@ const makers = [...new Set(all.map((p) => p.brand))], missingMakers = PART_MAKER
 const makes = [...new Set(models.map((m) => m.make))], noLogo = makes.filter((m) => !models.some((x) => x.make === m && logoFile(m, x.type.id)));
 const n = (x) => x.toLocaleString('en-IN');
 const t = [];
+// What a customer with one exact vehicle sees. Popular ones, so a gap here is felt first.
+const pick = (type, make, name, want) => { const m = V[type][make].find((x) => x.m === name); let v = {}; for (;;) { const q = nextQuestion(m, type, v); if (q.done) return finishVehicle(type, make, m, q.values); v = { ...q.values, [q.ask]: q.options.includes(want[q.ask]) ? want[q.ask] : q.ask === 'year' ? q.options[0] : '' }; } };
+const petrol = { fuel: 'Petrol', trans: 'MT' }, popular = [['car', 'Maruti Suzuki', 'Swift', { year: 2022, ...petrol }], ['car', 'Maruti Suzuki', 'Swift', { year: 2019, ...petrol }], ['car', 'Maruti Suzuki', 'Alto 800', { year: 2018, ...petrol }], ['car', 'Maruti Suzuki', 'Wagon R', { year: 2021, ...petrol }], ['car', 'Maruti Suzuki', 'Baleno', { year: 2021, ...petrol }], ['car', 'Hyundai', 'i20', { year: 2021, ...petrol }], ['car', 'Tata', 'Tiago', { year: 2021, ...petrol }], ['suv', 'Tata', 'Nexon', { year: 2021, ...petrol }], ['suv', 'Tata', 'Nexon EV', { year: 2022 }], ['suv', 'Mahindra', 'Bolero', { year: 2020, fuel: 'Diesel' }], ['bike', 'Hero', 'Splendor Plus', { year: 2021 }], ['bike', 'Bajaj', 'Pulsar NS160', { year: 2022 }], ['scooter', 'Honda', 'Activa', { year: 2020 }]].filter(([a, b, c]) => V[a]?.[b]?.some((x) => x.m === c)).map((a) => pick(...a));
+const named = all.map((p) => ({ ...p, sub: subOf(p) })), shows = (v) => { const fits = named.map((p) => [p, fitFor(p, v).state]).filter(([, s]) => s !== 'no'), kinds = PART_TYPES.filter((k) => applies(k, v.type, v)), have = new Set(fits.map(([p]) => p.sub)); return { v, yes: fits.filter(([, s]) => s === 'yes'), check: fits.filter(([, s]) => s === 'maybe'), kinds, none: kinds.filter((k) => !have.has(k.name)) }; };
+const swift = shows(popular[0]), listOf = (l) => [...new Set(l.map(([p]) => p.sub))].sort().join(', ');
 t.push('# Catalogue coverage report', '', 'Written by `npm run coverage` from the files in `public/data`. **Sparefixer does not cover the whole Indian market.** This report says where the gaps are.', '',
   '## Summary', '', '| | Count |', '|---|---:|',
   `| Vehicle models | ${n(models.length)} |`, `| Models with a photo | ${n(models.length - noPhoto.length)} |`, `| Models with at least one listed part | ${n(models.filter((m) => withRules.has(m.key)).length)} |`, `| Models with an exact, variant-level fit | ${n(exact.size)} |`,
@@ -35,6 +41,9 @@ t.push('# Catalogue coverage report', '', 'Written by `npm run coverage` from th
   '## Missing makes and makers', '', `- Vehicle makes named in the brief with no models here: ${missingMakes.join(', ') || 'none'}. Older models from before 2017 are thin across every make.`, `- Part makers held: ${makers.join(', ')}.`, `- Part makers in the brief with nothing on file: ${missingMakers.join(', ')}.`, '',
   `## Manufacturers without a logo (${noLogo.length})`, '', noLogo.sort().join(', '), '', `## Models without a photo (${noPhoto.length})`, '', noPhoto.map((m) => `${m.make} ${m.m}`).join(', '), '',
   `## Models with unchecked production years (${unchecked.length})`, '', 'These names were added so sellers can list parts for them. No parts, photos or years are held yet.', '', unchecked.map((m) => `${m.make} ${m.m}`).join(', '), '',
-  '## Unverified compatibility', '', `Only ${all.filter((p) => p.rules.some((r) => r.ok)).length} parts have a full variant-level match, all for the ${[...exact].map((k) => k.split('|').slice(1).join(' ')).join(', ')} from May 2024. The other ${all.filter((p) => !p.rules.some((r) => r.ok)).length} are matched by model name from the maker's list and always tell the customer to check the part number.`, '');
+  '## What one exact vehicle shows', '', '“Verified” means the maker names that exact version, or every version of that engine. “To check” means the maker lists the model only, so the site asks for the old part number first.', '',
+  '| Vehicle | Verified numbers | Numbers to check | Kinds of part it has | Kinds with no number yet |', '|---|---:|---:|---:|---:|', ...popular.map(shows).map((s) => `| ${vehicleName(s.v)}${s.v.fuel ? `, ${s.v.fuel}` : ''}${s.v.trans ? ` ${s.v.trans}` : ''} | ${s.yes.length} | ${s.check.length} | ${s.kinds.length} | ${s.none.length} |`), '',
+  `**${vehicleName(swift.v)} petrol manual in detail.** Verified: ${listOf(swift.yes)}. To check: ${listOf(swift.check)}. No number yet: ${swift.none.map((k) => k.name).join(', ')}.`, '',
+  '## Unverified compatibility', '', `Only ${all.filter((p) => p.rules.some((r) => r.ok)).length} parts have a match that the maker confirms for an exact version, all for the ${[...exact].map((k) => k.split('|').slice(1).join(' ')).join(', ')}. The other ${all.filter((p) => !p.rules.some((r) => r.ok)).length} are matched by model name from the maker's list and always tell the customer to check the part number.`, '');
 writeFileSync(new URL('../COVERAGE.md', import.meta.url), t.join('\n'));
 console.log('COVERAGE.md written');

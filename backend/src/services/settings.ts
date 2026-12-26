@@ -31,4 +31,3 @@ export async function saveSettings(me: Me, d: Row) {
   await forget('settings');
   return settings();
 }
-export const delivers = (pins: string[], pin: string) => pins.some((p) => pin.startsWith(p));

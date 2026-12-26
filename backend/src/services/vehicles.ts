@@ -50,14 +50,16 @@ export const RULES = `coalesce((select json_agg(json_strip_nulls(json_build_obje
 
 export type Fit = 'confirmed' | 'check' | 'universal' | 'no';
 const FIT: Record<string, Fit> = { yes: 'confirmed', maybe: 'check', any: 'universal', no: 'no', none: 'no' };
-export const fitOf = (product: { universal: boolean; rules: Row[] }, v: Vehicle | null): Fit => (!v && !product.universal ? 'no' : FIT[fitFor(product, v).state]);
+// The kind of part, by name. A clutch plate is never for an automatic, whatever a list says, and that is decided by the kind.
+export const SUB = '(select name from subcategories where id = p.subcategory_id) as sub';
+export const fitOf = (product: { universal: boolean; rules: Row[]; sub?: string | null }, v: Vehicle | null): Fit => (!v && !product.universal ? 'no' : FIT[fitFor(product, v).state]);
 
 // Every part listed for this vehicle, with how sure the record is.
 export async function partsFor(v: Vehicle): Promise<{ confirmed: string[]; check: string[] }> {
-  const rows = await all(`select p.id, ${RULES.replace("where c.product_id = p.id)", "where c.product_id = p.id and c.model_id = x.id)")} as rules from vehicle_models x join vehicle_brands xb on xb.id = x.brand_id join products p on exists (select 1 from product_compatibility pc where pc.product_id = p.id and pc.model_id = x.id)
+  const rows = await all(`select p.id, ${SUB}, ${RULES.replace("where c.product_id = p.id)", "where c.product_id = p.id and c.model_id = x.id)")} as rules from vehicle_models x join vehicle_brands xb on xb.id = x.brand_id join products p on exists (select 1 from product_compatibility pc where pc.product_id = p.id and pc.model_id = x.id)
     where x.type_id = $1 and xb.name = $2 and x.name = $3 and x.deleted_at is null and p.deleted_at is null and not p.is_universal`, [v.type, v.make, v.model]);
   const out = { confirmed: [] as string[], check: [] as string[] };
-  for (const p of rows) { const fit = fitOf({ universal: false, rules: p.rules }, v); if (fit === 'confirmed' || fit === 'check') out[fit].push(p.id); }
+  for (const p of rows) { const fit = fitOf({ universal: false, rules: p.rules, sub: p.sub }, v); if (fit === 'confirmed' || fit === 'check') out[fit].push(p.id); }
   return out;
 }
 

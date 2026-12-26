@@ -1,4 +1,5 @@
 // The life of an order. Each shop's part moves on its own, and the whole order shows the part that is furthest behind.
+import { cancelReason } from '../../../src/data/delivery.js';
 import { all, one, pool, tx, type Db, type Row } from '../db.ts';
 import { isAdmin, mayAdmin, needShop, shopsOf, type Me } from '../middleware/auth.ts';
 import { notFound, Problem } from '../utils/errors.ts';
@@ -133,11 +134,13 @@ export async function cancelPart(db: Db, so: Row, by: 'customer' | 'shop' | 'adm
   await addEvent(db, so.order_id, so.id, 'cancelled', actor, reason);
   await recompute(db, so.order_id);
   const o = (await one('select ref, user_id from orders where id = $1', [so.order_id], db))!;
-  if (by === 'customer') { if (so.status !== 'payment_pending') await notify(db, await shopPeople(db, so.shop_id, 'orders'), 'order', `Order ${so.ref} was cancelled by the customer`, '/seller/orders'); }
+  if (by === 'customer') { if (so.status !== 'payment_pending') await notify(db, await shopPeople(db, so.shop_id, 'orders'), 'order', `Order ${so.ref} was cancelled by the customer: ${reason}`, '/seller/orders'); await notify(db, [o.user_id], 'order', `Order ${so.ref} is cancelled${paid ? `. We asked for ${inr(so.total_paise)} to be paid back to you` : ''}`, `/account/orders/${o.ref}`); }
   else await notify(db, [o.user_id], 'order', `Order ${so.ref} was cancelled${reason ? `: ${reason}` : ''}`, `/account/orders/${o.ref}`, { template: 'order_update', data: { ref: so.ref, status: 'cancelled', text: `${reason || 'The shop could not supply it.'}${paid ? ` ${inr(so.total_paise)} is being returned to you.` : ''}` } });
 }
 // All of it, or only what comes from some of the shops.
-export async function cancelMine(me: Me, ref: string, reason: string, only?: string[]) {
+export async function cancelMine(me: Me, ref: string, said: { reason: string; text: string }, only?: string[]) {
+  const { reason = '', error } = cancelReason(said.reason, said.text) as { reason?: string; error?: string };
+  if (error) throw new Problem(error, 422, 'reason');
   await tx(async (db) => {
     const o = await one('select id, status from orders where ref = $1 and user_id = $2 for update', [ref, me.id], db);
     if (!o) throw notFound('That order');

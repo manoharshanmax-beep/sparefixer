@@ -85,8 +85,8 @@ export function Dialog({ title, top, onClose, children, className = '' }) {
       <div className="dialog-body">{children}</div>
     </dialog>, document.body);
 }
-export function Confirm({ title, text, action, onYes, onClose }) {
-  return <Dialog title={title} onClose={onClose}><div className="stack"><p className="soft">{text}</p><div className="row"><button className="btn" onClick={() => { onYes(); onClose(); }}>{action}</button><button className="btn line" onClick={onClose}>Keep it</button></div></div></Dialog>;
+export function Confirm({ title, text, action, keep = 'Keep it', onYes, onClose }) {
+  return <Dialog title={title} onClose={onClose}><div className="stack"><p className="soft">{text}</p><div className="row"><button className="btn" onClick={() => { onYes(); onClose(); }}>{action}</button><button className="btn line" onClick={onClose}>{keep}</button></div></div></Dialog>;
 }
 
 // `top` makes the title the page heading, for pages that show nothing else.

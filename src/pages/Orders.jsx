@@ -6,7 +6,8 @@ import { productPath } from '../services/catalogue.js';
 import { withId } from '../services/fitment.js';
 import { directionsUrl, distanceText } from '../services/location.js';
 import { dateText } from '../services/text.js';
-import { addressText } from '../components/AddressForm.jsx';
+import { AddressLines } from '../components/AddressForm.jsx';
+import { cancelReason, REASONS } from '../data/delivery.js';
 import PhotoUpload from '../components/PhotoUpload.jsx';
 import { Dialog, Empty, Field, Loading, need, Note, ProductPhoto, Stars, useForm, useSeo } from '../components/ui.jsx';
 import { Do, forVehicle, owed, rupee, save, Show, Status, Tabs, TestNote, useLoad, when } from '../live/parts.jsx';
@@ -62,7 +63,7 @@ export const OrderDetails = page('Order', 'order delivery', function Order({ o, 
     {o.test && <TestNote />}
     {o.status === 'payment_pending' && <Note kind="warn"><b>This order is waiting for your payment.</b> The parts are kept for you until {when(o.payBy)}.{o.payments[0]?.error && ` The last try did not work: ${o.payments[0].error}.`}<span style={{ display: 'block', marginTop: 10 }}><Link className="btn sm" to={`/checkout/payment?order=${o.id}`}>Pay {rupee(o.total)}</Link></span></Note>}
     <div className="two"><div className="stack">{o.parts.map((p) => <Part key={p.id} p={p} o={o} reload={reload} />)}</div>
-      <aside className="stack"><Money o={o} /><div className="sheet stack-s"><h2 className="h3">Address</h2><p className="soft">{o.address.name}<br />{addressText(o.address)}<br />{o.address.phone}{o.address.altPhone && `, ${o.address.altPhone}`}</p>{o.note && <p className="small soft">Your note: {o.note}</p>}</div>
+      <aside className="stack"><Money o={o} /><div className="sheet stack-s"><h2 className="h3">Address</h2><AddressLines a={o.address} />{o.note && <p className="small soft">Your note: {o.note}</p>}</div>
         <div className="sheet stack-s"><h2 className="h3">What happened</h2><div className="rows">{[...o.log].reverse().map((e, i) => <p key={i} className="small" style={{ paddingBlock: 8 }}>{e.label}{e.shop && o.parts.length > 1 && `, ${e.shop}`}{e.note && `. ${e.note}`}<br /><span className="faint">{when(e.at)}</span></p>)}</div></div></aside></div></div>;
 }, false);
 function Part({ p, o, reload }) {
@@ -109,18 +110,18 @@ function TrackMap({ o, p }) {
 }
 
 // ---- Cancel ----
-const WHY_CANCEL = ['I ordered by mistake', 'I found it cheaper', 'It takes too long', 'It is the wrong part for my vehicle', 'I want to change the address', 'Another reason'];
-const Reasons = ({ list, at, set }) => <fieldset className="stack-s"><legend className="legend" style={{ marginBottom: 8 }}>Why?</legend>{list.map((r) => <label key={r} className="pick"><input type="radio" name="reason" checked={at === r} onChange={() => set(r)} /><span>{r}</span></label>)}</fieldset>;
+const Reasons = ({ title = 'Why?', list, at, set }) => <fieldset className="stack-s"><legend className="legend" style={{ marginBottom: 8 }}>{title}</legend>{list.map((r) => <label key={r} className="pick"><input type="radio" name="reason" checked={at === r} onChange={() => set(r)} /><span>{r}</span></label>)}</fieldset>;
 export const Cancel = page('Cancel order', 'order', function CancelOrder({ o }) {
   const { server, toast, loadMe } = useStore(), nav = useNavigate(), open = o.parts.filter((p) => p.canCancel), [off, setOff] = useState([]), [why, setWhy] = useState(''), [more, setMore] = useState(''), [busy, setBusy] = useState(false), [problem, setProblem] = useState('');
   if (!open.length) return <><Head title="Cancel order" o={o} /><Empty title={o.status === 'cancelled' ? 'This order is cancelled' : 'This order can no longer be cancelled'} action="View order" to={`/account/orders/${o.id}`}>{o.status === 'cancelled' ? 'Nothing more is needed from you.' : 'It has already been sent. You can return a part after it is delivered.'}</Empty></>;
   const chosen = open.filter((p) => !off.includes(p.ref)), several = open.length > 1 && o.status !== 'payment_pending' && !o.demo;
-  const send = async (e) => { e.preventDefault(); if (!why) return setProblem('Choose a reason.'); setBusy(true); try { await server('POST', `/orders/${o.id}/cancel`, { reason: [why, more.trim()].filter(Boolean).join('. ').slice(0, 300), ...(several && { parts: chosen.map((p) => p.ref) }) }); loadMe().catch(() => {}); toast('Order cancelled'); nav(`/account/orders/${o.id}`, { replace: true }); } catch (err) { setProblem(err.message); setBusy(false); } };
-  return <form className="stack" style={{ maxWidth: 680 }} onSubmit={send}><Head title="Cancel order" o={o} />
+  // The text goes along only with “Other reason”, also when something was typed before another reason was chosen.
+  const other = why === REASONS.at(-1), send = async (e) => { e.preventDefault(); const { error } = cancelReason(why, more); if (error) return setProblem(error); setBusy(true); setProblem(''); try { await server('POST', `/orders/${o.id}/cancel`, { reason: why, ...(other && { text: more.trim() }), ...(several && { parts: chosen.map((p) => p.ref) }) }); loadMe().catch(() => {}); toast('Order cancelled'); nav(`/account/orders/${o.id}`, { replace: true }); } catch (err) { setProblem(err.message); setBusy(false); } };
+  return <form className="stack" style={{ maxWidth: 680 }} noValidate onSubmit={send}><Head title="Cancel order" o={o} />
     <section className="sheet stack-s"><h2 className="h3">{several ? 'What do you want to cancel?' : 'You are cancelling'}</h2>{open.map((p) => { const names = p.items.map((i) => `${i.name} × ${i.qty}`).join(', '); return several ? <label key={p.id} className="pick"><input type="checkbox" checked={!off.includes(p.ref)} onChange={(e) => setOff(e.target.checked ? off.filter((r) => r !== p.ref) : [...off, p.ref])} /><span><b>{names}</b><br /><span className="small soft">{p.shop.name}, {rupee(p.total)}</span></span></label> : <p key={p.id}>{names}<br /><span className="small soft">{p.shop.name}</span></p>; })}</section>
-    <section className="sheet stack"><Reasons list={WHY_CANCEL} at={why} set={(r) => { setWhy(r); setProblem(''); }} /><label className="field"><span>Tell the shop more (optional)</span><textarea rows={2} maxLength={220} value={more} onChange={(e) => setMore(e.target.value)} /></label></section>
-    <Note>{o.payment === 'online' && o.status !== 'payment_pending' ? 'Your money goes back to the way you paid. Banks usually need 5 to 7 working days.' : 'You have not paid anything for these parts, so there is nothing to pay back.'}</Note>{problem && <Note kind="bad">{problem}</Note>}
-    <div className="row"><button className="btn bad" disabled={busy || !chosen.length}>{busy ? 'Cancelling' : 'Cancel order'}</button><Link className="btn line" to={`/account/orders/${o.id}`}>Keep the order</Link></div></form>;
+    <section className="sheet stack"><Reasons title="Why would you like to cancel this order?" list={REASONS} at={why} set={(r) => { setWhy(r); setProblem(''); }} />{other && <label className="field"><span>Your reason</span><textarea rows={3} maxLength={500} required value={more} onChange={(e) => { setMore(e.target.value); setProblem(''); }} placeholder="Please tell us why you are cancelling this order." /></label>}</section>
+    <Note>{o.payment === 'online' && o.status !== 'payment_pending' ? 'We ask Razorpay to send your money back to the way you paid. Banks usually need 5 to 7 working days. This order shows it as paid back only once Razorpay has confirmed it.' : 'You have not paid anything for these parts, so there is nothing to pay back.'}</Note>{problem && <Note kind="bad">{problem}</Note>}
+    <div className="row"><button className="btn bad" disabled={busy || !chosen.length}>{busy ? 'Cancelling' : 'Confirm cancellation'}</button><Link className="btn line" to={`/account/orders/${o.id}`}>Keep my order</Link></div></form>;
 });
 
 // ---- Return ----

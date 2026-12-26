@@ -44,10 +44,10 @@ function Form({ shop }) {
   const useGps = async () => {
     setBusy('gps'); setNote(null);
     try {
-      const p = await gps(), point = { lat: p.lat, lng: p.lng };
+      const p = await gps(6000), point = { lat: p.lat, lng: p.lng };
       form.set('point', point); setCenter(point);
       let text = `Position found, accurate to about ${Math.round(p.accuracy)} m. Drag the pin if it is not on your shop.`;
-      try { const a = await reverse(p); form.setValues((s) => ({ ...s, address: s.address || a.address, city: s.city || a.city, district: s.district || a.district, state: STATES.includes(a.state) ? a.state : s.state, pin: s.pin || a.pin })); } catch { text += ' The address service is not answering, so type the address below.'; }
+      try { const a = await reverse(point); form.setValues((s) => ({ ...s, address: s.address || [a.street, a.area].filter(Boolean).join(', '), city: s.city || a.city, district: s.district || a.district, state: STATES.includes(a.state) ? a.state : s.state, pin: s.pin || a.pin })); } catch { text += ' The address service is not answering, so type the address below.'; }
       setNote(['ok', text]);
     } catch (e) { setNote(['warn', e.message.replace('choose your area below', 'enter the address or tap the map')]); }
     setBusy('');

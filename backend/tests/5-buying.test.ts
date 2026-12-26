@@ -8,17 +8,17 @@ const offer = async (stock: number, price = 1000, who = seller, at = shop, more:
 const stockOf = async (id: string) => { const r = (await one('select stock, reserved from shop_inventory where id = $1', [id]))!; return [r.stock, r.reserved]; };
 const setting = (d: object) => admin.ok('PATCH', '/admin/settings', d), item = (offerId: string, qty = 1) => ({ offerId, qty, vehicle: SWIFT });
 const start = (p: Person, items: object[], source = 'now') => p.ok('POST', '/checkout', { source, items });
-const buy = async (p: Person, items: object[], payment = 'cod') => { const c = await start(p, items); return p.ok('POST', `/checkout/${c.id}/order`, { payment }); };
+const buy = async (p: Person, items: object[], payment = 'cod') => { const c = await start(p, items); return p.ok('POST', `/checkout/${c.id}/order`, { payment, checked: true }); };
 const india = (days: number) => new Date(Date.now() + 330 * 60000 + days * 86400000).toISOString().slice(0, 10);
 const handOver = async (p: Person, ref: string, who = seller) => { for (const to of ['accepted', 'processing', 'packed', 'shipped', 'out_for_delivery']) await who.ok('POST', `/seller/orders/${ref}-1/move`, { to, courier: 'ST Courier', trackingNo: 'ST1' }); const code = (await p.ok('GET', `/orders/${ref}`)).parts[0].code; return who.ok('POST', `/seller/orders/${ref}-1/move`, { to: 'delivered', ...(code && { code }) }); };
 
 test('a checkout remembers everything, belongs to one person, and becomes exactly one order', async () => {
   const id = await offer(5), { p, addressId } = await customerWithAddress('Session'), stranger = await newPerson('Session Stranger');
   let c = await start(p, [item(id, 2)]); assert.equal(c.addressId, addressId); assert.equal(c.quote.total, 2000); assert.equal(c.quote.shops[0].expected, india(2)); assert.equal(c.order, null);
-  c = await p.ok('PATCH', `/checkout/${c.id}`, { items: [item(id, 1)], methods: { [shop.id]: 'pickup' }, note: 'Ring the bell', payment: 'cod' }); assert.equal(c.quote.total, 1000); assert.equal(c.quote.shops[0].expected, null);
+  c = await p.ok('PATCH', `/checkout/${c.id}`, { items: [item(id, 1)], methods: { [shop.id]: 'pickup' }, note: 'Ring the bell', payment: 'cod', checked: true }); assert.equal(c.quote.total, 1000); assert.equal(c.quote.shops[0].expected, null);
   const again = await p.ok('GET', `/checkout/${c.id}`); assert.equal(again.note, 'Ring the bell'); assert.equal(again.methods[shop.id], 'pickup');
-  for (const r of [stranger.get(`/checkout/${c.id}`), stranger.patch(`/checkout/${c.id}`, { note: 'x' }), stranger.post(`/checkout/${c.id}/order`, { payment: 'cod' }), p.patch(`/checkout/${c.id}`, { addressId: (await customerWithAddress('Other Address')).addressId })]) assert.equal((await r).status, 404);
-  const five = await Promise.all(Array.from({ length: 5 }, () => p.post(`/checkout/${c.id}/order`, { payment: 'cod' }))); assert.deepEqual(five.map((r) => r.status), Array(5).fill(200)); assert.equal(new Set(five.map((r) => r.data.order.id)).size, 1);
+  for (const r of [stranger.get(`/checkout/${c.id}`), stranger.patch(`/checkout/${c.id}`, { note: 'x' }), stranger.post(`/checkout/${c.id}/order`, { payment: 'cod', checked: true }), p.patch(`/checkout/${c.id}`, { addressId: (await customerWithAddress('Other Address')).addressId })]) assert.equal((await r).status, 404);
+  const five = await Promise.all(Array.from({ length: 5 }, () => p.post(`/checkout/${c.id}/order`, { payment: 'cod', checked: true }))); assert.deepEqual(five.map((r) => r.status), Array(5).fill(200)); assert.equal(new Set(five.map((r) => r.data.order.id)).size, 1);
   assert.deepEqual(await stockOf(id), [4, 0]); assert.equal((await p.ok('GET', `/checkout/${c.id}`)).order.id, five[0].data.order.id);
   assert.equal((await p.ok('PATCH', `/checkout/${c.id}`, { items: [item(id, 4)] })).order.id, five[0].data.order.id); assert.deepEqual(await stockOf(id), [4, 0]); // an order does not change any more
 });
@@ -27,14 +27,14 @@ test('Buy now leaves the cart alone, and a cart order takes only what was bought
   const a = await offer(5), b = await offer(5), later = await offer(5), now = await offer(5), { p } = await customerWithAddress('Two Ways');
   for (const [offerId, saved] of [[a, false], [b, false], [later, true]] as const) await p.ok('PUT', '/me/cart', { offerId, qty: 1, vehicle: SWIFT, saved });
   await buy(p, [item(now)]); assert.equal((await p.ok('GET', '/me')).cart.length, 3);
-  const c = await start(p, [item(a)], 'cart'); await p.ok('POST', `/checkout/${c.id}/order`, { payment: 'cod' });
+  const c = await start(p, [item(a)], 'cart'); await p.ok('POST', `/checkout/${c.id}/order`, { payment: 'cod', checked: true });
   assert.deepEqual((await p.ok('GET', '/me')).cart.map((l: any) => l.offerId).sort(), [b, later].sort());
 });
 
 test('the cart stays as it is until an online payment arrives, and only the bought vehicle’s line goes', async () => {
   await setting({ online_payment_enabled: true }); const a = await offer(5), { p } = await customerWithAddress('Cart Waits'), other = { ...SWIFT, year: 2021 };
   for (const vehicle of [SWIFT, other]) await p.ok('PUT', '/me/cart', { offerId: a, qty: 1, vehicle });
-  const c = await start(p, [item(a)], 'cart'), { order, pay } = await p.ok('POST', `/checkout/${c.id}/order`, { payment: 'online' }); assert.equal((await p.ok('GET', '/me')).cart.length, 2);
+  const c = await start(p, [item(a)], 'cart'), { order, pay } = await p.ok('POST', `/checkout/${c.id}/order`, { payment: 'online', checked: true }); assert.equal((await p.ok('GET', '/me')).cart.length, 2);
   await p.ok('POST', `/orders/${order.id}/paid`, payIn(pay.orderId)); assert.deepEqual((await p.ok('GET', '/me')).cart.map((l: any) => l.vehicle.year), [2021]);
 });
 
@@ -42,7 +42,7 @@ test('a price or stock change during checkout is shown, and never charged or sol
   const id = await offer(2), { p } = await customerWithAddress('Changed'), c = await start(p, [item(id, 2)]);
   await seller.ok('PATCH', `/seller/stock/${id}`, { price: 1200 }); assert.equal((await p.ok('GET', `/checkout/${c.id}`)).quote.total, 2400);
   await seller.ok('PATCH', `/seller/stock/${id}`, { stock: 1 }); const q = (await p.ok('GET', `/checkout/${c.id}`)).quote; assert.equal(q.lines[0].problem, 'Only 1 left'); assert.equal(q.total, 0);
-  const r = await p.post(`/checkout/${c.id}/order`, { payment: 'cod' }); assert.equal(r.status, 409); assert.equal(r.data.code, 'cart_changed'); assert.deepEqual(await stockOf(id), [1, 0]);
+  const r = await p.post(`/checkout/${c.id}/order`, { payment: 'cod', checked: true }); assert.equal(r.status, 409); assert.equal(r.data.code, 'cart_changed'); assert.deepEqual(await stockOf(id), [1, 0]);
 });
 
 test('an address has all its parts, and the order keeps them with the map pin', async () => {
@@ -92,7 +92,7 @@ test('My orders: the filters, and cancelling only one shop’s part', async () =
   const a = await offer(5), b = await offer(5, 500, seller2, shop2), { p } = await customerWithAddress('Partly'), { order } = await buy(p, [item(a), item(b)]);
   const count = async (show: string) => (await p.ok('GET', `/orders?show=${show}`)).items.length; assert.equal(await count('pending'), 1); assert.equal(await count('cancelled'), 0); assert.equal((await p.get('/orders?show=nonsense')).status, 422);
   const card = (await p.ok('GET', '/orders')).items[0]; assert.equal(card.parts.length, 2); assert.equal(card.paid, false);
-  const mine = order.parts.find((x: any) => x.shopId === shop2.id || x.shop?.id === shop2.id || x.items[0].price === 500); await p.ok('POST', `/orders/${order.id}/cancel`, { reason: 'Not needed', parts: [mine.ref] });
+  const mine = order.parts.find((x: any) => x.shopId === shop2.id || x.shop?.id === shop2.id || x.items[0].price === 500); await p.ok('POST', `/orders/${order.id}/cancel`, { reason: 'Product is no longer required', parts: [mine.ref] });
   assert.deepEqual([await stockOf(a), await stockOf(b)], [[4, 0], [5, 0]]); const o = await p.ok('GET', `/orders/${order.id}`); assert.deepEqual(o.parts.map((x: any) => x.status).sort(), ['cancelled', 'placed']);
 });
 

@@ -1,5 +1,5 @@
 // Pure fitment rules: no browser APIs, covered by `npm test`.
-import { applies } from '../data/partTypes.js';
+import { applies, partTypeByName, suits } from '../data/partTypes.js';
 
 export const vehicleKey = (v) => [v.type, v.make, v.model].join('|');
 // The answers that name a vehicle, without its pictures, and back again with the id the site uses for it.
@@ -14,28 +14,51 @@ const litres = (s) => {
 };
 const DIESEL = /diesel|ddis|crdi|tdi\b|tdci|crde|multijet|quadrajet|dicor|hdi|\bdci\b|\bcdi\b|d-?4d/i;
 
-// yes   = the maker's record names this exact variant
-// maybe = the maker lists the model, but the exact variant still has to be checked
-// any   = a universal product
-// no    = not listed for this vehicle
+// What the maker's own wording adds to a rule: build dates like "(2011.08 -2018.11)", the emission stage, and the gearbox.
+const STAGE = { 3: [0, 2017], 4: [2010, 2020], 6: [2019, 9999] }, ROMAN = { III: 3, IV: 4, VI: 6 };
+const gear = (s) => { const m = String(s || '').match(/\b\d?(AMT|AGS|MT|AT|CVT|IVT|DCT|DSG)\b(?![\s-]?\d)/); return m && ({ AGS: 'AMT', IVT: 'CVT', DSG: 'DCT' }[m[1]] || m[1]); };
+const read = new WeakMap();
+function wording(r) {
+  if (read.has(r)) return read.get(r);
+  const d = r.d || '', short = d.match(/-(\d\d)-(\d\d)$/), stages = [...new Set([...d.matchAll(/\bBS[\s-]*(VI|IV|III|[346])\b/gi)].map((m) => ROMAN[m[1].toUpperCase()] || +m[1]))];
+  const years = [...d.matchAll(/(\d{4})\.\d\d\s*(?:-->|[-–]\s*(\d{4})\.\d\d)/g)].map((m) => [+m[1], +m[2] || 9999]);
+  if (short) years.push([2000 + +short[1], 2000 + +short[2]]);
+  if (!years.length && stages.length === 1) years.push(STAGE[stages[0]]);
+  const w = { years, gear: gear(r.variant?.split(':')[0]) || (/^(car|suv|pickup)\|/.test(r.k) ? gear(d) : null) };
+  read.set(r, w);
+  return w;
+}
+
+// The one place that decides fit, for every page, the cart, the checkout and the server.
+// yes   = verified: the maker's record names this exact variant, or every variant of this engine
+// maybe = needs checking: the maker lists the model, but not this exact variant
+// any   = a universal product this vehicle can use
+// no    = not compatible: not listed, or for another fuel, gearbox, year or generation
+export const sure = (state) => state === 'yes' || state === 'any';
 export function fitFor(product, v) {
-  if (product.universal) return { state: 'any' };
+  const kind = product.asType || partTypeByName(product.sub);
+  if (product.universal) return { state: v && kind && !applies(kind, v.type, v) ? 'no' : 'any' };
   if (!v) return { state: 'none' };
-  if (product.asType) return { state: applies(product.asType, v.type, v) ? 'maybe' : 'no' };
-  const key = vehicleKey(v);
+  if (product.asType) return { state: applies(kind, v.type, v) ? 'maybe' : 'no' };
+  if (kind && !suits(kind, v)) return { state: 'no' };
+  const key = vehicleKey(v), electric = v.ev || v.fuel === 'Electric', box = gear(v.trans);
   let best = { state: 'no' };
   for (const r of product.rules || []) {
     if (r.k !== key) continue;
-    if (v.year && ((r.y0 && v.year < r.y0) || (r.y1 && v.year > r.y1))) continue;
+    const w = wording(r);
+    if (v.year && ((r.y0 && v.year < r.y0) || (r.y1 && v.year > r.y1) || (w.years.length && !w.years.some(([from, to]) => v.year >= from && v.year <= to)))) continue;
     if (r.gen && v.gen && r.gen !== v.gen) continue;
-    if (r.ok) {
+    if (box && w.gear && box !== w.gear) continue;
+    // The maker names every version of this engine, and of this gearbox where one is written, in these years.
+    if (r.ok && !r.variant) { if (v.year && v.gen === r.gen && v.fuel === r.fuel && (!w.gear || w.gear === box)) return { state: 'yes', rule: r }; } else if (r.ok) {
       if (v.gen && v.gen !== v.model) continue;
       const fields = ['generation', 'fuel', 'engine', 'variant'];
       if (fields.some((f) => v[f] && r[f] && v[f] !== r[f])) continue;
       if (fields.every((f) => v[f] === r[f])) return { state: 'yes', rule: r };
     }
     if (v.fuel && r.fuel && v.fuel !== r.fuel) continue;
-    if (v.fuel === 'Electric' || (v.fuel && !r.fuel && DIESEL.test(r.d || '') && v.fuel !== 'Diesel')) continue;
+    // A record for a petrol model of the same name says nothing about the electric one.
+    if (electric ? r.fuel !== 'Electric' && (/hybrid/i.test(r.d) || !/\bEV\b|electric/i.test(`${r.k} ${r.d}`)) : v.fuel && !r.fuel && DIESEL.test(r.d || '') && v.fuel !== 'Diesel') continue;
     const a = litres(v.engine), b = litres(r.engine);
     if (a && b && Math.abs(a - b) > 0.06) continue;
     if (best.state === 'no') best = { state: 'maybe', rule: r };
@@ -53,14 +76,27 @@ export function priceFor(product, v) {
   return { state: 'unavailable' };
 }
 
+// Only a shop knows its price and what is on its shelf. Without both, a part is asked about and never ordered.
+export const canBuy = (p) => p.price > 0 && p.stock > 0 && !p.paused;
+export const soldOut = (p) => !!p.paused || (p.stock != null && p.stock <= 0);
 export function stockText(p) {
-  if (p.stock == null) return 'Check availability';
-  if (p.paused || p.stock <= 0) return 'Out of stock';
+  if (p.stock == null) return p.shop ? 'Stock not confirmed' : 'No shop price or stock yet';
+  if (soldOut(p)) return 'Out of stock';
   return p.stock <= 5 ? `Only ${p.stock} left` : 'In stock';
 }
-export const canOrder = (p) => !(p.paused || (p.stock != null && p.stock <= 0));
-// A cart line can be ordered when the part is listed for its vehicle and in stock. A missing price is confirmed by phone.
-export const orderable = (line) => !!line.product && canOrder(line.product) && (line.total > 0 || line.price.state === 'unavailable');
+// A cart line can be ordered when the part fits its vehicle, that vehicle is still in the garage, and a shop has a price and stock for it.
+// `garage` is the ids of the saved vehicles.
+export function lineProblem(line, garage) {
+  const p = line.product;
+  if (!p || p.hidden || (p.sellerId && (!p.shop || p.shop.hidden))) return 'This part is no longer sold';
+  if (line.price.state === 'unlisted' || line.price.state === 'locked') return line.vehicle ? `Not compatible with the ${vehicleName(line.vehicle)}` : 'Choose the vehicle this part is for';
+  if (line.vehicle && garage && !garage.includes(line.vehicle.id)) return `You removed the ${vehicleName(line.vehicle)} from your garage`;
+  if (p.shop?.closed) return `${p.shop.name} is closed for now`;
+  if (soldOut(p)) return 'Out of stock';
+  if (!(p.price > 0)) return 'No shop has given a price yet';
+  if (p.stock == null) return 'The shop has not confirmed its stock yet';
+  return p.stock < line.qty ? `Only ${p.stock} left` : '';
+}
 
 // ---- Questions the vehicle picker still has to ask ----
 const parseVariant = (s) => ({

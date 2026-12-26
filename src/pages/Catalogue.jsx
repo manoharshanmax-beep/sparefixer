@@ -5,18 +5,17 @@ import { useStore } from '../context/Store.jsx';
 import { TYPES, typeOf } from '../data/types.js';
 import { CATEGORIES, categoryOf } from '../data/categories.js';
 import { applies, FUEL_NOTE, partType, partTypeByName } from '../data/partTypes.js';
-import { loadVehicles, useData } from '../services/catalogue.js';
-import { fitFor, photoOf, vehicleDetail, vehicleName } from '../services/fitment.js';
+import { loadVehicles, typeItem, useData } from '../services/catalogue.js';
+import { fitFor, photoOf, soldOut, vehicleDetail, vehicleName } from '../services/fitment.js';
 import { searchParts } from '../services/search.js';
 import { distanceText, metres } from '../services/location.js';
 import { inSentence, plural, searchable, span } from '../services/text.js';
-import Listing from '../components/Listing.jsx';
-import PartsList, { PartsRail, PartTile } from '../components/PartsList.jsx';
+import Listing, { Cards, fitTally } from '../components/Listing.jsx';
+import PartsList, { NotApplicable, PartsRail, PartTile } from '../components/PartsList.jsx';
 import Turntable from '../components/Turntable.jsx';
 import BuyButtons from '../components/BuyButtons.jsx';
-import ProductCard from '../components/ProductCard.jsx';
 import VehiclePicker from '../components/VehiclePicker.jsx';
-import { Empty, LoadError, Loading, MakeLogo, Note, Plate, Qty, useSeo, VehiclePic } from '../components/ui.jsx';
+import { Empty, LoadError, Loading, MakeLogo, Note, Plate, useSeo, VehiclePic } from '../components/ui.jsx';
 import { LIVE } from '../services/live.js';
 import { call } from '../live/api.js';
 import NotFound from './NotFound.jsx';
@@ -31,8 +30,8 @@ export function Products() {
   const forMine = vehicle && q.get('fit') !== '0';
   return (
     <div className="wrap page stack-l"><h1>{forMine ? `Parts for your ${vehicleName(vehicle)}` : 'All products'}</h1>
-      {forMine && !mine.length ? <Note>The makers’ lists we hold give no part number for this model yet. Open a part to see what to match, then take your old one to a shop near you. <Link className="link" to="/products?fit=0">See part numbers for other vehicles</Link></Note> : <Listing products={published} />}
-      {forMine && mine.length < 12 && <section>{mine.length > 0 && <div className="head"><h2>Every part your {vehicle.model} uses</h2></div>}<PartsList type={vehicle.type} ev={vehicle.ev} fuel={vehicle.fuel} parts={mine} /></section>}</div>
+      {forMine && !mine.length ? <Note><b>No verified compatible part found for your {vehicleName(vehicle)}.</b> The makers’ lists we hold give no part number for it yet. Open a part to see what to match, then take your old one to a shop near you. <Link className="link" to="/products?fit=0">Browse all parts</Link></Note> : <Listing products={published} />}
+      {forMine && mine.length < 12 && <section>{mine.length > 0 && <div className="head"><h2>Every part your {vehicle.model} uses</h2></div>}<PartsList {...vehicle} parts={mine} /></section>}</div>
   );
 }
 
@@ -43,10 +42,10 @@ export function Parts() {
   if (!vehicle) return <div className="wrap page"><div className="stack-l"><div><h1>Look for parts</h1><p className="soft measure">Answer a few questions about your vehicle to see every part it uses.</p></div><VehiclePicker onDone={(v) => { pickVehicle(v); toast(`Showing parts for your ${vehicleName(v)}`); }} /></div></div>;
   return (
     <div className="wrap page stack-l">
-      <MyVehicle vehicle={vehicle}>{mine.length > 0 && <Link className="btn" to="/products">See {plural(mine.length, 'part number')}</Link>}<button className="btn line" onClick={() => setDialog({ name: 'vehicle' })}>Change vehicle</button></MyVehicle>
+      <MyVehicle vehicle={vehicle}>{mine.length > 0 && <Link className="btn" to="/products">See {fitTally(mine, vehicle)}</Link>}<button className="btn line" onClick={() => setDialog({ name: 'vehicle' })}>Change vehicle</button></MyVehicle>
       <h1>Which part do you need?</h1>
-      <PartsRail parts={mine} />
-      <PartsList type={vehicle.type} ev={vehicle.ev} fuel={vehicle.fuel} parts={mine} />
+      <PartsRail parts={mine} vehicle={vehicle} />
+      <PartsList {...vehicle} parts={mine} />
     </div>
   );
 }
@@ -133,7 +132,7 @@ export function ModelPage() {
       <div className="mine big"><div className="pic"><VehiclePic type={type} photo={photo} alt={`${make} ${model}`} eager /></div>
         <div className="stack"><span className="logo-chip"><MakeLogo make={make} type={type} /></span><div><h1>{make} {model} parts</h1><p className="soft" style={{ marginTop: 6 }}>{[yearsOf(m), m.ev && 'Electric', parts.length && plural(parts.length, 'part number') + ' on file'].filter(Boolean).join(', ') || 'Production years not checked yet'}</p>{m.like && <p className="small faint">The photo shows the {m.like[0]}, its closest relative here.</p>}{!photo && <p className="small faint">Drawing of a typical {inSentence(typeOf(type).label)}. We have no photo of this model yet.</p>}</div>
           <p className="measure">Choose the year and engine to check fit and see prices.</p><div className="row"><Link className="btn" to={`/vehicle${q}`}>This is my vehicle</Link></div></div></div>
-      <PartsRail parts={parts} model={model} />
+      <PartsRail parts={parts} vehicle={v} />
       <PartsList type={type} ev={m.ev ? true : undefined} parts={parts} query={q} />
       <p className="small faint measure">These are the kinds of parts fitted to {inSentence(typeOf(type).many)} of this type. Not every version has every part, so check yours before you buy.</p>
     </div>
@@ -143,19 +142,18 @@ export function ModelPage() {
 // One kind of part: what it does, when to change it, what to match, and the numbers on file for a vehicle.
 export function PartTypePage() {
   const { id } = useParams(), [q] = useSearchParams();
-  const { published, vehicle, catalogue, productById, live } = useStore(), [qty, setQty] = useState(1);
+  const { published, vehicle, catalogue, productById } = useStore();
   const t = partType(id);
   const asked = q.get('model') ? { type: q.get('type'), make: q.get('make'), model: q.get('model') } : null;
   const same = vehicle && (!asked || (vehicle.make === asked.make && vehicle.model === asked.model));
-  const v = same ? vehicle : asked;
+  const v = same ? vehicle : asked, ok = !v || !partType(id) || applies(partType(id), v.type, v); // is this part used on the vehicle at all
   const all = useMemo(() => published.filter((p) => p.sub === t?.name), [published, t]);
   const mine = useMemo(() => fitting(all, v), [all, v]);
   const list = v ? mine : all;
-  useEffect(() => setQty(1), [id]);
   useSeo(t?.name, t && `${t.name}: ${t.does} What to check and what to match when you buy.`);
   if (!t) return <NotFound title="We do not have that part" to="/categories" action="See all parts" />;
-  const buy = !live && (!v || applies(t, v.type, { ev: v.ev, fuel: v.fuel })), cat = categoryOf(t.cat), name = v && vehicleName(v), need = `/shops?need=${encodeURIComponent(t.name + (v ? ` for ${name}` : ''))}`;
-  const near = cat.subs.map(([s]) => partTypeByName(s)).filter((x) => x && x.id !== t.id && (!v || applies(x, v.type, { ev: v.ev, fuel: v.fuel }))).slice(0, 6);
+  const cat = categoryOf(t.cat), name = v && vehicleName(v), need = `/shops?need=${encodeURIComponent(t.name + (v ? ` for ${name}` : ''))}`;
+  const near = cat.subs.map(([s]) => partTypeByName(s)).filter((x) => x && x.id !== t.id && (!v || applies(x, v.type, v))).slice(0, 6);
   return (
     <div className="wrap page stack-l" style={{ gap: 56 }}>
       <div className="stack">
@@ -163,18 +161,19 @@ export function PartTypePage() {
         <div className="product">
           <Turntable key={t.pic} pic={t.pic} alt={`Typical ${t.name.toLowerCase()}`} />
           <div className="stack-l" style={{ gap: 24 }}>
-            <div><h1>{t.name}{v && ` for ${name}`}</h1><p style={{ fontSize: 18, marginTop: 8 }}>{t.does}</p>{v && !applies(t, v.type, { ev: v.ev, fuel: v.fuel }) && <p className="soft" style={{ marginTop: 10 }}>{typeOf(v.type).many}{v.ev ? ' that run on batteries' : ''} do not usually have this part. <Link className="link" to={v === vehicle ? '/parts' : modelPath(v.type, v.make, v.model)}>See the parts your {v.model} uses</Link></p>}{FUEL_NOTE[t.fuel] && <p style={{ marginTop: 10 }}><span className="tag">{FUEL_NOTE[t.fuel]}</span></p>}</div>
+            <div><h1>{t.name}{v && ok && ` for ${name}`}</h1><p style={{ fontSize: 18, marginTop: 8 }}>{t.does}</p>{FUEL_NOTE[t.fuel] && <p style={{ marginTop: 10 }}><span className="tag">{FUEL_NOTE[t.fuel]}</span></p>}</div>
+            {!ok && <NotApplicable vehicle={v} parts={v === vehicle ? '/parts' : modelPath(v.type, v.make, v.model)} />}
             <div><h2 className="h3">Signs it needs replacing</h2><ul className="ticks">{t.signs.map((s) => <li key={s}>{s[0].toUpperCase() + s.slice(1)}</li>)}</ul></div>
             <div><h2 className="h3">What to match when you buy</h2><p className="measure">{t.match}.</p></div>
-            {buy && <div className="stack-s"><div className="row buy-row"><Qty value={qty} onChange={setQty} /><div className="buy-bar"><BuyButtons product={productById.get('type-' + t.id)} qty={qty} wide vehicle={same ? vehicle : null} /></div></div><p className="small soft measure">The exact part and its price are confirmed by phone before anything is sent. Cash on delivery.</p></div>}
-            <div className="row"><Link className={`btn ${buy ? 'line' : ''}`} to={need}><MapPin size={17} />Find shops near me</Link><Link className="btn line" to={need.replace('/shops', '/mechanics')}>Find a mechanic</Link></div>
+            {ok && <><div className="stack-s"><div className="row buy-row"><div className="buy-bar"><BuyButtons product={productById.get('type-' + t.id) || typeItem(t)} wide vehicle={same ? vehicle : null} /></div></div><p className="small soft measure">Tell us which one you need. A part can be ordered online once a shop has given its price and stock.</p></div>
+              <div className="row"><Link className="btn line" to={need}><MapPin size={17} />Find shops near me</Link><Link className="btn line" to={need.replace('/shops', '/mechanics')}>Find a mechanic</Link></div></>}
           </div>
         </div>
         <p className="small faint">The picture shows a typical part. Yours may look different.</p>
       </div>
-      <section><div className="head"><div><h2>{v ? `Part numbers for the ${name}` : 'Part numbers on file'}</h2></div>{list.length > 8 && <Link className="link" to={`/categories/${cat.id}?sub=${encodeURIComponent(t.name)}${v && !same ? '&fit=0' : ''}`}>See all {list.length}</Link>}</div>
-        {catalogue.loading ? <Loading rows={2} /> : list.length ? <div className="grid">{list.slice(0, 8).map((p) => <ProductCard key={p.id} product={p} model={v?.model} />)}</div>
-          : <div className="sheet row" style={{ gap: 20 }}><ShopIcon size={28} aria-hidden="true" /><p className="measure" style={{ flex: 1, minWidth: 240 }}>{v ? `The makers’ lists we hold do not give a number for this part on the ${v.model}.` : 'No part number on file yet.'} {buy ? 'Buy it above and we match it by phone, or take your old part to a shop near you.' : 'Take your old part, or the number printed on it, to a shop near you.'}</p><Link className="btn line" to={need}>Find shops near me</Link></div>}</section>
+      {ok && <section><div className="head"><div><h2>{v ? `Part numbers for the ${name}` : 'Part numbers on file'}</h2></div>{list.length > 8 && <Link className="link" to={`/categories/${cat.id}?sub=${encodeURIComponent(t.name)}${v && !same ? `&fit=0&make=${encodeURIComponent(v.make)}&model=${encodeURIComponent(v.model)}` : ''}`}>See all {list.length}</Link>}</div>
+        {catalogue.loading ? <Loading rows={2} /> : list.length ? <>{v && list.every((p) => p.shopId && soldOut(p)) && <Note kind="warn">Compatible products are temporarily out of stock.</Note>}<Cards list={list.slice(0, 8)} vehicle={v} model={v?.model} /></>
+          : <div className="sheet row" style={{ gap: 20 }}><ShopIcon size={28} aria-hidden="true" /><p className="measure" style={{ flex: 1, minWidth: 240 }}>{v ? <><b>Compatible part information is currently unavailable.</b> The makers’ lists we hold do not give a number for this part on the {v.model}.</> : 'No part number on file yet.'} Request a quote above, or take your old part to a shop near you.</p><Link className="btn line" to={need}>Find shops near me</Link></div>}</section>}
       {near.length > 0 && <section><div className="head"><h2>More {cat.name.toLowerCase()} parts</h2><Link className="link" to={v ? modelPath(v.type, v.make, v.model) : `/categories/${cat.id}`}>{v ? `All ${v.model} parts` : `All ${cat.name.toLowerCase()}`}</Link></div><div className="tiles">{near.map((x) => <PartTile key={x.id} type={x} to={`/part/${x.id}${asked ? '?' + q : ''}`} />)}</div></section>}
     </div>
   );
@@ -202,12 +201,13 @@ export function Category() {
   const subs = q.getAll('sub'), forMine = vehicle && q.get('fit') !== '0';
   useSeo(c?.name, c && `${c.name}: ${c.subs.slice(0, 6).map((s) => s[0]).join(', ')}.`);
   if (!c) return <NotFound title="That category does not exist" to="/categories" action="See all categories" />;
-  const types = c.subs.map(([s]) => partTypeByName(s)).filter((t) => t && (!vehicle || applies(t, vehicle.type, { ev: vehicle.ev, fuel: vehicle.fuel })));
+  const types = c.subs.map(([s]) => partTypeByName(s)).filter((t) => t && (!vehicle || !forMine || applies(t, vehicle.type, vehicle))), ok = types.length > 0;
   const tiles = <div className="tiles">{types.map((t) => <PartTile key={t.id} type={t} count={(forMine ? mine : list).filter((p) => p.sub === t.name).length} />)}</div>;
   return (
-    <div className="wrap page stack-l"><div className="head" style={{ marginBottom: 0 }}><div><h1>{subs.length === 1 ? subs[0] : c.name}</h1>{vehicle && <p className="soft">For your {vehicleName(vehicle)}</p>}</div><Link className="link" to="/categories">All categories</Link></div>
-      {!subs.length && (types.length ? tiles : <p className="soft measure">{c.name} parts are not used on your {vehicle?.model}.</p>)}
-      {list.length > 0 && <section className="stack">{!subs.length && <h2>Part numbers</h2>}<Listing products={list} fixed={{ cat: id }} /></section>}
+    <div className="wrap page stack-l"><div className="head" style={{ marginBottom: 0 }}><div><h1>{subs.length === 1 ? subs[0] : c.name}</h1>{forMine && ok && <p className="soft">For your {vehicleName(vehicle)}</p>}</div><Link className="link" to="/categories">All categories</Link></div>
+      {!ok && <NotApplicable vehicle={vehicle} parts="/parts" many><Link className="link" to={`/categories/${id}?fit=0`}>Browse all parts here anyway</Link></NotApplicable>}
+      {!subs.length && ok && tiles}
+      {ok && list.length > 0 && <section className="stack">{!subs.length && <h2>Part numbers</h2>}<Listing products={list} fixed={{ cat: id }} /></section>}
     </div>
   );
 }
@@ -225,7 +225,9 @@ export function SearchPage() {
   const m = found.vehicle;
   const same = vehicle && m?.model && vehicle.make === m.make && vehicle.model === m.model.m && (!m.year || m.year === vehicle.year);
   // Part types whose name shares a word with the search, for the searched vehicle when there is one.
-  const kinds = useMemo(() => { const w = (found.terms || q.split(/\s+/)).map(searchable).filter((x) => x.length > 2).map((x) => x.replace(/s$/, '')); return w.length ? CATEGORIES.flatMap((c) => c.subs.map(([s]) => partTypeByName(s))).filter((t, i, a) => t && a.indexOf(t) === i && hits(t, w) && (!m?.type || applies(t, m.type))).sort((a, b) => hits(b, w) - hits(a, w)).slice(0, 6) : []; }, [found, q, m]);
+  const kinds = useMemo(() => { const w = (found.terms || q.split(/\s+/)).map(searchable).filter((x) => x.length > 2).map((x) => x.replace(/s$/, '')); const l = w.length ? CATEGORIES.flatMap((c) => c.subs.map(([s]) => partTypeByName(s))).filter((t, i, a) => t && a.indexOf(t) === i && hits(t, w)).sort((a, b) => hits(b, w) - hits(a, w)) : []; return { all: l, best: l.filter((t) => hits(t, w) === hits(l[0], w)) }; }, [found, q]);
+  // What is typed decides the vehicle when it names one, and the chosen vehicle does otherwise. It is never dropped for a search.
+  const forV = m?.model ? { type: m.type, make: m.make, model: m.model.m, ev: !!m.model.ev, ...(same && vehicle) } : m ? { type: m.type } : vehicle, fits = (t) => !forV || applies(t, forV.type, forV), used = kinds.all.filter(fits).slice(0, 6), none = !!forV?.model && kinds.best.length > 0 && !kinds.best.some(fits);
   // Local shops stocking a match, and shops whose name or town matches.
   const shops = visibleShops.filter((s) => found.results.some((p) => p.shopId === s.id) || (q.length > 2 && searchable(s.name + s.city).includes(searchable(q)))).map((s) => ({ ...s, metres: place ? metres(place, s.point) : null })).sort((a, b) => (a.metres ?? 1e9) - (b.metres ?? 1e9));
   if (!q) return <div className="wrap page"><Empty top title="What are you looking for?">Type a part, a part number or a vehicle in the search bar. For example, “Swift 2020 brake pads” or “F 002 H23 605”.</Empty></div>;
@@ -233,10 +235,11 @@ export function SearchPage() {
   return (
     <div className="wrap page stack-l">
       <h1>Results for “{q}”</h1>
-      {m?.model && !same && <div className="mine" style={{ gridTemplateColumns: 'minmax(120px, 200px) 1fr' }}><div className="pic"><VehiclePic type={m.type} photo={photoOf(m.model)} /></div><div className="stack-s"><h3>{m.make} {m.model.m} {m.year}</h3><p className="soft">{vehicle ? `Your selected vehicle is a ${vehicleName(vehicle)}. Switch to see prices for this one.` : 'Confirm this vehicle to see prices.'}</p><div className="row"><Link className="btn sm" to={`/vehicle${at}${m.year ? `&year=${m.year}` : ''}`}>Use this vehicle</Link><Link className="btn line sm" to={modelPath(m.type, m.make, m.model.m)}>All {m.model.m} parts</Link></div></div></div>}
-      {kinds.length > 0 && <section><div className="tiles">{kinds.map((t) => <PartTile key={t.id} type={t} to={`/part/${t.id}${at}`} />)}</div></section>}
+      {m?.model && !same && <div className="mine" style={{ gridTemplateColumns: 'minmax(120px, 200px) 1fr' }}><div className="pic"><VehiclePic type={m.type} photo={photoOf(m.model)} /></div><div className="stack-s"><h3>{m.make} {m.model.m} {m.year}</h3><p className="soft">{vehicle ? `Your selected vehicle is still the ${vehicleName(vehicle)}, and the part numbers below are for that one.` : 'Confirm this vehicle to see what fits it.'}</p><div className="row"><Link className="btn sm" to={`/vehicle${at}${m.year ? `&year=${m.year}` : ''}`}>Use this vehicle</Link><Link className="btn line sm" to={modelPath(m.type, m.make, m.model.m)}>All {m.model.m} parts</Link></div></div></div>}
+      {none && <NotApplicable vehicle={m?.model ? forV : vehicle} parts={m?.model ? modelPath(m.type, m.make, m.model.m) : '/parts'} />}
+      {used.length > 0 && <section><div className="tiles">{used.map((t) => <PartTile key={t.id} type={t} to={`/part/${t.id}${at}`} />)}</div></section>}
       {shops.length > 0 && <section><div className="head"><h2>Shops</h2></div><div className="sheet rows" style={{ paddingBlock: 4 }}>{shops.map((s) => <div key={s.id} className="between" style={{ paddingBlock: 12 }}><div><Link className="link" to={`/shops/${s.slug}`}>{s.name}</Link> <span className="soft small">{s.city}{s.metres != null && `, ${distanceText(s.metres)} straight line`}</span></div><Link className="btn line sm" to={`/shops/${s.slug}?q=${encodeURIComponent(found.terms?.join(' ') || '')}`}>View shop</Link></div>)}</div></section>}
-      {!vehicles && !catalogue.error ? <Loading /> : <Listing products={found.results} fixed={{ keepOrder: true }} empty={!found.results.length ? <Empty title={`No part number matches “${q}”`} action="Browse all categories" to="/categories">Check the spelling, search by the number printed on your old part, or drop the year.</Empty> : undefined} />}
+      {!vehicles && !catalogue.error ? <Loading /> : !none && <Listing products={found.results} fixed={{ keepOrder: true }} empty={!found.results.length ? <Empty title={`No part number matches “${q}”`} action="Browse all categories" to="/categories">Check the spelling, search by the number printed on your old part, or drop the year.</Empty> : undefined} />}
     </div>
   );
 }

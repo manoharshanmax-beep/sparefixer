@@ -6,11 +6,12 @@ import { DAYS } from '../data/categories.js';
 import { typeOf } from '../data/types.js';
 import { clock } from '../services/hours.js';
 import { directionsUrl, distanceText, metres } from '../services/location.js';
+import { fitFor, vehicleName } from '../services/fitment.js';
 import { searchParts } from '../services/search.js';
 import { dateText, inr } from '../services/text.js';
 import MapPage, { NearList } from '../components/ShopFinder.jsx';
 import { isSeller } from '../components/LoginDialog.jsx';
-import ProductCard from '../components/ProductCard.jsx';
+import { Cards } from '../components/Listing.jsx';
 import ReportForm from '../components/ReportForm.jsx';
 import { kindLabel, mapPath, OpenState, RemoveShop, SELLS, ratingOf, ShopFront, telOf, useSaveShop } from '../components/Shops.jsx';
 import { Dialog, Empty, Field, Loading, Note, Stars, Stored, isPhone, need, useForm, useSeo } from '../components/ui.jsx';
@@ -37,7 +38,7 @@ function Profile({ shop, s }) {
   const save = useSaveShop(), nav = useNavigate(), [params] = useSearchParams();
   const [q, setQ] = useState(params.get('q') || ''), [report, setReport] = useState(false), [visit, setVisit] = useState(false), [shot, setShot] = useState(null);
   const own = useMemo(() => published.filter((p) => p.shopId === shop.id), [published, shop.id]);
-  const list = q.trim() ? searchParts(q, own, null).results : own;
+  const [every, setEvery] = useState(false), fits = s.vehicle ? own.filter((p) => fitFor(p, s.vehicle).state !== 'no') : own, found = q.trim() ? searchParts(q, own, null).results : own, list = every ? found : found.filter((p) => fits.includes(p));
   useEffect(() => { s.loadReviews?.({ shop: shop.id }); }, [shop.id]); // eslint-disable-line
   const rate = ratingOf(reviews, shop.id, shop), mine = reviews.filter((r) => r.shopId === shop.id);
   useSeo(shop.name, `${shop.name}, ${kindLabel(shop).toLowerCase()} in ${shop.city}.`, { index: false });
@@ -56,7 +57,7 @@ function Profile({ shop, s }) {
             <div className="row-s" style={{ marginLeft: -10 }}><button className="btn quiet sm" aria-pressed={save.isSaved(shop.id)} onClick={() => save.flip(shop)}><Bookmark size={17} fill={save.isSaved(shop.id) ? 'currentColor' : 'none'} />{save.isSaved(shop.id) ? 'Saved' : 'Save shop'}</button><button className="btn quiet sm" onClick={() => setReport(true)}><Flag size={17} />Report</button></div></div>
         </div>
       </div>
-      <section><div className="head"><h2>Parts at this shop</h2>{own.length > 6 && <input className="input" type="search" style={{ maxWidth: 280 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search this shop" aria-label="Search this shop" />}</div>{own.length ? list.length ? <div className="grid">{list.map((p) => <ProductCard key={p.id} product={p} />)}</div> : <p className="soft">Nothing in this shop matches “{q}”.</p> : owner ? <Empty title="List your first parts" action="Add parts" to="/seller/products/quick">Pick them from the catalogue, then set your price and stock.</Empty> : <Empty title="No parts listed yet">Call the shop to ask what it stocks.</Empty>}</section>
+      <section><div className="head"><h2>Parts at this shop</h2>{own.length > 6 && <input className="input" type="search" style={{ maxWidth: 280 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search this shop" aria-label="Search this shop" />}</div>{s.vehicle && fits.length < own.length && <p className="soft" style={{ marginBottom: 14 }}>{every ? <>The vehicle filter is off, so parts for other vehicles are shown too. <button className="link" onClick={() => setEvery(false)}>Show only parts for my {s.vehicle.model}</button></> : <>Showing {fits.length} of {own.length} parts, for your {vehicleName(s.vehicle)}. <button className="link" onClick={() => setEvery(true)}>Browse all parts</button></>}</p>}{own.length ? list.length ? <Cards list={list} vehicle={s.vehicle} /> : <p className="soft">{q.trim() && !found.length ? `Nothing in this shop matches “${q}”.` : 'No compatible part here. Call the shop to ask.'}</p> : owner ? <Empty title="List your first parts" action="Add parts" to="/seller/products/quick">Pick them from the catalogue, then set your price and stock.</Empty> : <Empty title="No parts listed yet">Call the shop to ask what it stocks.</Empty>}</section>
       <div className="two"><div className="stack-l">
         {shop.about && <section className="stack-s"><h2>About</h2><p className="measure">{shop.about}</p></section>}
         <section className="stack-s"><h2>Services</h2>{shop.serviceList?.some((x) => x.price) ? <dl className="dl">{shop.serviceList.map((x) => [<dt key={x.id}>{x.name}</dt>, <dd key={x.id + 'p'}>{x.price ? `${inr(x.price)}, about ${x.minutes} minutes` : 'Price on request'}</dd>])}</dl> : shop.services.length ? <div className="chips">{shop.services.map((x) => <span key={x} className="tag">{x}</span>)}</div> : <p className="soft">None listed.</p>}</section>

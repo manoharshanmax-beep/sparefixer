@@ -57,6 +57,12 @@ export function cleanAccount(a, old) {
   if (!old || a.password) checkPassword(a.password);
   return out;
 }
+// Optional, whole years.
+export function cleanAge(v) {
+  if (v == null || v === '') return null;
+  if (!Number.isInteger(+v) || +v < 13 || +v > 110) throw new Refused('Enter your age in whole years, from 13 to 110');
+  return +v;
+}
 export function checkPassword(p) {
   if (typeof p !== 'string' || p.length < 10) throw new Refused('Use a password of at least 10 characters');
   if (p.length > 200) throw new Refused('That password is too long');

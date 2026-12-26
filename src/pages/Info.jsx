@@ -22,9 +22,10 @@ export const Contact = () => <Page title="Contact us" seo="Email, phone and Inst
   <p className="soft">When you ask about a part, include your vehicle’s model, year and engine, and the number printed on the old part.</p></Page>;
 const DEMO_QA = [
   ['Why can I not see prices?', 'Prices appear after you choose your vehicle, and only for parts listed for it. This stops people buying a part that does not fit.'],
-  ['What does “check the part number” mean?', 'The maker lists the part for your model, but the same model can use different parts by engine, gearbox or production month. Compare the number with the one on your old part before you buy.'],
-  ['Is the price shown what I will pay?', 'Most catalogue parts show the MRP printed in the maker’s list, and some of those lists are from an earlier year. Shops set their own selling price, which is labelled “Seller price”. Every price is confirmed by phone before a part is sent.'],
-  ['Can I buy a part that has no price?', 'Yes. Add it to your cart like any other part. Its price is confirmed by phone before anything is sent, and you can cancel.'],
+  ['What do “Verified fit” and “check the part number” mean?', '“Verified fit” means the maker names your exact version. “Check the part number” means the maker lists the part for your model only, and the same model can use different parts by engine, gearbox or production month. Compare the number with the one on your old part before you buy.'],
+  ['I am stuck on the road. Can a part come to me?', `Yes, inside the ${AREA} area. At checkout choose “Use my live location”, check the pin and tell us how to find you. No house number is needed.`],
+  ['Is the price shown what I will pay?', 'Most catalogue parts show the MRP printed in the maker’s list, and some of those lists are from an earlier year. Shops set their own selling price, which is labelled “Seller price”. You can only order at a shop’s own price, and the checkout shows the total first.'],
+  ['Can I buy a part that has no price?', 'Not yet. Press “Request quote” on the part. We get your question with the part number and your vehicle, and call you with a price. You can order as soon as a shop has set its price and stock.'],
   ['How do I pay, and where do you deliver?', `Cash on delivery, in the ${AREA} area.`],
   ['Are orders real?', 'Not yet. Checkout is a demonstration. No payment is taken and nothing is delivered.'],
   ['Are the pictures real photos?', 'The large pictures are our own 3D pictures of a typical part of that kind, so yours may look different. When we hold the maker’s photo of that exact number, it is the second picture on the product page. Photos added by a shop come first.'],
@@ -35,7 +36,7 @@ const DEMO_QA = [
 ];
 // The same questions with the marketplace server behind the site. The first two and the last ones about pictures, numbers and maps stay as they are.
 const liveQa = (s) => { const old = (q) => DEMO_QA.find(([x]) => x.startsWith(q)), days = s.site.returnDays; return [
-  old('Why can I not'), old('What does'),
+  old('Why can I not'), old('What do “Verified'), old('I am stuck'),
   ['Is the price shown what I will pay?', 'A price marked “Seller price” is what that shop charges, and the checkout shows the final total with delivery before you order. “MRP” is the price printed in the maker’s list, and you cannot order at that price until a shop sells the part.'],
   ['Can I buy a part that has no price?', 'Ask for its price. Your question goes to the shops that sell it, or to Sparefixer, and the answer comes to your account.'],
   ['How do I pay, and where do you deliver?', `${[s.site.cod && 'Cash on delivery', s.site.online && 'UPI, cards, net banking and wallets through Razorpay'].filter(Boolean).join(', or ')}. Shops deliver in the ${AREA} area. Anywhere else you can pick the part up at the shop.`],

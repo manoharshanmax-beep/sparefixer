@@ -1,6 +1,6 @@
 // Pure order rules, covered by `npm test`.
-import { AREA, delivers } from '../data/delivery.js';
-import { canOrder, vehicleName, withId } from './fitment.js';
+import { cannotReach, reaches } from '../data/delivery.js';
+import { fitFor, lineProblem, withId } from './fitment.js';
 import { totalText } from './text.js';
 
 export const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Out for delivery', 'Delivered'];
@@ -21,21 +21,21 @@ export function withPrices(o, prices) {
 const unset = (fee) => fee === '' || fee == null; // no delivery fee was set, so it is not called free
 const HOUSE = { id: 'sparefixer', name: 'Sparefixer catalogue', city: '' }; // catalogue parts that no shop has listed yet
 
+const FIT = { yes: 'confirmed', any: 'universal', maybe: 'check' };
 export function quote(s, { items, addressId, methods = {} }) {
-  const address = s.data.addresses.find((a) => a.id === addressId) || null;
+  const address = s.data.addresses.find((a) => a.id === addressId) || null, garage = s.data.vehicles.map((v) => v.id);
   const lines = items.map((w) => {
-    const vehicle = withId(w.vehicle), l = s.lineOf({ key: `${w.offerId}@${vehicle?.id || ''}`, id: w.offerId, qty: w.qty, vehicle }), p = l.product, price = l.price.amount || null;
-    const problem = !p || p.hidden || (p.sellerId && (!p.shop || p.shop.hidden)) ? 'This part is no longer sold' : p.shop?.closed ? `${p.shop.name} is closed for now` : !vehicle && !p.universal ? 'Choose the vehicle this part is for' : l.price.state === 'unlisted' ? `This part is not listed for the ${vehicleName(vehicle)}` : !canOrder(p) ? 'Out of stock' : p.stock != null && p.stock < w.qty ? `Only ${p.stock} left` : '';
-    return { offerId: w.offerId, productId: w.offerId, key: l.key, qty: w.qty, vehicle, name: p?.name, brand: p?.brand, partNo: p?.partNo, shopId: p?.shop?.id || HOUSE.id, shop: p?.shop?.name || HOUSE.name, price, mrp: p?.mrp || null, basis: l.price.state, discount: 0, total: problem || !price ? null : price * w.qty, available: p?.stock ?? 99, problem };
+    const vehicle = withId(w.vehicle), l = s.lineOf({ key: `${w.offerId}@${vehicle?.id || ''}`, id: w.offerId, qty: w.qty, vehicle }), p = l.product, price = p?.price > 0 ? p.price : null, problem = lineProblem(l, garage);
+    return { offerId: w.offerId, productId: w.offerId, key: l.key, qty: w.qty, vehicle, name: p?.name, brand: p?.brand, partNo: p?.partNo, shopId: p?.shop?.id || HOUSE.id, shop: p?.shop?.name || HOUSE.name, fit: p && FIT[fitFor(p, vehicle).state], price, mrp: p?.mrp || null, discount: 0, total: problem ? null : price * w.qty, available: p?.stock ?? 0, problem };
   });
   const good = lines.filter((l) => !l.problem), fee = +s.settings.deliveryFee || 0;
   const shops = [...new Set(good.map((l) => l.shopId))].map((id) => {
     const shop = s.shopById.get(id) || HOUSE, canPickup = !!shop.pickup, canDeliver = shop.delivers !== false, method = methods[id] || (canDeliver ? 'delivery' : 'pickup');
-    return { id, name: shop.name, slug: shop.slug, city: shop.city, canDeliver, canPickup, method, expected: null, shipping: 0, problem: method === 'delivery' && address && !delivers(address.pin) ? `We do not deliver to ${address.pin} yet, only in the ${AREA} area.` : '' };
+    return { id, name: shop.name, slug: shop.slug, city: shop.city, canDeliver, canPickup, method, expected: null, shipping: 0, problem: method === 'delivery' && address && !reaches(address) ? cannotReach(address) : '' };
   });
-  const sent = shops.find((x) => x.method === 'delivery'), subtotal = good.reduce((n, l) => n + (l.total || 0), 0), shipping = sent ? fee : 0;
+  const sent = shops.find((x) => x.method === 'delivery'), subtotal = good.reduce((n, l) => n + l.total, 0), shipping = sent ? fee : 0;
   if (sent) sent.shipping = fee;
-  return { lines, shops, coupon: null, couponProblem: '', subtotal, discount: 0, shipping, total: subtotal + shipping, tax: null, taxes: [], shippingNote: sent && !unset(s.settings.deliveryFee) ? '' : sent ? 'Agreed by phone' : '', open: good.filter((l) => !l.price).length };
+  return { lines, shops, coupon: null, couponProblem: '', subtotal, discount: 0, shipping, total: subtotal + shipping, tax: null, taxes: [], shippingNote: sent && !unset(s.settings.deliveryFee) ? '' : sent ? 'Agreed by phone' : '' };
 }
 
 // A saved demo order. It has one status for all its parts.

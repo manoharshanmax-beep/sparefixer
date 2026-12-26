@@ -10,10 +10,10 @@ Written by `npm run coverage` from the files in `public/data`. **Sparefixer does
 | Models with a photo | 1,125 |
 | Models with at least one listed part | 548 |
 | Models with an exact, variant-level fit | 1 |
-| Part numbers published | 1,055 |
+| Part numbers published | 1,068 |
 | Part numbers with the maker's own photo or drawing | 164 |
 | Kinds of part with a details page and a picture | 172 |
-| Parts with a printed MRP | 563 |
+| Parts with a printed MRP | 575 |
 | Parts with a verified selling price | 0 |
 | Parts with verified stock | 0 |
 
@@ -47,18 +47,18 @@ Written by `npm run coverage` from the files in `public/data`. **Sparefixer does
 
 | Category | Part numbers | Part types with no number yet |
 |---|---:|---|
-| Brakes | 364 | Brake drums, Brake calipers, Brake hoses, ABS sensors, Brake fluid, Parking brake |
-| Filters | 287 |  |
-| Engine | 186 | Pistons, Piston rings, Connecting rods, Crankshafts, Camshafts, Cylinder heads, Cylinder blocks, Engine valves, Engine mounts, Gaskets, Oil seals, Oil pumps, Water pumps, Turbochargers, Silencers |
+| Brakes | 366 | Brake drums, Brake calipers, Brake hoses, ABS sensors, Brake fluid, Parking brake |
+| Filters | 291 |  |
+| Engine | 189 | Pistons, Piston rings, Connecting rods, Crankshafts, Camshafts, Cylinder heads, Cylinder blocks, Engine valves, Engine mounts, Gaskets, Oil seals, Oil pumps, Water pumps, Turbochargers, Silencers |
 | Suspension | 36 | Shock absorbers, Struts, Coil springs, Leaf springs, Bushes |
 | Steering | 28 | Steering racks, Steering columns, Steering pumps, Steering sensors, Steering assemblies |
-| Clutch | 21 | Clutch cables, Clutch bearings, Clutch kits |
+| Clutch | 22 | Clutch cables, Clutch bearings, Clutch kits |
 | Transmission | 12 | Gearboxes, Transmission mounts, Gear assemblies, Drive shafts, CV joints |
 | Electrical | 9 | Wiring harnesses, Relays, Fuses, Spark plugs, Sensors, Switches, Horns, ECUs, Instrument clusters |
 | Batteries | 62 | Chargers |
 | Cooling | 0 | Radiators, Cooling fans, Thermostats, Coolant reservoirs, Radiator hoses, Water pumps, Coolant |
 | Air conditioning | 0 | AC compressors, Condensers, Evaporators, Blower motors, Expansion valves, AC switches |
-| Body and wipers | 35 | Bumpers, Bonnets, Doors, Fenders, Grilles, Mirrors, Windshields, Window glass, Mudguards, Body panels |
+| Body and wipers | 38 | Bonnets, Doors, Grilles, Mirrors, Windshields, Window glass, Mudguards, Body panels |
 | Lighting | 2 | Headlights, Fog lamps, Indicators, DRLs, Interior lights, Number plate lights, Bulbs |
 | Wheels and tyres | 4 | Tyres, Tubes, Alloy wheels, Steel wheels, Wheel hubs, Nuts and bolts, Tyre valves |
 | Two-wheeler parts | 0 | Chain and sprocket kits, Drive chains, Cables, Carburettors, Footrests, Handlebars, Grips and levers, Stands, Seats, Fuel tanks, Fairings, Exhausts, Scooter CVT belts, Variators and rollers, Kick-start parts |
@@ -87,6 +87,28 @@ These names were added so sellers can list parts for them. No parts, photos or y
 
 Bajaj Maxima, Bajaj RE, Piaggio Ape City, Piaggio Ape Xtra, Mahindra Alfa, Mahindra Treo, TVS King, Tata Ace, Tata Intra, Tata Winger, Tata Yodha, Mahindra Bolero Pik-Up, Mahindra Jeeto, Mahindra Supro, Ashok Leyland Bada Dost, Ashok Leyland Dost, Maruti Suzuki Eeco Cargo, Maruti Suzuki Super Carry, Isuzu D-Max, Isuzu S-CAB, Force Motors Traveller, Force Motors Urbania, Tata LPT 1613, Tata Prima, Tata Signa, Tata Ultra, Ashok Leyland Boss, Ashok Leyland Ecomet, Ashok Leyland Partner, Eicher Pro 2049, Eicher Pro 3015, BharatBenz 1217C, BharatBenz 2823R, Mahindra Blazo, Mahindra Furio, Volvo FM, Volvo FMX, Scania G-series, SML Isuzu Prestige, SML Isuzu Sartaj, Tata Starbus, Ashok Leyland Lynx, Ashok Leyland Viking, Eicher Skyline, SML Isuzu Executive, Mahindra 275 DI, Mahindra 575 DI, Mahindra Arjun Novo 605 DI, Mahindra Yuvo 575 DI, Swaraj 735 FE, Swaraj 744 FE, Swaraj 855 FE, John Deere 5050 D, John Deere 5310, Sonalika DI 50 RX, Sonalika DI 745 III, Massey Ferguson 241 DI, Massey Ferguson 1035 DI, Massey Ferguson 7250 DI, New Holland 3230, New Holland 3630 TX, Eicher 380, Eicher 485, Farmtrac 45, Farmtrac 60, Powertrac 439 Plus, Powertrac Euro 50, Kubota MU4501, Kubota MU5501, JCB 2DX, JCB 3DX, CASE 770 EX, Tata Hitachi EX 70, Tata Hitachi EX 200 LC
 
+## What one exact vehicle shows
+
+“Verified” means the maker names that exact version, or every version of that engine. “To check” means the maker lists the model only, so the site asks for the old part number first.
+
+| Vehicle | Verified numbers | Numbers to check | Kinds of part it has | Kinds with no number yet |
+|---|---:|---:|---:|---:|
+| Maruti Suzuki Swift 2022, Petrol MT | 8 | 40 | 131 | 109 |
+| Maruti Suzuki Swift 2019, Petrol MT | 5 | 49 | 131 | 109 |
+| Maruti Suzuki Alto 800 2026, Petrol | 0 | 23 | 132 | 120 |
+| Maruti Suzuki Wagon R 2021, Petrol | 0 | 58 | 132 | 113 |
+| Maruti Suzuki Baleno 2021, Petrol MT | 0 | 23 | 131 | 120 |
+| Hyundai i20 2021, Petrol MT | 0 | 26 | 131 | 121 |
+| Tata Tiago 2021, Petrol MT | 0 | 12 | 131 | 123 |
+| Tata Nexon 2021, Petrol MT | 0 | 7 | 133 | 127 |
+| Tata Nexon EV 2026, Electric | 0 | 1 | 102 | 101 |
+| Mahindra Bolero 2020, Diesel | 0 | 29 | 133 | 119 |
+| Hero Splendor Plus 2021, Petrol | 0 | 6 | 104 | 100 |
+| Bajaj Pulsar NS160 2022 | 0 | 4 | 104 | 102 |
+| Honda Activa 2020 | 0 | 15 | 98 | 92 |
+
+**Maruti Suzuki Swift 2022 petrol manual in detail.** Verified: Brake pads, Brake shoes, Bumpers, Drive belts, Fuel filters, Oil filters, Spark plugs. To check: Air filters, Ball joints, Brake boosters, Brake discs, Brake pads, Brake shoes, Cabin filters, Car batteries, Clutch plates, Control arms, Drive belts, Fenders, Fuel filters, Master cylinders, Oil filters, Rack ends, Spark plugs, Stabiliser links, Tie rods, Timing belts and chains, Wheel cylinders. No number yet: Brake drums, Brake calipers, Brake hoses, ABS sensors, Brake fluid, Parking brake, Pistons, Piston rings, Connecting rods, Crankshafts, Camshafts, Cylinder heads, Cylinder blocks, Engine valves, Tensioners, Engine mounts, Gaskets, Oil seals, Oil pumps, Water pumps, Engine bearings, Fuel injectors, Fuel pumps, Turbochargers, Manifolds, Silencers, Shock absorbers, Struts, Coil springs, Bushes, Suspension mounts, Steering racks, Steering columns, Steering pumps, Steering bearings, Steering sensors, Steering assemblies, Pressure plates, Clutch cables, Clutch bearings, Clutch kits, Gearboxes, Transmission mounts, Gear assemblies, Drive shafts, CV joints, Differential parts, Transmission filters, Bearing kits, Alternators, Starter motors, Wiring harnesses, Relays, Fuses, Ignition coils, Sensors, Switches, Horns, ECUs, Instrument clusters, Chargers, Radiators, Cooling fans, Thermostats, Coolant reservoirs, Radiator hoses, Coolant, AC compressors, Condensers, Evaporators, Blower motors, Expansion valves, AC switches, Wiper blades, Bonnets, Doors, Grilles, Mirrors, Lamp bezels, Windshields, Window glass, Body panels, Headlights, Tail lights, Fog lamps, Indicators, DRLs, Interior lights, Number plate lights, Bulbs, Tyres, Alloy wheels, Steel wheels, Wheel bearings, Wheel hubs, Nuts and bolts, Tyre valves, Engine oils, Gear oils, Greases, Lubricants, Floor mats, Seat covers, Mobile holders, Dashboard accessories, Vehicle covers, Cleaning products, Car care, Maintenance kits.
+
 ## Unverified compatibility
 
-Only 7 parts have a full variant-level match, all for the Maruti Suzuki Swift from May 2024. The other 1048 are matched by model name from the maker's list and always tell the customer to check the part number.
+Only 18 parts have a match that the maker confirms for an exact version, all for the Maruti Suzuki Swift. The other 1050 are matched by model name from the maker's list and always tell the customer to check the part number.

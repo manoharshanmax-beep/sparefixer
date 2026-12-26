@@ -6,8 +6,9 @@ import { inr, newRef, rupees, vehicleKeyOf, type Vehicle } from '../utils/values
 import { notify, shopPeople } from './messages.ts';
 import { orderView } from './orders.ts';
 import { startPayment } from './payments.ts';
-import { delivers, settings } from './settings.ts';
-import { checkVehicle, fitOf, RULES } from './vehicles.ts';
+import { cannotReach, reaches } from '../../../src/data/delivery.js';
+import { settings } from './settings.ts';
+import { checkVehicle, fitOf, RULES, SUB } from './vehicles.ts';
 
 export interface Wanted { offerId: string; qty: number; vehicle: Vehicle | null }
 interface Ask { items: Wanted[] | null; addressId: string | null; methods: Record<string, 'delivery' | 'pickup'>; coupon: string; payment: 'cod' | 'online'; clearCart?: boolean }
@@ -22,7 +23,7 @@ async function quote(db: Db, me: Me, ask: Ask, lock: boolean) {
   if (!wanted.length) throw new Problem('There is nothing to check out', 400, 'empty');
   if (wanted.length > 50) throw new Problem('Order up to 50 different parts at a time');
   // Always locked in the same order, so two orders can never wait for each other.
-  const offers = new Map((await all(`select i.*, p.ref, p.id as pid, p.name, mk.name as maker, p.part_no, p.hsn, p.gst_bps, p.is_universal, p.hidden as part_hidden, p.verification, p.deleted_at as part_gone, p.mrp_paise as part_mrp, p.returnable, ${RULES} as rules, s.name as shop_name, s.slug as shop_slug, s.status as shop_status, s.closed, s.deleted_at as shop_gone, s.delivers, s.pickup, s.delivery_days, l.city as shop_city, l.address as shop_address, l.pin as shop_pin
+  const offers = new Map((await all(`select i.*, p.ref, p.id as pid, p.name, mk.name as maker, p.part_no, p.hsn, p.gst_bps, p.is_universal, p.hidden as part_hidden, p.verification, p.deleted_at as part_gone, p.mrp_paise as part_mrp, p.returnable, ${SUB}, ${RULES} as rules, s.name as shop_name, s.slug as shop_slug, s.status as shop_status, s.closed, s.deleted_at as shop_gone, s.delivers, s.pickup, s.delivery_days, l.city as shop_city, l.address as shop_address, l.pin as shop_pin
     from shop_inventory i join products p on p.id = i.product_id join manufacturers mk on mk.id = p.manufacturer_id join shops s on s.id = i.shop_id join shop_locations l on l.shop_id = s.id where i.id = any($1) order by i.id ${lock ? 'for update of i' : ''}`, [wanted.map((w) => w.offerId)], db)).map((o) => [o.id, o]));
   const left = new Map<string, number>();
   const lines: Line[] = [];
@@ -37,8 +38,8 @@ async function quote(db: Db, me: Me, ask: Ask, lock: boolean) {
       if (!w.vehicle) { out.problem = 'Choose the vehicle this part is for'; continue; }
       try { out.vehicle = (await checkVehicle(w.vehicle, db)).vehicle; } catch (e: any) { if (!(e instanceof Problem)) throw e; out.problem = e.message; continue; }
     } else out.vehicle = null;
-    out.fit = fitOf({ universal: o.is_universal, rules: o.rules }, out.vehicle);
-    if (out.fit === 'no') { out.problem = `This part is not listed for the ${out.vehicle.model} ${out.vehicle.year}`; continue; }
+    out.fit = fitOf({ universal: o.is_universal, rules: o.rules, sub: o.sub }, out.vehicle);
+    if (out.fit === 'no') { out.problem = `This part is not compatible with the ${out.vehicle.model} ${out.vehicle.year}`; continue; }
     if (!o.price_paise) { out.problem = 'Ask the shop for the price first'; continue; }
     if (o.stock == null) { out.problem = 'Ask the shop if it is in stock first'; continue; }
     const free = left.get(o.id) ?? (o.paused ? 0 : o.stock - o.reserved);
@@ -71,13 +72,13 @@ async function quote(db: Db, me: Me, ask: Ask, lock: boolean) {
   }
 
   // ---- Delivery ----
-  const address = ask.addressId ? await one('select * from addresses where id = $1 and user_id = $2 and deleted_at is null', [ask.addressId, me.id], db) : null;
+  const address = ask.addressId ? await one(`select a.*, case when location is not null then json_build_object('lat', st_y(location::geometry), 'lng', st_x(location::geometry)) end as point from addresses a where id = $1 and user_id = $2 and deleted_at is null`, [ask.addressId, me.id], db) : null;
   if (ask.addressId && !address) throw notFound('That address');
-  const inArea = !!address && delivers(set.delivery_pins, address.pin), discount = good.reduce((n, l) => n + l.discount, 0);
+  const inArea = !!address && reaches(address as any, set.delivery_pins), discount = good.reduce((n, l) => n + l.discount, 0);
   const free = set.free_delivery_over_paise != null && subtotal - discount >= set.free_delivery_over_paise;
   const shops = [...new Set(good.map((l) => l.shopId))].map((id) => {
     const mine = good.filter((l) => l.shopId === id), f = mine[0], method = ask.methods[id] || (f.shopDelivers ? 'delivery' : 'pickup');
-    const problem = method === 'pickup' ? (f.shopPickup ? '' : `${f.shop} does not offer pickup`) : !f.shopDelivers ? `${f.shop} offers pickup only` : address && !inArea ? `We do not deliver to ${address.pin} yet, only in the ${set.delivery_area} area.${f.shopPickup ? ' You can pick it up from the shop.' : ''}` : '';
+    const problem = method === 'pickup' ? (f.shopPickup ? '' : `${f.shop} does not offer pickup`) : !f.shopDelivers ? `${f.shop} offers pickup only` : address && !inArea ? `${cannotReach(address as any, set.delivery_area)}${f.shopPickup ? ' You can pick it up from the shop.' : ''}` : '';
     const sub = mine.reduce((n, l) => n + l.price * l.qty, 0), off = mine.reduce((n, l) => n + l.discount, 0);
     return { id, name: f.shop as string, slug: f.shopSlug as string, city: f.shopCity as string, canDeliver: f.shopDelivers as boolean, canPickup: f.shopPickup as boolean, method, problem, expected: method === 'delivery' ? inDays(f.shopDays) : null, subtotal: sub, discount: off, shipping: method === 'delivery' && !free ? set.delivery_fee_paise ?? 0 : 0, lines: mine };
   });
@@ -94,7 +95,8 @@ const show = (q: Quote) => ({
 });
 export const getQuote = async (me: Me, ask: Ask) => show(await quote(pool, me, ask, false));
 
-export async function placeOrder(me: Me, ask: Ask & { key: string; note: string }) {
+// `checked` says that the customer matched the number of every part the maker lists for the model but not for this exact version.
+export async function placeOrder(me: Me, ask: Ask & { key: string; note: string; checked: boolean }) {
   const known = () => one<{ ref: string }>('select ref from orders where user_id = $1 and idempotency_key = $2', [me.id, ask.key]);
   const before = await known();
   if (before) return finish(me, before.ref); // the same press of the button, sent twice
@@ -106,10 +108,11 @@ export async function placeOrder(me: Me, ask: Ask & { key: string; note: string 
       if (q.couponProblem) throw new Problem(q.couponProblem, 409, 'coupon');
       if (stuck) throw new Problem(stuck.problem, 409, 'delivery');
       if (!q.address) throw new Problem('Choose an address first', 422, 'address');
+      if (!ask.checked && q.lines.some((l) => l.fit === 'check')) throw new Problem('Match the part number with your old part first, then tick the box', 409, 'unchecked');
       if (!(online ? q.set.online_payment_enabled : q.set.cod_enabled)) throw new Problem(online ? 'Online payment is not switched on yet' : 'Cash on delivery is not offered right now', 409, 'payment');
-      const status = online ? 'payment_pending' : 'placed', { name, phone, alt_phone: altPhone, line, landmark, city, district, state, country, pin, kind } = q.address, point = await one('select st_y(location::geometry) as lat, st_x(location::geometry) as lng from addresses where id = $1 and location is not null', [q.address.id], db);
+      const status = online ? 'payment_pending' : 'placed', { name, phone, alt_phone: altPhone, line, landmark, city, district, state, country, pin, kind, instructions, details, point } = q.address;
       const order = (await one(`insert into orders (ref, user_id, idempotency_key, status, payment_method, address, phone, subtotal_paise, discount_paise, shipping_paise, total_paise, coupon_id, note, is_test, expires_at, placed_at, from_cart)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) returning id, ref, expires_at`, [newRef('SF'), me.id, ask.key, status, ask.payment, JSON.stringify({ name, phone, altPhone, line, landmark, city, district, state, country, pin, kind, point }), phone, q.subtotal, q.discount, q.shipping, q.total, q.coupon?.id ?? null, ask.note, !q.set.orders_open, online ? new Date(Date.now() + HOLD_MINUTES * 60000) : null, online ? null : new Date(), !ask.items || !!ask.clearCart], db))!;
+        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17) returning id, ref, expires_at`, [newRef('SF'), me.id, ask.key, status, ask.payment, JSON.stringify({ name, phone, altPhone, line, landmark, city, district, state, country, pin, kind, instructions, details, point }), phone, q.subtotal, q.discount, q.shipping, q.total, q.coupon?.id ?? null, ask.note, !q.set.orders_open, online ? new Date(Date.now() + HOLD_MINUTES * 60000) : null, online ? null : new Date(), !ask.items || !!ask.clearCart], db))!;
       if (q.coupon) await db.query('insert into coupon_uses (coupon_id, user_id, order_id) values ($1, $2, $3)', [q.coupon.id, me.id, order.id]);
       for (const [i, s] of q.shops.entries()) {
         const total = s.subtotal - s.discount + s.shipping;
@@ -135,7 +138,7 @@ export async function placeOrder(me: Me, ask: Ask & { key: string; note: string 
 // ---- The checkout, kept on the server from the first press of a button to the order ----
 export async function startCheckout(me: Me, d: { source: 'cart' | 'now'; items: Wanted[]; methods: Ask['methods']; coupon: string }) {
   await pool.query(`delete from checkout_sessions where user_id = $1 and order_id is null and updated_at < now() - interval '7 days'`, [me.id]);
-  const s = (await one(`insert into checkout_sessions (user_id, source, items, methods, coupon, address_id) values ($1, $2, $3, $4, $5, (select id from addresses where user_id = $1 and deleted_at is null order by is_default desc, updated_at desc limit 1)) returning id`, [me.id, d.source, JSON.stringify(d.items), JSON.stringify(d.methods), d.coupon]))!;
+  const s = (await one(`insert into checkout_sessions (user_id, source, items, methods, coupon, address_id) values ($1, $2, $3, $4, $5, (select id from addresses where user_id = $1 and deleted_at is null and not one_time order by is_default desc, updated_at desc limit 1)) returning id`, [me.id, d.source, JSON.stringify(d.items), JSON.stringify(d.methods), d.coupon]))!;
   return checkoutView(me, s.id);
 }
 async function sessionOf(me: Me, id: string) {
@@ -156,12 +159,12 @@ export async function changeCheckout(me: Me, id: string, d: { items?: Wanted[]; 
   return checkoutView(me, id);
 }
 // The checkout's own ID is the order's key, so pressing twice, two tabs or a lost answer still make one order.
-export async function orderFromCheckout(me: Me, id: string, payment: 'cod' | 'online') {
+export async function orderFromCheckout(me: Me, id: string, payment: 'cod' | 'online', checked = false) {
   const s = await sessionOf(me, id);
   if (s.ref) return finish(me, s.ref);
   if (!s.address) throw new Problem('Choose an address first', 422, 'address');
   await pool.query('update checkout_sessions set payment = $2 where id = $1', [id, payment]);
-  return placeOrder(me, { ...askOf(s, { payment, clearCart: s.source === 'cart' }), key: `checkout:${id}`, note: s.note });
+  return placeOrder(me, { ...askOf(s, { payment, clearCart: s.source === 'cart' }), key: `checkout:${id}`, note: s.note, checked });
 }
 async function finish(me: Me, ref: string) {
   const o = (await one('select id, status, idempotency_key from orders where ref = $1', [ref]))!;

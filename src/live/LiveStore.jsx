@@ -6,13 +6,14 @@ import { categoryOf } from '../data/categories.js';
 import { partTypeByName } from '../data/partTypes.js';
 import { setArea } from '../data/delivery.js';
 import { loadParts, loadVehicles, useData } from '../services/catalogue.js';
-import { finishVehicle, fitFor, plain, priceFor, vehicleName } from '../services/fitment.js';
+import { canBuy, finishVehicle, fitFor, plain, priceFor, vehicleName } from '../services/fitment.js';
+import { addVehicle, dropVehicle, editVehicle } from '../services/account.js';
 import { metres } from '../services/location.js';
-import { load, save } from '../services/storage.js';
+import { forget, load, save } from '../services/storage.js';
 import { onNews } from '../services/news.js';
 import { auth, call, listen, listenAgain } from './api.js';
 
-const BLANK = { vehicles: [], vehicleId: null, cart: [], later: [], wishlist: [], compare: [], addresses: [], savedShops: [], recent: [], searches: [] };
+const BLANK = { vehicles: [], vehicleId: null, mainId: null, cart: [], later: [], wishlist: [], compare: [], addresses: [], savedShops: [], recent: [], searches: [] };
 const guestData = () => ({ ...BLANK, ...load('live:guest', {}) });
 const ROLE = (roles) => (roles.some((r) => r === 'admin' || r === 'super_admin') ? 'admin' : roles.includes('seller') ? 'seller' : roles.includes('mechanic') ? 'mechanic' : roles.includes('service_centre') ? 'centre' : 'customer');
 const idOf = (s) => (typeof s === 'string' ? s : s.id);
@@ -50,7 +51,8 @@ export function LiveStoreProvider({ children }) {
     // What a guest collected comes along. Sending it twice changes nothing.
     if (guest) {
       const g = guest, told = [], quiet = (p) => p.catch((e) => told.push(e.message));
-      for (const v of [...g.vehicles].reverse()) await quiet(call('POST', '/me/vehicles', { ...plain(v), isDefault: v.id === g.vehicleId || !all.vehicles.length }));
+      for (const v of [...g.vehicles].reverse()) await quiet(call('POST', '/me/vehicles', { ...plain(v), isDefault: !all.vehicles.length && v.id === (g.mainId || g.vehicleId) }));
+      if (g.vehicleId) save('live:using', { who: all.me.id, id: g.vehicleId });
       if (g.cart.length || g.later.length) await quiet(call('POST', '/me/cart/merge', { items: [...g.cart, ...g.later].map((l) => ({ offerId: l.id, qty: l.qty, vehicle: plain(l.vehicle), saved: g.later.includes(l) })) }).then((r) => told.push(...r.told)));
       for (const [list, ids] of [['wishlist', g.wishlist], ['compare', g.compare], ['recent', g.recent]]) for (const id of [...ids].reverse()) await call('PUT', `/me/lists/${list}/${encodeURIComponent(id)}`).catch(() => {});
       for (const s of [...g.savedShops].reverse()) await call('PUT', `/me/places/${encodeURIComponent(idOf(s))}`, { place: typeof s === 'string' ? null : s }).catch(() => {});
@@ -60,7 +62,9 @@ export function LiveStoreProvider({ children }) {
     }
     const garage = all.vehicles.map((v) => revive(v, vehicles)), account = { ...all.me, role: ROLE(all.me.roles) };
     who.current = account.id;
-    setData({ vehicles: garage, vehicleId: garage.find((v) => v.isDefault)?.id || null, ...lines(all.cart, vehicles), wishlist: all.wishlist, compare: all.compare, recent: all.recent, searches: all.searches, addresses: all.addresses, savedShops: all.savedShops.map((s) => (s.shopId ? s.shopId : { ...s.place, id: s.id })) });
+    // The default vehicle is kept by the server. Which one is used right now, or none, is remembered on this device.
+    const using = load('live:using', null), mainId = garage.find((v) => v.isDefault)?.id || null, now = using?.who === account.id ? using.id : mainId;
+    setData({ vehicles: garage, mainId, vehicleId: garage.some((v) => v.id === now) ? now : null, ...lines(all.cart, vehicles), wishlist: all.wishlist, compare: all.compare, recent: all.recent, searches: all.searches, addresses: all.addresses, savedShops: all.savedShops.map((s) => (s.shopId ? s.shopId : { ...s.place, id: s.id })) });
     if (account.role !== 'customer' || account.isStaff) await loadMine().catch(() => {}); // first the shops, so the seller pages never look empty
     setMe(account);
     loadNotices().catch(() => {});
@@ -106,6 +110,7 @@ export function LiveStoreProvider({ children }) {
   }, [loadShops, loadOffers, loadMine, loadNotices, lines, toast]);
   // The place of sign-in tells the server when a guest's things change.
   useEffect(() => { if (!me && !who.current) save('live:guest', data); }, [data, me]);
+  useEffect(() => { if (me) save('live:using', { who: me.id, id: data.vehicleId }); }, [me, data.vehicleId]);
 
   // ---- Changes. Shown at once, then sent in order. If the server refuses one, the page shows what the server has. ----
   const send = useCallback((before, after) => {
@@ -116,9 +121,9 @@ export function LiveStoreProvider({ children }) {
     for (const key of old.keys()) if (!now.has(key)) jobs.push(() => (rows.current.has(key) ? call('DELETE', `/me/cart/${rows.current.get(key)}`).then(() => rows.current.delete(key)) : null));
     const garage = (list) => setData((d) => ({ ...d, vehicles: d.vehicles.map((x) => { const r = list.find((y) => y.model === x.model && y.year === x.year && y.make === x.make && y.gen === x.gen && y.fuel === x.fuel && y.engine === x.engine && y.trans === x.trans && y.variant === x.variant); return r ? { ...x, rowId: r.rowId } : x; }) }));
     const added = after.vehicles.filter((v) => !before.vehicles.some((x) => x.id === v.id));
-    added.forEach((v) => j('POST', '/me/vehicles', { ...plain(v), isDefault: v.id === after.vehicleId }, garage));
+    added.forEach((v) => j('POST', '/me/vehicles', { ...plain(v), isDefault: v.id === after.mainId }, garage));
     before.vehicles.filter((v) => !after.vehicles.some((x) => x.id === v.id)).forEach((v) => v.rowId && j('DELETE', `/me/vehicles/${v.rowId}`));
-    if (before.vehicleId !== after.vehicleId && !added.some((v) => v.id === after.vehicleId)) { const id = after.vehicles.find((v) => v.id === after.vehicleId)?.rowId; if (id || !after.vehicleId) j('PUT', '/me/vehicles/default', { id: id || null }); }
+    if (before.mainId !== after.mainId && !added.some((v) => v.id === after.mainId)) { const id = after.vehicles.find((v) => v.id === after.mainId)?.rowId; if (id || !after.mainId) j('PUT', '/me/vehicles/default', { id: id || null }); }
     for (const list of ['wishlist', 'compare', 'recent']) {
       if (before[list] === after[list]) continue;
       if (before[list].length && !after[list].length) { j('DELETE', `/me/lists/${list}`); continue; }
@@ -148,12 +153,16 @@ export function LiveStoreProvider({ children }) {
   const offersOf = useMemo(() => { const m = new Map(); for (const p of published) if (p.shopId) (m.get(p.from) || m.set(p.from, []).get(p.from)).push(p); return m; }, [published]);
   const visibleShops = useMemo(() => shops, [shops]);
   const vehicle = data.vehicles.find((v) => v.id === data.vehicleId) || null;
-  // The shop to buy a catalogue part from: in stock, lowest price first, then the nearest.
-  const bestOffer = useCallback((p) => (p.shopId ? p : (offersOf.get(p.id) || []).filter((o) => o.price > 0 && o.stock > 0 && !o.paused).sort((a, b) => a.price - b.price || (place ? metres(place, a.shop.point) - metres(place, b.shop.point) : 0))[0]), [offersOf, place]);
+  // The shop to buy a part from: with a price and stock, the lowest price first, then the nearest.
+  const offersFor = useCallback((p) => (p.shopId ? (canBuy(p) ? [p] : []) : (offersOf.get(p.id) || []).filter(canBuy).sort((a, b) => a.price - b.price || (place ? metres(place, a.shop.point) - metres(place, b.shop.point) : 0))), [offersOf, place]);
+  const bestOffer = useCallback((p) => (p.shopId ? p : offersFor(p)[0]), [offersFor]);
 
   const actions = useMemo(() => ({
-    pickVehicle: (v) => update((d) => ({ vehicles: d.vehicles.some((x) => x.id === v.id) ? d.vehicles : [v, ...d.vehicles].slice(0, 20), vehicleId: v.id })),
-    dropVehicle: (id) => update((d) => ({ vehicles: d.vehicles.filter((v) => v.id !== id), vehicleId: d.vehicleId === id ? null : d.vehicleId })),
+    pickVehicle: (v) => update((d) => addVehicle(d, v, 20)),
+    clearVehicle: () => update({ vehicleId: null }),
+    mainVehicle: (id) => update({ mainId: id, vehicleId: id }),
+    dropVehicle: (id) => update((d) => dropVehicle(d, id)),
+    editVehicle: (id, v) => update((d) => editVehicle(d, id, v)),
     toggle(list, id, max) { const now = latest.current[list]; if (now.includes(id)) { update((d) => ({ [list]: d[list].filter((x) => x !== id) })); return 'removed'; } if (max && now.length >= max) return 'full'; update((d) => ({ [list]: [id, ...d[list]] })); return 'added'; },
     setQty: (key, qty) => update((d) => ({ cart: d.cart.map((l) => (l.key === key ? { ...l, qty: Math.max(1, Math.min(99, Math.round(qty) || 1)) } : l)) })),
     dropLine: (key) => update((d) => ({ cart: d.cart.filter((l) => l.key !== key), later: d.later.filter((l) => l.key !== key) })),
@@ -165,14 +174,14 @@ export function LiveStoreProvider({ children }) {
 
   const addToCart = useCallback((part, qty = 1, forVehicle = vehicle) => {
     if (!forVehicle && !part.universal) { setDialog({ name: 'vehicle', then: (v) => addToCart(part, qty, v) }); return; }
-    if (fitFor(part, forVehicle).state === 'no') { toast(`This part is not listed for your ${vehicleName(forVehicle)}, so it was not added.`); return; }
+    if (fitFor(part, forVehicle).state === 'no') { toast(`This part is not compatible with your ${vehicleName(forVehicle)}, so it was not added.`); return; }
     const p = bestOffer(part);
     // No price or no stock count means the shop has to be asked first.
     if (!p || !p.price || p.stock == null) { setDialog({ name: 'ask', product: p || part, vehicle: forVehicle }); return; }
     if (p.paused || p.stock < 1) { toast('This part is out of stock.'); return; }
     const key = `${p.id}@${p.universal ? '' : forVehicle.id}`;
     update((d) => { const old = d.cart.find((l) => l.key === key), line = { key, id: p.id, qty: Math.min(p.stock, 99, (old?.qty || 0) + qty), vehicle: p.universal ? null : forVehicle }; return { cart: old ? d.cart.map((l) => (l.key === key ? line : l)) : [line, ...d.cart], later: d.later.filter((l) => l.key !== key) }; });
-    toast(part.shopId ? 'Added to cart' : `Added to cart from ${p.shop.name}`, { label: 'View cart', to: '/cart' });
+    toast(`Added to cart from ${p.shop.name}`, { label: 'View cart', to: '/cart' });
     return queue.current; // done once the server has it
   }, [vehicle, update, toast, bestOffer]);
   const lineOf = useCallback((line) => { const product = productById.get(line.id), price = product ? priceFor(product, line.vehicle) : { state: 'gone' }; return { ...line, product, price, total: price.amount && product.price ? price.amount * line.qty : null }; }, [productById]);
@@ -202,7 +211,7 @@ export function LiveStoreProvider({ children }) {
   const loadReviews = useCallback((what) => call('GET', '/reviews?' + new URLSearchParams(what)).then((l) => setReviews((old) => [...l, ...old.filter((r) => !l.some((x) => x.id === r.id))]), () => {}), []);
 
   const setPlace = useCallback((p) => { setPlaceState(p); save('place', p); }, []);
-  const signOut = useCallback(async (scope = 'local') => { await auth.signOut({ scope: scope === 'global' ? 'global' : 'local' }).catch(() => {}); leave(); }, [leave]);
+  const signOut = useCallback(async (scope = 'local') => { await auth.signOut({ scope: scope === 'global' ? 'global' : 'local' }).catch(() => {}); forget(); save('live:using', null); leave(); }, [leave]);
   const editAccount = useCallback(async (_id, d) => { const m = await ask('PATCH', '/me', d); setMe((x) => ({ ...x, ...m, role: ROLE(m.roles) })); }, [ask]);
   const overrides = useMemo(() => (site?.removedPlaces || []).map((p) => ({ id: 'place:' + p.id, place: true, name: p.name, address: p.address })), [site]);
   const settings = useMemo(() => ({ deliveryFee: site?.deliveryFee ?? '', notice: site?.notice || '' }), [site]);
@@ -210,7 +219,7 @@ export function LiveStoreProvider({ children }) {
   const none = useMemo(() => [], []), noEdits = useMemo(() => new Map(), []);
 
   return <Store.Provider value={{
-    live: true, site: site || {}, call: ask, server: call, saveAddress, dropAddress, can, bestOffer, offersOf, loadReviews, loadMe, loadMine, loadSite, loadShops, loadOffers, loadEveryShop, openShop, mineShops: mine.shops,
+    live: true, site: site || {}, call: ask, server: call, saveAddress, dropAddress, can, bestOffer, offersFor, offersOf, loadReviews, loadMe, loadMine, loadSite, loadShops, loadOffers, loadEveryShop, openShop, mineShops: mine.shops,
     ready, catalogue, shops: allShops, products, published, productById, shopById, visibleShops, orders: none, notices, reports: none, reviews, overrides, edits: noEdits, put, drop, notify: async () => {},
     accounts: me ? [me] : none, account: me, accountId: me?.id || 'guest', online: true, setup: false, sms: false, real: true, byCode: false, refresh: loadMe, data, vehicle, update, ...actions, addToCart, lineOf,
     signOut, editAccount, place, setPlace, settings, theme, setTheme, toast, toasts, dialog, setDialog,

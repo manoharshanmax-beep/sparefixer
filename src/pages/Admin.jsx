@@ -7,7 +7,7 @@ import { addModel, inr, loadVehicles, normPart, productPath, useData } from '../
 import { api, get, local, newId } from '../services/storage.js';
 import { orderTotal, STATUSES, withPrices } from '../services/orders.js';
 import { cost, dateText, download, inSentence, plural, toCsv } from '../services/text.js';
-import { addressText } from '../components/AddressForm.jsx';
+import { AddressLines } from '../components/AddressForm.jsx';
 import { ChangePassword, DemoNote, isSeller, longEnough, PasswordForm, ROLES, SetupForm } from '../components/LoginDialog.jsx';
 import { RemoveShop, kindLabel } from '../components/Shops.jsx';
 import PhotoUpload from '../components/PhotoUpload.jsx';
@@ -49,7 +49,7 @@ function Overview() {
 function Orders() {
   const { orders } = useStore();
   if (!orders.length) return <Empty title="No orders yet" action="Browse parts" to="/products">Place an order as a customer and it will appear here.</Empty>;
-  return <><p className="soft measure">Call the customer, agree the price, then confirm the order. These are demo orders from this browser only.</p>{[...orders].sort((a, b) => b.at - a.at).map((o) => <OrderCard key={o.id} o={o} />)}</>;
+  return <><p className="soft measure">Call the customer, then confirm the order. These are demo orders from this browser only.</p>{[...orders].sort((a, b) => b.at - a.at).map((o) => <OrderCard key={o.id} o={o} />)}</>;
 }
 function OrderCard({ o }) {
   const { moveOrder } = useStore(), [prices, setPrices] = useState(() => o.lines.map((l) => l.price || '')), [problem, setProblem] = useState('');
@@ -61,9 +61,9 @@ function OrderCard({ o }) {
   };
   return (
     <section className="sheet stack-s"><div className="between"><span><b className="code">{o.id}</b> <span className="small soft">{dateText(o.at)}</span></span><span className="row"><span className="tag">{o.status}</span><b className="num">{orderTotal(o)}</b></span></div>
-      <p>{o.address.name}, <a className="link" href={`tel:${o.address.phone}`}>{o.address.phone}</a><br /><span className="small soft">{addressText(o.address)}</span></p>
+      <AddressLines a={o.address} go />{o.reason && <p className="small">Cancelled: {o.reason}</p>}
       <div className="rows">{o.lines.map((l, i) => <div key={l.productId + l.vehicle} className="between" style={{ paddingBlock: 10 }}><span>{l.qty} × {l.name} <span className="code soft">{l.partNo}</span><br /><span className="small soft">{l.brand}, for {l.vehicle}. {l.shop}</span></span>
-        {fresh ? <label className="row-s small">Price each (₹)<input className="input" style={{ width: 110 }} inputMode="decimal" value={prices[i]} onChange={(e) => { setPrices(prices.map((p, j) => (j === i ? e.target.value.trim() : p))); setProblem(''); }} aria-label={`Price of ${l.name}`} /></label> : <span className="num">{cost(l.price * l.qty)}</span>}</div>)}</div>
+        {fresh && !l.price ? <label className="row-s small">Price each (₹)<input className="input" style={{ width: 110 }} inputMode="decimal" value={prices[i]} onChange={(e) => { setPrices(prices.map((p, j) => (j === i ? e.target.value.trim() : p))); setProblem(''); }} aria-label={`Price of ${l.name}`} /></label> : <span className="num">{cost(l.price * l.qty)}</span>}</div>)}</div>
       {problem && <Note kind="bad">{problem}</Note>}
       {next && <div className="row"><button className="btn sm" onClick={go}>{fresh ? 'Confirm order' : `Mark ${next.toLowerCase()}`}</button>{fresh && <button className="btn line sm" onClick={() => moveOrder(o, 'Cancelled')}>Decline order</button>}</div>}</section>
   );
@@ -172,7 +172,7 @@ function Images() {
 function Reports() {
   const { reports, drop, shops, toast } = useStore();
   if (!reports.length) return <Empty title="No open reports">Reports sent from product and shop pages appear here.</Empty>;
-  return <div className="sheet rows" style={{ paddingBlock: 4 }}>{[...reports].sort((a, b) => b.at - a.at).map((r) => <div key={r.id} className="between" style={{ paddingBlock: 14 }}><div><b>{r.reason}</b>: {r.label} <span className="tag">{r.kind}</span><p>{r.text}</p><span className="small faint">{r.by}, {dateText(r.at)}</span></div><div className="row"><Link className="btn line sm" to={r.kind === 'shop' ? `/shops/${shops.find((s) => s.id === r.ref)?.slug || 'removed'}` : `/product/x--${r.ref}`}>Open</Link><button className="btn sm" onClick={async () => { await drop('reports', r.id); toast('Report closed'); }}>Close report</button></div></div>)}</div>;
+  return <div className="sheet rows" style={{ paddingBlock: 4 }}>{[...reports].sort((a, b) => b.at - a.at).map((r) => <div key={r.id} className="between" style={{ paddingBlock: 14 }}><div><b>{r.reason}</b>: {r.label} <span className="tag">{r.kind}</span><p>{r.text}</p><span className="small faint">{r.by}, {dateText(r.at)}</span></div><div className="row"><Link className="btn line sm" to={r.ref?.startsWith('type-') ? `/part/${r.ref.slice(5)}` : r.kind === 'shop' ? `/shops/${shops.find((s) => s.id === r.ref)?.slug || 'removed'}` : `/product/x--${r.ref}`}>Open</Link><button className="btn sm" onClick={async () => { await drop('reports', r.id); toast('Report closed'); }}>Close report</button></div></div>)}</div>;
 }
 const SAVED = ['shops', 'products', 'orders', 'reviews', 'reports', 'overrides'];
 function Transfer() {

@@ -83,6 +83,7 @@ h4 { font-size: 15px; font-weight: 600; }
 .input:focus, .field :is(input, select, textarea):focus { outline: 2px solid var(--focus); outline-offset: 0; }
 .field .err, .err { color: var(--bad); font-size: 13px; } .field [aria-invalid='true'] { box-shadow: var(--in), 0 0 0 2px var(--bad) !important; }
 .form { display: grid; gap: 20px; } .cols { display: grid; gap: 16px 20px; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); }
+.ways { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); }
 .check { display: flex; align-items: center; gap: 10px; min-height: 36px; cursor: pointer; } .check input { width: 18px; height: 18px; accent-color: var(--orange); flex: none; margin: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 10px 8px; }
 .rail { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 100px) / 5.4); gap: 20px; overflow-x: auto; scroll-snap-type: x proximity; padding: 14px 4px 34px; margin: -14px -4px -20px; scrollbar-width: thin; } .rail > * { scroll-snap-align: start; scroll-margin-left: 4px; }

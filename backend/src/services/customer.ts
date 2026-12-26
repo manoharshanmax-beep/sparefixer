@@ -5,16 +5,16 @@ import type { Me } from '../middleware/auth.ts';
 import { forbidden, notFound, Problem } from '../utils/errors.ts';
 import { vehicleKeyOf, type Vehicle } from '../utils/values.ts';
 import { photoUrl, takePhoto } from './files.ts';
-import { checkVehicle, fitOf, garage, RULES } from './vehicles.ts';
+import { checkVehicle, fitOf, garage, RULES, SUB } from './vehicles.ts';
 
 export async function profile(me: Me) {
-  const p = (await one(`select name, email, phone, photo, wants_email as "wantsEmail", wants_push as "wantsPush", created_at as at, (select status from sellers where user_id = $1) as "sellerStatus", (select status from delivery_partners where user_id = $1) as "deliveryStatus", (select count(*)::int from notifications where user_id = $1 and read_at is null) as unread,
+  const p = (await one(`select name, email, phone, photo, age, profiled_at is not null as profiled, wants_email as "wantsEmail", wants_push as "wantsPush", created_at as at, (select status from sellers where user_id = $1) as "sellerStatus", (select status from delivery_partners where user_id = $1) as "deliveryStatus", (select count(*)::int from notifications where user_id = $1 and read_at is null) as unread,
     exists (select 1 from shop_employees where user_id = $1) as "isStaff" from profiles where id = $1`, [me.id]))!;
   return { id: me.id, ...p, photo: photoUrl(p.photo), roles: me.roles, permissions: me.permissions };
 }
-export async function saveProfile(me: Me, d: { name?: string; phone?: string; photo?: string; wantsEmail?: boolean; wantsPush?: boolean }) {
+export async function saveProfile(me: Me, d: { name?: string; phone?: string; photo?: string; age?: number | null; profiled?: boolean; wantsEmail?: boolean; wantsPush?: boolean }) {
   const old = (await one('select photo from profiles where id = $1', [me.id]))!, photo = d.photo === undefined ? old.photo : d.photo ? await takePhoto(me, d.photo, old.photo) : '';
-  await pool.query('update profiles set name = coalesce($2, name), phone = coalesce($3, phone), photo = $4, wants_email = coalesce($5, wants_email), wants_push = coalesce($6, wants_push) where id = $1', [me.id, d.name ?? null, d.phone ?? null, photo, d.wantsEmail ?? null, d.wantsPush ?? null]);
+  await pool.query('update profiles set name = coalesce($2, name), phone = coalesce($3, phone), photo = $4, wants_email = coalesce($5, wants_email), wants_push = coalesce($6, wants_push), age = case when $7::boolean then $8 else age end, profiled_at = case when $9::boolean then coalesce(profiled_at, now()) else profiled_at end where id = $1', [me.id, d.name ?? null, d.phone ?? null, photo, d.wantsEmail ?? null, d.wantsPush ?? null, d.age !== undefined, d.age ?? null, !!d.profiled]);
   return profile(me);
 }
 export async function signOutEverywhere(id: string, db: Db = pool) {
@@ -39,31 +39,33 @@ export async function deleteAccount(id: string) {
   await authAdmin('DELETE', `admin/users/${id}`);
   await tx(async (db) => {
     for (const t of ['checkout_sessions', 'addresses', 'carts', 'wishlists', 'comparison_items', 'recently_viewed', 'favourite_shops', 'search_history', 'user_vehicles', 'user_roles', 'push_tokens', 'notifications', 'shop_employees']) await db.query(`delete from ${t} where user_id = $1`, [id]);
-    await db.query(`update profiles set name = 'Deleted account', email = null, phone = null, photo = '', status = 'deleted', deleted_at = now() where id = $1`, [id]);
+    await db.query(`update profiles set name = 'Deleted account', email = null, phone = null, photo = '', age = null, status = 'deleted', deleted_at = now() where id = $1`, [id]);
     await db.query(`select tell('signout', '', array[$1::uuid])`, [id]);
   });
 }
 
 // ---- Addresses ----
-const ADDRESS = `select id, name, phone, alt_phone as "altPhone", line, house, street, area, landmark, city, district, state, country, pin, kind, is_default as "isDefault", case when location is not null then json_build_object('lat', st_y(location::geometry), 'lng', st_x(location::geometry)) end as point from addresses where user_id = $1 and deleted_at is null`;
+const ADDRESS = `select id, name, phone, alt_phone as "altPhone", line, house, street, area, landmark, city, district, state, country, pin, kind, instructions, details, one_time as once, is_default as "isDefault", case when location is not null then json_build_object('lat', st_y(location::geometry), 'lng', st_x(location::geometry)) end as point from addresses where user_id = $1 and deleted_at is null`;
 export const addresses = (me: Me) => all(ADDRESS + ' order by is_default desc, updated_at desc', [me.id]);
-export async function saveAddress(me: Me, id: string | null, d: { name: string; phone: string; altPhone: string; line: string; house: string; street: string; area: string; landmark: string; city: string; district: string; state: string; country: string; pin: string; kind: string; point?: { lat: number; lng: number } | null; isDefault: boolean }) {
+export async function saveAddress(me: Me, id: string | null, d: { name: string; phone: string; altPhone: string; line: string; house: string; street: string; area: string; landmark: string; city: string; district: string; state: string; country: string; pin: string; kind: string; instructions: string; details: Row; once: boolean; point?: { lat: number; lng: number } | null; isDefault: boolean }) {
   return tx(async (db) => {
-    const n = (await one('select count(*)::int as n from addresses where user_id = $1 and deleted_at is null', [me.id], db))!.n;
+    // One that was used for a single order is not kept. The order has its own copy.
+    if (d.once) await db.query(`update addresses set deleted_at = now() where user_id = $1 and one_time and deleted_at is null and updated_at < now() - interval '1 day'`, [me.id]);
+    const n = (await one('select count(*)::int as n from addresses where user_id = $1 and deleted_at is null and not one_time', [me.id], db))!.n;
     if (!id && n >= 20) throw new Problem('You can save 20 addresses. Remove one first.');
-    const main = d.isDefault || n === 0;
+    const main = !d.once && (d.isDefault || n === 0);
     if (main) await db.query('update addresses set is_default = false where user_id = $1 and is_default', [me.id]);
-    const v = [me.id, d.name, d.phone, d.line, d.landmark, d.city, d.district, d.state, d.pin, d.point?.lng ?? null, d.point?.lat ?? null, main, d.altPhone, d.house, d.street, d.area, d.country, d.kind];
+    const v = [me.id, d.name, d.phone, d.line, d.landmark, d.city, d.district, d.state, d.pin, d.point?.lng ?? null, d.point?.lat ?? null, main, d.altPhone, d.house, d.street, d.area, d.country, d.kind, d.instructions, JSON.stringify(d.details), d.once];
     const spot = 'case when $10::float8 is null then null else st_makepoint($10, $11)::geography end';
-    const row = id ? await one(`update addresses set name = $2, phone = $3, line = $4, landmark = $5, city = $6, district = $7, state = $8, pin = $9, location = ${spot}, is_default = is_default or $12, alt_phone = $13, house = $14, street = $15, area = $16, country = $17, kind = $18 where id = $19 and user_id = $1 and deleted_at is null returning id`, [...v, id], db)
-      : await one(`insert into addresses (user_id, name, phone, line, landmark, city, district, state, pin, location, is_default, alt_phone, house, street, area, country, kind) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, ${spot}, $12, $13, $14, $15, $16, $17, $18) returning id`, v, db);
+    const row = id ? await one(`update addresses set name = $2, phone = $3, line = $4, landmark = $5, city = $6, district = $7, state = $8, pin = $9, location = ${spot}, is_default = (is_default or $12) and not $21, alt_phone = $13, house = $14, street = $15, area = $16, country = $17, kind = $18, instructions = $19, details = $20, one_time = $21 where id = $22 and user_id = $1 and deleted_at is null returning id`, [...v, id], db)
+      : await one(`insert into addresses (user_id, name, phone, line, landmark, city, district, state, pin, location, is_default, alt_phone, house, street, area, country, kind, instructions, details, one_time) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, ${spot}, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21) returning id`, v, db);
     if (!row) throw notFound('That address');
     return (await one(ADDRESS + ' and id = $2', [me.id, row.id], db))!;
   });
 }
 export async function dropAddress(me: Me, id: string) {
   await pool.query('update addresses set deleted_at = now(), is_default = false where id = $1 and user_id = $2', [id, me.id]);
-  await pool.query('update addresses set is_default = true where id = (select id from addresses where user_id = $1 and deleted_at is null order by updated_at desc limit 1) and not exists (select 1 from addresses where user_id = $1 and is_default and deleted_at is null)', [me.id]);
+  await pool.query('update addresses set is_default = true where id = (select id from addresses where user_id = $1 and deleted_at is null and not one_time order by updated_at desc limit 1) and not exists (select 1 from addresses where user_id = $1 and is_default and deleted_at is null)', [me.id]);
 }
 
 // ---- Cart ----
@@ -75,14 +77,14 @@ export async function putInCart(me: Me, lines: CartLine[], how: 'set' | 'most') 
   await tx(async (db) => {
     await db.query('insert into carts (user_id) values ($1) on conflict (user_id) do update set updated_at = now()', [me.id]);
     for (const l of lines) {
-      const o = await one(`select i.stock, i.reserved, i.paused, p.name, p.is_universal as universal, ${RULES} as rules from shop_inventory i join products p on p.id = i.product_id join shops s on s.id = i.shop_id where i.id = $1 and i.deleted_at is null and not i.hidden and not p.hidden and s.status = 'approved' and s.deleted_at is null`, [l.offerId], db);
+      const o = await one(`select i.stock, i.reserved, i.paused, p.name, p.is_universal as universal, ${SUB}, ${RULES} as rules from shop_inventory i join products p on p.id = i.product_id join shops s on s.id = i.shop_id where i.id = $1 and i.deleted_at is null and not i.hidden and not p.hidden and s.status = 'approved' and s.deleted_at is null`, [l.offerId], db);
       const no = (message: string) => { if (how === 'set') throw new Problem(message, 409, 'not_added'); told.push(message); };
       if (!o) { no('That part is no longer sold'); continue; }
       let vehicle: Vehicle | null = null;
       if (!o.universal) {
         if (!l.vehicle) { no(`${o.name}: choose the vehicle it is for`); continue; }
         try { vehicle = (await checkVehicle(l.vehicle, db)).vehicle; } catch (e: any) { no(e.message); continue; }
-        if (fitOf(o as any, vehicle) === 'no') { no(`${o.name} is not listed for the ${vehicle.model} ${vehicle.year}`); continue; }
+        if (fitOf(o as any, vehicle) === 'no') { no(`${o.name} is not compatible with the ${vehicle.model} ${vehicle.year}`); continue; }
       }
       const free = o.stock == null ? null : o.paused ? 0 : o.stock - o.reserved;
       if (!l.saved && free != null && free < 1) { no(`${o.name} is out of stock`); continue; }

@@ -1,10 +1,11 @@
 // npm test: checks the rules that decide fit, price, search and import.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { canOrder, finishVehicle, fitFor, nextQuestion, orderable, plain, priceFor, withId } from '../src/services/fitment.js';
-import { distance, findVehicle, searchParts } from '../src/services/search.js';
+import { canBuy, finishVehicle, fitFor, lineProblem, nextQuestion, plain, priceFor, withId } from '../src/services/fitment.js';
+import { distance, findVehicle, searchParts, suggest } from '../src/services/search.js';
 import { parseCsv, toCsv, totalText } from '../src/services/text.js';
-import { delivers } from '../src/data/delivery.js';
+import { cancelReason, delivers, reaches, REASONS } from '../src/data/delivery.js';
+import { inIndia, readFound, readPlace, savedTowns, uniquePlaces } from '../src/services/address.js';
 import { moved, orderJson, orderTotal, quote, STATUSES, withPrices } from '../src/services/orders.js';
 import { OSM } from '../src/services/osm.js';
 import { CATEGORIES, subOf } from '../src/data/categories.js';
@@ -39,31 +40,56 @@ assert.equal(priceFor(pads, swift24).state, 'mrp');
 assert.equal(priceFor({ ...pads, mrp: null }, swift24).state, 'unavailable');
 assert.equal(priceFor({ universal: true, price: 400 }, null).amount, 400);
 assert.equal(fitFor({ rules: [{ k: 'car|Tata|Tiago', d: 'Tiago diesel' }] }, { type: 'car', make: 'Tata', model: 'Tiago', fuel: 'Petrol' }).state, 'no');
-// Every kind of part can be bought for the vehicles that use it, never with a price, and the fit survives the way through the checkout.
+// Every kind of part has one answer for a vehicle, without a price, and the fit survives the way through the checkout.
 for (const t of PART_TYPES) for (const v of [swift24, choose('bike', 'Bajaj', 'Pulsar NS160', { year: 2022 })]) {
   const item = { asType: t }, state = applies(t, v.type, v) ? 'maybe' : 'no';
   assert.equal(fitFor(item, v).state, state, t.name); assert.equal(fitFor(item, withId(plain(v))).state, state, t.name);
   assert.equal(priceFor(item, v).state, state === 'no' ? 'unlisted' : 'unavailable'); assert.equal(priceFor(item, null).state, 'locked');
 }
-// Buying: a part with no price can be ordered, one that is not listed for the vehicle or is out of stock cannot.
-const cartLine = (state, total = null, product = { stock: null }) => ({ product, total, price: { state } });
-assert(orderable(cartLine('mrp', 500)) && orderable(cartLine('unavailable')) && !orderable(cartLine('unlisted')) && !orderable(cartLine('unavailable', null, { stock: 0 })) && !orderable(cartLine('gone', null, undefined)));
+// The Swift 2022 petrol manual from the bug report: nothing for motorcycles, diesels or other years, and only the maker's own list for this engine counts as verified.
+{
+  const swift22 = choose('car', 'Maruti Suzuki', 'Swift', { year: 2022, fuel: 'Petrol', trans: 'MT' }), all = parts.map((p) => ({ ...p, sub: subOf(p) })), mine = all.filter((p) => fitFor(p, swift22).state !== 'no');
+  assert(mine.length > 40 && mine.every((p) => applies(partTypeByName(p.sub), 'car', swift22)));
+  const sureOf = (v) => all.filter((p) => fitFor(p, v).state === 'yes').map((p) => p.partNo).sort().join(' '), k12n = '09482M00651 15410M68P00 16510M65L10 17521M68PA0 53200M54T00 55810M50S00 71711M55R00-5PK 71810M55R10-5PK';
+  assert.equal(sureOf(swift22), k12n); assert.equal(sureOf({ ...swift22, trans: 'AMT' }), k12n); assert.equal(sureOf({ ...swift22, year: 2023 }), '', 'the maker’s list ends in 2022'); assert.equal(sureOf({ ...swift22, fuel: '' }), '', 'an unknown fuel is never confirmed'); assert(!sureOf({ ...swift22, fuel: 'CNG' }).includes('15410M68P00'));
+  const old = { ...swift22, year: 2019, gen: 'Swift [2018-2021]' }; assert.equal(sureOf(old), '09482M00636 15410M68P00 16510M68K20 55810M55R01 71711M55R00-5PK'); assert.equal(sureOf({ ...old, trans: 'AMT' }), '', 'one automatic version is missing in the list'); assert.equal(sureOf({ ...old, trans: '' }), '');
+  assert(mine.every((p) => !/\(D\)|\(2018\.01 ?-2020|2011\.08|2005\.06/.test(fitFor(p, swift22).rule.d)));
+  const type = (n) => PART_TYPES.find((t) => t.name === n), at = (n, v) => applies(type(n), v.type, v);
+  assert(!['Chain and sprocket kits', 'Drive chains', 'Kick-start parts', 'Battery packs', 'Glow plugs', 'CVT belts'].some((n) => at(n, swift22)) && at('Clutch plates', swift22));
+  const auto = { ...swift22, trans: 'CVT' }; assert(!at('Clutch plates', auto) && !at('Clutch cables', auto) && at('CVT belts', auto));
+  // Dates, emission stages and gearboxes that only the maker's wording has.
+  const says = (d, v, more) => fitFor({ rules: [{ k: 'car|Maruti Suzuki|Swift', d, ...more }] }, { ...swift22, ...v }).state;
+  assert.deepEqual([says('Swift 1.2 (P) 61 Kw (2011.08 -2018.11)'), says('Swift (P) (2018.01-->)'), says('SWIFT BS-VI'), says('Swift BS IV'), says('Swift-14-18'), says('Swift 1.2 AMT'), says('Swift 1.2 AMT', { trans: 'AMT' }), says('Swift MT-15')], ['no', 'maybe', 'maybe', 'no', 'no', 'no', 'maybe', 'maybe']);
+  // An electric car never gets a part recorded for the petrol one, nor the other way round.
+  const nexon = (fuel, d) => fitFor({ rules: [{ k: 'suv|Tata|Nexon', d }] }, { type: 'suv', make: 'Tata', model: 'Nexon', year: 2022, fuel, ev: fuel === 'Electric' }).state;
+  assert.deepEqual([nexon('Electric', 'Nexon 1.2'), nexon('Electric', 'Nexon EV'), nexon('Petrol', 'Nexon 1.5 diesel')], ['no', 'maybe', 'no']);
+}
+// Buying needs a shop's price and stock, a part that fits, and a vehicle that is still in the garage.
+const swiftId = swift24.id, cartLine = (state, product, vehicle = null, qty = 1) => ({ product, vehicle, qty, price: { state } }), fine = { price: 500, stock: 3 };
+assert.equal(lineProblem(cartLine('price', fine, swift24), [swiftId]), '');
+for (const l of [cartLine('mrp', { mrp: 500, stock: null }), cartLine('unavailable', { stock: 5 }), cartLine('price', { price: 500, stock: null }), cartLine('price', { price: 500, stock: 0 }), cartLine('price', fine, null, 4), cartLine('unlisted', fine, swift24), cartLine('gone'), cartLine('price', fine, swift19)]) assert(lineProblem(l, [swiftId]), JSON.stringify(l).slice(0, 90));
 assert.deepEqual([totalText(500, 0), totalText(500, 2), totalText(0, 1)], ['₹500', '₹500 + 2 to confirm', 'To be confirmed']);
 const placed = { status: 'Placed', fee: 40, total: 540, log: [], lines: [{ price: 500, qty: 1 }, { price: null, qty: 2 }] }, agreed = withPrices(placed, ['450', '100']);
 assert.equal(orderTotal(placed), '₹540 + 1 to confirm');
 assert.equal(orderTotal(agreed), '₹690');
 assert(moved(agreed, STATUSES[1]).log[0].status === 'Confirmed' && placed.lines[1].price === null);
-assert(['625001', '626203', '628501'].every(delivers) && !['600001', '625531', '', undefined].some(delivers));
-// The checkout of the demo store: a price that is not known stays open, and what cannot be bought says why.
+assert(['625001', '626203', '628501'].every((p) => delivers(p)) && !['600001', '625531', '', undefined].some((p) => delivers(p)));
+// A roadside stop is reached by its spot, a home only by its PIN code.
+const onRoad = (lat, lng, pin = '') => reaches({ kind: 'roadside', pin, point: { lat, lng } });
+assert(onRoad(9.25, 77.97) && onRoad(9.195, 77.852) && !onRoad(8.7289, 77.708) && !onRoad(13.08, 80.27) && !reaches({ kind: 'home', pin: '', point: { lat: 9.25, lng: 77.97 } }));
+// Why an order is cancelled: the text counts only for “Other reason”.
+assert.deepEqual([cancelReason('Ordered by mistake', 'left over'), cancelReason('Other reason', ' '), cancelReason('Other reason', ' Moving house '), cancelReason('made up')], [{ reason: 'Ordered by mistake' }, { error: 'Tell us why you are cancelling' }, { reason: 'Other reason: Moving house' }, { error: 'Choose a reason' }]);
+assert.equal(REASONS.length, 14);
+// The checkout of the demo store: a part without a price is refused, and what cannot be bought says why.
 const stock = { a: { id: 'a', name: 'Pad', price: 500, universal: true, stock: 3, shopId: 's', sellerId: 'x', shop: { id: 's', name: 'Shop', pickup: true } }, b: { id: 'b', name: 'Plug', universal: true } };
-const shopStore = { data: { addresses: [{ id: 'in', pin: '625001' }, { id: 'out', pin: '600001' }] }, settings: { deliveryFee: '40' }, reviews: [], shopById: new Map([['s', stock.a.shop]]), lineOf: (l) => ({ ...l, product: stock[l.id], price: priceFor(stock[l.id] || {}, null) }) };
+const shopStore = { data: { vehicles: [], addresses: [{ id: 'in', pin: '625001' }, { id: 'out', pin: '600001' }] }, settings: { deliveryFee: '40' }, reviews: [], shopById: new Map([['s', stock.a.shop]]), lineOf: (l) => ({ ...l, product: stock[l.id], price: priceFor(stock[l.id] || {}, null) }) };
 const asked = (list, more) => quote(shopStore, { items: list.map(([offerId, qty]) => ({ offerId, qty, vehicle: null })), ...more });
-assert.deepEqual([asked([['a', 2], ['b', 1]]).total, asked([['a', 2], ['b', 1]]).open, asked([['a', 2]], { methods: { s: 'pickup' } }).total], [1040, 1, 1000]);
-assert.deepEqual([asked([['a', 4]]).lines[0].problem, asked([['gone', 1]]).lines[0].problem], ['Only 3 left', 'This part is no longer sold']);
+assert.deepEqual([asked([['a', 2], ['b', 1]]).total, asked([['a', 2]], { methods: { s: 'pickup' } }).total], [1040, 1000]);
+assert.deepEqual([asked([['a', 4]]).lines[0].problem, asked([['b', 1]]).lines[0].problem, asked([['gone', 1]]).lines[0].problem], ['Only 3 left', 'No shop has given a price yet', 'This part is no longer sold']);
 assert(asked([['a', 1]], { addressId: 'out' }).shops[0].problem && !asked([['a', 1]], { addressId: 'in' }).shops[0].problem);
 const saved = (status) => orderJson({ id: 'SF1', status, log: [{ status, at: 1 }], total: 540, fee: 40, lines: [{ name: 'Pad', qty: 1, price: 500, shopId: 's' }, { name: 'Plug', qty: 1, price: null }] }, shopStore);
 assert.deepEqual([saved('Packed').parts.length, saved('Packed').open, saved('Packed').parts[0].canCancel, saved('Shipped').parts[0].canCancel, saved('Out for delivery').status], [2, 1, true, false, 'out_for_delivery']);
-assert(canOrder({ stock: null }) && !canOrder({ stock: 0 }) && !canOrder({ stock: 5, paused: true }));
+assert(canBuy({ price: 9, stock: 1 }) && ![{ price: 9, stock: null }, { mrp: 9, stock: 5 }, { price: 9, stock: 5, paused: true }, { price: 0, stock: 5 }].some(canBuy));
 
 // Catalogue integrity.
 for (const p of parts) { assert(CATEGORIES.some((c) => c.id === p.cat)); for (const r of p.rules) { const [t, mk, m] = r.k.split('|'); assert(vehicles[t]?.[mk]?.some((x) => x.m === m), r.k); } }
@@ -93,6 +119,31 @@ assert.equal(findVehicle('Royal Enfield Classic 350 clutch plate', vehicles).mod
 assert.equal(findVehicle('Toyota Fortuner oil filter', vehicles).model.m, 'Fortuner');
 assert.equal(findVehicle('Tata Ace fuel filter', vehicles).model.m, 'Ace');
 assert.equal(distance('brkae', 'brake', 2), 1);
+const only = (q, sub) => { const r = find(q).results; return r.length > 0 && r.every((p) => partTypeByName(subOf(p)).name === sub); };
+assert(only('disc pad', 'Brake pads') && only('head lamp', 'Headlights') === only('headlight', 'Headlights') && only('shocker', 'Shock absorbers') === only('shock absorber', 'Shock absorbers') && find('cam belt').results.length === find('timing belt').results.length);
+// Suggestions for a car never offer a motorcycle part, whatever is typed.
+const offered = (q, mine) => suggest(q, { products: parts.map((p) => ({ ...p, sub: subOf(p) })), vehicles, shops: [], mine }).map((x) => x.label);
+assert(offered('chain sprocket').some((l) => /Chain and sprocket/.test(l)) && !offered('chain sprocket', swift24).some((l) => /sprocket/i.test(l)) && offered('brake pads', swift24).includes('Brake pads for Swift'));
+
+// The address of a pin, with real answers of the map service. The road through Kovilpatti must not read like a street in Kanniyakumari.
+{
+  const at = (lat, lng, box, address) => readPlace({ lat, lon: lng, boundingbox: box, address: { country_code: 'in', state: 'Tamil Nadu', ...address } }, { lat, lng }), nh7 = 'Varanasi - Kanniyakumari Road (Old NH7)';
+  const stand = at(9.17489, 77.86582, ['9.1749836', '9.1750836', '77.8658775', '77.8659775'], { amenity: 'Kovilpatti Town Bus Stand', road: nh7, town: 'Kovilpatti', county: 'Kovilpatti', state_district: 'Thoothukudi', postcode: '628501' });
+  assert.equal(stand.text, 'Old NH7 highway, Kovilpatti, Thoothukudi district, Tamil Nadu 628501'); assert.equal(stand.landmark, 'Kovilpatti Town Bus Stand');
+  const train = at(9.18262, 77.87306, ['9.1776185', '9.1876185', '77.8680646', '77.8780646'], { railway: 'Kovilpatti', road: nh7, town: 'Kovilpatti', state_district: 'Thoothukudi', postcode: '628502' }); assert.equal(train.landmark, 'Kovilpatti railway station');
+  const middle = at(9.1717, 77.8689, ['9.1719810', '9.1773510', '77.8664102', '77.8700785'], { road: 'Paruvakudi - Kovilpatti - Ettayapuram - Vilathikulam - Vembar Road', town: 'Kovilpatti', state_district: 'Thoothukudi', postcode: '628501' }); assert.equal(middle.street, 'Paruvakudi to Vembar road');
+  const rural = at(9.25, 77.97, ['9.2493939', '9.2526002', '77.9643152', '77.9701482'], { county: 'Sattur', state_district: 'Virudhunagar', postcode: '626205' }); assert.deepEqual([rural.known, rural.text], [false, 'Sattur taluk, Virudhunagar district, Tamil Nadu 626205']);
+  assert.equal(at(9.47, 77.939, ['9.4583666', '9.4745820', '77.9316060', '77.9382677'], { road: 'NH44', village: 'Vachchakkarapatti Chattram', county: 'Virudhunagar', postcode: '626204' }).street, 'NH44 highway');
+  // An answer from 1 km away gives no street, and one from another town gives nothing at all.
+  const off = (km) => readPlace({ lat: 9.17, lon: 77.86, boundingbox: ['9.17', '9.17', '77.86', '77.86'], address: { road: 'Main Road', town: 'Kovilpatti' } }, { lat: 9.17 + km / 111, lng: 77.86 });
+  assert.deepEqual([off(0.1).street, off(1).street, off(1).city, off(9).city], ['Main Road', '', 'Kovilpatti', '']);
+  assert(inIndia({ lat: 9.17, lng: 77.86 }) && !inIndia({ lat: 77.86, lng: 9.17 }) && !inIndia(null));
+  // “Kovilpatti” is one town, its station and four other places. The taluk around the town is not listed a second time.
+  const f = (id, name, lat, lon, district, more) => ({ osm_type: 'n', osm_id: id, name, lat, lon, address: { state: 'Tamil Nadu', state_district: district, ...more?.address }, ...more, address: { state: 'Tamil Nadu', state_district: district, ...more?.address } });
+  const list = [f(1, 'Kovilpatti', 9.17559, 77.8687, 'Thoothukudi', { addresstype: 'town', address: { town: 'Kovilpatti' } }), f(2, 'Kovilpatti', 9.18, 77.8731, 'Thoothukudi', { category: 'railway', address: { town: 'Kovilpatti', postcode: '628502' } }), f(3, 'Kovilpatti', 9.0653, 77.8305, 'Thoothukudi', { category: 'boundary' }), f(1, 'Kovilpatti', 9.17559, 77.8687, 'Thoothukudi'), f(4, 'Kovilpatti', 10.4, 78.8, 'Pudukkottai', { address: { postcode: '622005' } }), f(5, 'Kovilpatti', 10.2, 78.2, 'Dindigul')].map(readFound);
+  const seen = uniquePlaces(list, { lat: 10.38, lng: 78.8 }); assert.deepEqual(seen.map((p) => p.id), ['n:4', 'n:5', 'n:2', 'n:1']); assert.equal(seen[0].note, 'Pudukkottai district, Tamil Nadu, 622005'); assert(!uniquePlaces(list).some((p) => p.id === 'n:3'));
+  const towns = savedTowns(read('towns'), 'kovilpatti'); assert(towns.length === 2 && towns[0].note !== towns[1].note, towns.map((t) => t.note).join());
+}
 
 // CSV round trip, quotes and formula safety.
 const rows = [{ name: 'Pad "front", set', note: 'two\nlines', price: '-5', evil: '=1+1' }];

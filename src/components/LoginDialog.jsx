@@ -112,7 +112,7 @@ function Window({ onClose, onDone, reason, start, forgot }) {
     else { await shown; if (a.id) signIn(a); else a = register(a); }
     toast(`Signed in as ${a.name}`); onDone?.(a);
   };
-  const back = () => (sent ? setSent(null) : setWho('')), mine = accounts.filter((a) => a.role === 'customer');
+  const back = () => (sent ? setSent(null) : setWho('')), mine = accounts.filter((a) => a.role === 'customer' && !a.phone); // the others sign in with their number
   const body = !ready ? <Loading rows={2} />
     : !who ? <div className="who">{Object.entries(WHO).map(([k, [I, name, what]]) => <button key={k} onClick={() => setWho(k)}><I size={22} aria-hidden="true" /><span><b>{name}</b><span className="small soft">{what}</span></span><ChevronRight size={18} aria-hidden="true" /></button>)}</div>
     : sent ? <><p className="soft" style={{ textAlign: 'center' }}>{sms ? 'Sent by SMS to' : 'For'} <b className="num">+91 {spaced(sent.phone, 5)}</b>. <button className="link" onClick={back}>Change number</button></p>

@@ -2,14 +2,14 @@
 // back, loading again or signing in on the way loses nothing, and every step is checked there again.
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Banknote, Check, CreditCard, Landmark, LoaderCircle, Smartphone, Trash2, Wallet } from 'lucide-react';
+import { Banknote, Check, CreditCard, Landmark, LoaderCircle, LocateFixed, MapPin, PencilLine, Smartphone, Trash2, Wallet } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
-import { delivers } from '../data/delivery.js';
+import { reaches } from '../data/delivery.js';
 import { productPath } from '../services/catalogue.js';
-import { orderable, plain, withId } from '../services/fitment.js';
+import { lineProblem, plain, withId } from '../services/fitment.js';
 import { payOnline } from '../services/razorpay.js';
 import { load } from '../services/storage.js';
-import AddressForm, { addressText } from '../components/AddressForm.jsx';
+import AddressForm, { AddressLines, addressText, RoadsideForm } from '../components/AddressForm.jsx';
 import { WANT } from '../components/BuyButtons.jsx';
 import { Fit } from '../components/ProductCard.jsx';
 import { Next, QuoteTotals } from '../components/Totals.jsx';
@@ -32,7 +32,7 @@ function SignInFirst() {
 // ---- Start: what was chosen becomes a checkout. With a saved address we deliver to, it opens at the summary, where it can be changed ----
 function wanted(data, lineOf) {
   try { const w = JSON.parse(sessionStorage.getItem(WANT)); if (w?.items?.length) return w; } catch { /* nothing kept */ }
-  const items = data.cart.map(lineOf).filter(orderable).map((l) => ({ offerId: l.id, qty: l.qty, vehicle: plain(l.vehicle) }));
+  const items = data.cart.map(lineOf).filter((l) => !lineProblem(l, data.vehicles.map((v) => v.id))).map((l) => ({ offerId: l.id, qty: l.qty, vehicle: plain(l.vehicle) }));
   return items.length ? { source: 'cart', items } : null;
 }
 export function Checkout() {
@@ -45,7 +45,7 @@ export function Checkout() {
     if (!want) return setProblem('empty');
     server('POST', '/checkout', want).then((c) => { sessionStorage.removeItem(WANT); nav(`/checkout/${c.addressId && !c.quote?.shops.some((x) => x.problem) ? 'summary' : 'address'}?session=${c.id}`, { replace: true }); }, (e) => { started.current = false; setProblem(e.message); });
   }, [here, account]); // eslint-disable-line
-  if (problem === 'empty') return <Wrap><Empty top title="There is nothing to check out" action="Go to cart" to="/cart">Parts must be in stock and listed for your vehicle before they can be ordered.</Empty></Wrap>;
+  if (problem === 'empty') return <Wrap><Empty top title="There is nothing to check out" action="Go to cart" to="/cart">A part can be ordered once a shop has given its price and stock, and it fits your vehicle.</Empty></Wrap>;
   if (problem) return <Wrap><Empty top title="Checkout did not open" action="Go to cart" to="/cart">{problem}</Empty></Wrap>;
   return here && !account ? <SignInFirst /> : <Wrap><Loading /></Wrap>;
 }
@@ -69,23 +69,27 @@ function step(title, at, View) {
     return <Wrap><Steps at={at} session={id} /><h1>{title}</h1><TestNote /><View c={c} patch={patch} hold={(on) => { held.current = on ? c : null; }} /></Wrap>;
   };
 }
-const shortNames = (lines) => <div className="rows">{lines.map((l) => <div key={l.key || l.id} className="between" style={{ paddingBlock: 10, flexWrap: 'nowrap', alignItems: 'start' }}><span>{l.name} <span className="small soft">× {l.qty}<br />{l.brand} <span className="code">{l.partNo}</span></span></span><span className="num">{l.total ? rupee(l.total) : 'By phone'}</span></div>)}</div>;
+const shortNames = (lines) => <div className="rows">{lines.map((l) => <div key={l.key || l.id} className="between" style={{ paddingBlock: 10, flexWrap: 'nowrap', alignItems: 'start' }}><span>{l.name} <span className="small soft">× {l.qty}<br />{l.brand} <span className="code">{l.partNo}</span></span></span><span className="num">{l.total ? rupee(l.total) : ''}</span></div>)}</div>;
 
-// ---- 1. Address ----
+// ---- 1. Address: a saved one, a new one, or the spot where someone is standing right now ----
 export const Address = step('Delivery address', 0, function ChooseAddress({ c, patch }) {
-  const { data, saveAddress, dropAddress } = useStore(), nav = useNavigate(), list = data.addresses, [edit, setEdit] = useState(null), [picked, setPicked] = useState(c.addressId), [problem, setProblem] = useState(''), [busy, setBusy] = useState(false);
-  const at = list.find((a) => a.id === picked) || list.find((a) => a.id === c.addressId), form = edit || (!list.length ? {} : null), stuck = c.quote.shops.filter((x) => x.problem);
+  const { data, saveAddress, dropAddress, account } = useStore(), nav = useNavigate(), list = data.addresses.filter((a) => !a.once || a.id === c.addressId), [mode, setMode] = useState(list.length ? 'saved' : 'type'), [edit, setEdit] = useState(null), [picked, setPicked] = useState(c.addressId), [problem, setProblem] = useState(''), [busy, setBusy] = useState(false);
+  const at = list.find((a) => a.id === picked) || list.find((a) => a.id === c.addressId), stuck = c.quote.shops.filter((x) => x.problem), choosing = mode === 'saved' && list.length > 0;
   const tryTo = async (work) => { setBusy(true); setProblem(''); try { return await work(); } catch (e) { setProblem(e.message); } finally { setBusy(false); } };
   const pick = (id) => { setPicked(id); return tryTo(() => patch({ addressId: id })); };
   const go = (id) => { setPicked(id); return tryTo(async () => { const r = await patch({ addressId: id }); if (!r.quote.shops.some((x) => x.problem)) nav(`/checkout/summary?session=${c.id}`); }); };
-  const keep = async (a) => { const r = await saveAddress(edit?.id || null, a); setEdit(null); await go(r.id); };
+  const keep = async (a) => { const r = await saveAddress(edit?.id || null, a); setEdit(null); setMode('saved'); await go(r.id); };
+  const open = (m, a = null) => { setEdit(a); setProblem(''); setMode(m); };
+  const ways = [['saved', MapPin, 'Use a saved address', list.length ? `${list.length} saved` : 'None saved yet'], ['type', PencilLine, 'Enter an address', 'For a home, shop or office'], ['live', LocateFixed, 'Use my live location', 'Broken down on the road? No house number needed']];
   return <div className="stack" style={{ maxWidth: 820 }}>
-    {!form && list.map((a) => <div key={a.id} className="sheet stack-s"><label className="pick"><input type="radio" name="address" checked={at?.id === a.id} onChange={() => pick(a.id)} /><span><b>{a.name}</b>{a.isDefault && list.length > 1 && <> <span className="tag ok">Default</span></>}<br /><span className="soft">{addressText(a)}<br />{a.phone}{a.altPhone && `, ${a.altPhone}`}</span></span></label>
-      <div className="row-s" style={{ gap: 18 }}><button className="link small" onClick={() => setEdit(a)}>Edit</button><button className="link small" onClick={() => tryTo(() => dropAddress(a.id))}>Delete</button>{!a.isDefault && <button className="link small" onClick={() => tryTo(() => saveAddress(a.id, { ...a, isDefault: true }))}>Make default</button>}</div></div>)}
-    {form ? <div className="sheet"><AddressForm start={{ pin: load('pin', ''), ...form }} action="Save and continue" onSave={keep} onCancel={list.length ? () => setEdit(null) : null} /></div> : <button className="btn line" style={{ justifySelf: 'start' }} onClick={() => setEdit({})}>Add a new address</button>}
-    {!form && at && stuck.map((x) => <Note key={x.id} kind="bad"><b>{x.problem}</b><span className="row" style={{ marginTop: 10 }}>{x.canPickup && <button className="btn sm" disabled={busy} onClick={() => tryTo(() => patch({ methods: { ...c.methods, [x.id]: 'pickup' } }))}>Pick up at {x.name}</button>}<Link className="link small" to="/shops">Find a parts shop near you</Link></span></Note>)}
-    {!form && at && !stuck.length && delivers(at.pin) && <Note kind="ok">We deliver to {at.pin}.</Note>}{problem && <Note kind="bad">{problem}</Note>}
-    {!form && <Next total={owed(c.quote.total, c.quote.open)}><button className="btn" style={{ justifySelf: 'start' }} disabled={busy || !at || !!stuck.length} onClick={() => go(at.id)}>{busy && <LoaderCircle size={16} className="wheel" aria-hidden="true" />}Deliver to this address</button></Next>}</div>;
+    <div className="ways" role="radiogroup" aria-label="Where should it go?">{ways.map(([k, I, name, text]) => <label key={k} className="pick"><input type="radio" name="way" checked={mode === k} disabled={k === 'saved' && !list.length} onChange={() => open(k)} /><I size={20} aria-hidden="true" style={{ flex: 'none' }} /><span><b>{name}</b><br /><span className="small soft">{text}</span></span></label>)}</div>
+    {choosing && list.map((a) => <div key={a.id} className="sheet stack-s"><label className="pick"><input type="radio" name="address" checked={at?.id === a.id} onChange={() => pick(a.id)} /><AddressLines a={a} /></label>
+      <div className="row-s" style={{ gap: 18 }}>{a.once ? <span className="tag">For this order only</span> : a.isDefault && list.length > 1 && <span className="tag ok">Default</span>}<button className="link small" onClick={() => open(a.kind === 'roadside' ? 'live' : 'type', a)}>Edit</button><button className="link small" onClick={() => tryTo(() => dropAddress(a.id))}>Delete</button>{!a.isDefault && !a.once && <button className="link small" onClick={() => tryTo(() => saveAddress(a.id, { ...a, isDefault: true }))}>Make default</button>}</div></div>)}
+    {mode === 'type' && <div className="sheet"><AddressForm key={(edit?.id || 'new') + account.name + account.phone} once={!edit || edit.once} start={{ pin: load('pin', ''), ...edit }} action={edit ? 'Save and continue' : 'Deliver here'} onSave={keep} onCancel={list.length ? () => open('saved') : null} /></div>}
+    {mode === 'live' && <div className="sheet"><RoadsideForm key={(edit?.id || 'here') + account.name + account.phone} start={edit || {}} onSave={keep} onCancel={list.length ? () => open('saved') : null} /></div>}
+    {choosing && at && stuck.map((x) => <Note key={x.id} kind="bad"><b>{x.problem}</b><span className="row" style={{ marginTop: 10 }}>{x.canPickup && <button className="btn sm" disabled={busy} onClick={() => tryTo(() => patch({ methods: { ...c.methods, [x.id]: 'pickup' } }))}>Pick up at {x.name}</button>}<Link className="link small" to="/shops">Find a parts shop near you</Link></span></Note>)}
+    {choosing && at && !stuck.length && reaches(at) && <Note kind="ok">{at.kind === 'roadside' ? 'We reach this spot.' : `We deliver to ${at.pin}.`}</Note>}{problem && <Note kind="bad">{problem}</Note>}
+    {choosing && <Next total={rupee(c.quote.total)}><button className="btn" style={{ justifySelf: 'start' }} disabled={busy || !at || !!stuck.length} onClick={() => go(at.id)}>{busy && <LoaderCircle size={16} className="wheel" aria-hidden="true" />}Deliver to this address</button></Next>}</div>;
 });
 
 // ---- 2. Summary ----
@@ -98,39 +102,40 @@ export const Summary = step('Order summary', 1, function Review({ c, patch }) {
     if (!a) return nav(`/checkout/address?session=${c.id}`);
     setBusy(true); const before = q.total, r = await change({ note: note.trim() }); setBusy(false);
     if (!r?.quote || r.quote.lines.some((l) => l.problem) || r.quote.shops.some((x) => x.problem) || r.quote.couponProblem) return;
-    if (r.quote.total !== before) return setProblem(`A price changed while you were here. The total is now ${owed(r.quote.total, r.quote.open)}. Continue if you agree.`);
+    if (r.quote.total !== before) return setProblem(`A price changed while you were here. The total is now ${rupee(r.quote.total)}. Continue if you agree.`);
     nav(`/checkout/payment?session=${c.id}`);
   };
   return <div className="two"><div className="stack">
     {q.shops.concat(bad.length ? [{ id: 'bad', name: 'Cannot be ordered' }] : []).map((x) => <section key={x.id} className="sheet stack"><h2 className="h3">{x.id === 'bad' ? x.name : <>From {x.slug ? <Link className="link" to={`/shops/${x.slug}`}>{x.name}</Link> : x.name}{x.city && `, ${x.city}`}</>}</h2>
       <div className="rows">{(x.id === 'bad' ? bad : q.lines.filter((l) => l.shopId === x.id && !l.problem)).map((l) => { const p = productById.get(l.offerId) || productById.get(l.productId), v = withId(l.vehicle); return <div key={l.key} className="item">{p ? <Link className="photo" to={productPath(p)} tabIndex={-1} aria-hidden="true"><ProductPhoto product={p} /></Link> : <span className="photo" />}
         <div className="stack-s"><h3>{p ? <Link to={productPath(p)}>{l.name}</Link> : l.name || 'A part'}</h3><p className="small soft">{l.brand} <span className="code">{l.partNo}</span></p>{p && <div className="row-s" style={{ flexWrap: 'wrap' }}>{v && <Plate vehicle={v} />}<Fit product={p} vehicle={v} /></div>}{l.problem && <Note kind="bad">{l.problem}</Note>}</div>
-        <div className="end"><div style={{ textAlign: 'right' }}><b className="num" style={{ fontSize: 18 }}>{l.total ? rupee(l.total) : ''}</b><p className="small soft">{l.price ? l.qty > 1 && `${rupee(l.price)} each` : !l.problem && 'Price confirmed by phone'}</p></div>{(!l.problem || l.available > 0) && <Qty value={l.qty} max={Math.min(99, l.available || 99)} label={`Quantity of ${l.name}`} onChange={(n) => change({ items: items((i) => (i.key === l.key ? { ...i, qty: n } : i)) })} />}<button className="icon-btn" aria-label={`Remove ${l.name || 'this part'}`} onClick={() => change({ items: items((i) => (i.key === l.key ? null : i)) })}><Trash2 size={18} /></button></div></div>; })}</div>
+        <div className="end"><div style={{ textAlign: 'right' }}><b className="num" style={{ fontSize: 18 }}>{l.total ? rupee(l.total) : ''}</b><p className="small soft">{l.price ? l.qty > 1 && `${rupee(l.price)} each` : ''}</p></div>{(!l.problem || l.available > 0) && <Qty value={l.qty} max={Math.min(99, l.available || 99)} label={`Quantity of ${l.name}`} onChange={(n) => change({ items: items((i) => (i.key === l.key ? { ...i, qty: n } : i)) })} />}<button className="icon-btn" aria-label={`Remove ${l.name || 'this part'}`} onClick={() => change({ items: items((i) => (i.key === l.key ? null : i)) })}><Trash2 size={18} /></button></div></div>; })}</div>
       {x.id !== 'bad' && <div className="cols" role="radiogroup" aria-label={`How to get the parts from ${x.name}`}>{x.canDeliver && <label className="pick"><input type="radio" name={'how' + x.id} checked={x.method === 'delivery'} onChange={() => change({ methods: { ...c.methods, [x.id]: 'delivery' } })} /><span><b>Home delivery</b><br /><span className="small soft">{x.method === 'delivery' ? q.shippingNote ? 'The delivery charge is agreed by phone' : x.shipping ? rupee(x.shipping) : 'No charge' : 'To your address'}<br />{x.expected ? `Expected by ${dayText(x.expected)}` : 'The shop gives you a delivery date after it accepts the order'}</span></span></label>}
         {x.canPickup && <label className="pick"><input type="radio" name={'how' + x.id} checked={x.method === 'pickup'} onChange={() => change({ methods: { ...c.methods, [x.id]: 'pickup' } })} /><span><b>Pick up at the shop</b><br /><span className="small soft">No charge. We tell you when it is ready.</span></span></label>}</div>}
       {x.problem && <Note kind="bad">{x.problem}</Note>}</section>)}
-    <section className="sheet stack-s"><div className="between"><h2 className="h3">Deliver to</h2><Link className="link" to={`/checkout/address?session=${c.id}`}>Change address</Link></div>{a ? <p className="soft"><b>{a.name}</b><br />{addressText(a)}<br />{a.phone}</p> : <Note kind="warn">Choose an address to continue.</Note>}
+    <section className="sheet stack-s"><div className="between"><h2 className="h3">Deliver to</h2><Link className="link" to={`/checkout/address?session=${c.id}`}>Change address</Link></div>{a ? <AddressLines a={a} /> : <Note kind="warn">Choose an address to continue.</Note>}
       <label className="field"><span>Note for the shop (optional)</span><input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} onBlur={() => note.trim() !== c.note && change({ note: note.trim() })} placeholder="Ring the bell twice" /></label></section></div>
     <aside className="sheet stack-s"><h2>Price details</h2>
       {live && <><form className="row-s" onSubmit={(e) => { e.preventDefault(); change({ coupon: typed.trim() }); }}><input className="input" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Coupon code" aria-label="Coupon code" /><button className="btn line sm" style={{ minHeight: 44 }}>Apply</button></form>
         {q.coupon && <p className="small" style={{ color: 'var(--ok)' }}>{q.coupon.code} applied. <button className="link" onClick={() => { setTyped(''); change({ coupon: '' }); }}>Remove</button></p>}{c.coupon && q.couponProblem && <p className="err">{q.couponProblem} <button className="link" onClick={() => { setTyped(''); change({ coupon: '' }); }}>Remove it</button></p>}</>}
       <QuoteTotals q={q} />{bad.length > 0 && <Note kind="warn">Remove the parts that cannot be ordered to continue. They stay in your cart.</Note>}{problem && <Note kind="bad">{problem}</Note>}
-      <Next total={owed(q.total, q.open)}><button className="btn full" disabled={busy || !!bad.length || !!stuck.length || !!(c.coupon && q.couponProblem)} onClick={go}>{busy && <LoaderCircle size={16} className="wheel" aria-hidden="true" />}{busy ? 'Checking price and stock' : 'Continue to payment'}</button></Next></aside></div>;
+      <Next total={rupee(q.total)}><button className="btn full" disabled={busy || !!bad.length || !!stuck.length || !!(c.coupon && q.couponProblem)} onClick={go}>{busy && <LoaderCircle size={16} className="wheel" aria-hidden="true" />}{busy ? 'Checking price and stock' : 'Continue to payment'}</button></Next></aside></div>;
 });
 
 // ---- 3. Payment ----
 const ONLINE = [['upi', Smartphone, 'UPI', 'Google Pay, PhonePe, Paytm and other UPI apps, or scan a QR code'], ['card', CreditCard, 'Debit or credit card', 'Visa, Mastercard, RuPay and others'], ['netbanking', Landmark, 'Net banking', 'Choose your bank in the next window'], ['wallet', Wallet, 'Wallet', '']];
 const Busy = ({ children, more }) => <div className="sheet stack result" role="status"><LoaderCircle size={56} className="wheel" aria-hidden="true" /><h2>{children}</h2>{more && <p className="soft">{more}</p>}</div>;
 // `order` is there when the order exists already and only its payment is open.
-function Pay({ total, open, lines, to, order, start, hold }) {
-  const { site, server, loadMe } = useStore(), nav = useNavigate(), m = useLoad(site.online ? '/payment-methods' : null), [stage, setStage] = useState(''), [problem, setProblem] = useState('');
+function Pay({ total, lines, to, order, start, hold }) {
+  const { site, server, loadMe } = useStore(), nav = useNavigate(), m = useLoad(site.online ? '/payment-methods' : null), [stage, setStage] = useState(''), [problem, setProblem] = useState(''), [checked, setChecked] = useState(false), unsure = order ? [] : lines.filter((l) => l.fit === 'check');
   const on = m.data?.online, list = site.online ? (on ? ONLINE.filter(([k]) => on[k]) : m.error ? [['any', CreditCard, 'Pay online', 'UPI, cards, net banking and wallets through Razorpay']] : []) : [], [way, setWay] = useState(''), method = way || (site.cod ? 'cod' : list[0]?.[0]);
   const run = async () => {
     let ref = order?.id;
+    if (unsure.length && !checked) return setProblem('Match the part number first, then tick the box above.');
     hold?.(true); setProblem(''); setStage('order');
     try {
       let pay = null;
-      if (!ref) ({ order: { id: ref }, pay } = await start(method === 'cod' ? 'cod' : 'online'));
+      if (!ref) ({ order: { id: ref }, pay } = await start(method === 'cod' ? 'cod' : 'online', checked));
       else if (method === 'cod') await server('POST', `/orders/${ref}/cash`); else pay = await server('POST', `/orders/${ref}/pay`);
       if (pay) { setStage('paying'); await payOnline(server, pay, ref, method === 'any' ? '' : method, () => setStage('checking')); }
       loadMe().catch(() => {}); // the bought parts leave the cart
@@ -146,16 +151,17 @@ function Pay({ total, open, lines, to, order, start, hold }) {
   const row = ([k, I, name, text]) => <label key={k} className="pick"><input type="radio" name="pay" checked={method === k} onChange={() => setWay(k)} /><I size={22} aria-hidden="true" style={{ flex: 'none' }} /><span><b>{name}</b>{text && <><br /><span className="small soft">{text}</span></>}</span></label>;
   return <div className="two"><section className="sheet stack"><h2>How do you want to pay?</h2>
     {site.online && !m.data && !m.error && <Loading rows={2} />}{list.map((x) => row(x[0] === 'wallet' && on?.wallets.length ? [...x.slice(0, 3), on.wallets.map((w) => w[0].toUpperCase() + w.slice(1)).join(', ')] : x))}
-    {site.cod && row(['cod', Banknote, 'Cash on delivery', open ? 'Pay when the part reaches you. The price is confirmed by phone before anything is sent.' : 'Pay when you get the parts.'])}
+    {site.cod && row(['cod', Banknote, 'Cash on delivery', 'Pay when you get the parts.'])}
     {!site.cod && !site.online && <Note kind="warn">No way to pay is switched on right now.</Note>}
     {site.online && <p className="small faint">You pay in Razorpay’s own secure window. Sparefixer never sees your card or UPI details.{site.paymentTest && ' Test mode: no real money is taken.'}</p>}</section>
-    <aside className="sheet stack-s"><h2>Your order</h2>{shortNames(lines)}{to && <p className="small soft">{to}</p>}<p className="total big"><span>Total to pay</span><span className="num">{owed(total, open)}</span></p>{problem && <Note kind="bad">{problem}</Note>}
-      <Next total={owed(total, open)}><button className="btn full" disabled={!method} onClick={run}>{method === 'cod' ? 'Place order' : `Pay now ${rupee(total)}`}</button></Next></aside></div>;
+    <aside className="sheet stack-s"><h2>Your order</h2>{shortNames(lines)}{to && <p className="small soft">{to}</p>}<p className="total big"><span>Total to pay</span><span className="num">{rupee(total)}</span></p>
+      {unsure.length > 0 && <Note kind="warn"><b>Check before you buy.</b> The maker lists {unsure.length > 1 ? 'these parts' : 'this part'} for the model, not for your exact version: {unsure.map((l) => `${l.name} ${l.partNo}`).join(', ')}.<label className="check" style={{ marginTop: 8 }}><input type="checkbox" checked={checked} onChange={(e) => { setChecked(e.target.checked); setProblem(''); }} />I matched the number with my old part</label></Note>}{problem && <Note kind="bad">{problem}</Note>}
+      <Next total={rupee(total)}><button className="btn full" disabled={!method} onClick={run}>{method === 'cod' ? 'Place order' : `Pay now ${rupee(total)}`}</button></Next></aside></div>;
 }
 export const Payment = step('Payment', 2, function PayCheckout({ c, hold }) {
   const { server, data } = useStore(), a = data.addresses.find((x) => x.id === c.addressId), q = c.quote, ok = a && !q.lines.some((l) => l.problem) && !q.shops.some((x) => x.problem);
   if (!ok) return <Navigate to={`/checkout/${a ? 'summary' : 'address'}?session=${c.id}`} replace />;
-  return <Pay total={q.total} open={q.open} lines={q.lines} to={`To ${a.name}, ${addressText(a)}`} hold={hold} start={(payment) => server('POST', `/checkout/${c.id}/order`, { payment })} />;
+  return <Pay total={q.total} lines={q.lines} to={`To ${a.name}, ${addressText(a)}`} hold={hold} start={(payment, checked) => server('POST', `/checkout/${c.id}/order`, { payment, checked })} />;
 });
 // An order that waits for its payment: try again, or choose another way.
 function PayOrder({ id }) {
@@ -180,7 +186,7 @@ export function Success() {
   if (o.status === 'payment_pending') return <Navigate to={`/payment/pending?order=${o.id}`} replace />;
   if (o.status === 'cancelled') return <Navigate to={`/account/orders/${o.id}`} replace />;
   return <Wrap><Steps at={3} /><div className="two"><section className="sheet stack result left"><Mark kind="ok" /><h1>Your order has been placed successfully!</h1><p className="soft">Thank you, {o.customer || o.address.name}. {o.demo ? 'You can follow it in My orders.' : 'We tell you here and by email when the shop accepts it.'}</p><TestNote />
-      <dl className="dl"><dt>Order number</dt><dd className="code">{o.id}</dd><dt>Payment</dt><dd>{o.payment === 'cod' ? 'Cash on delivery' : 'Paid online'}, <b>{paidText(o)}</b></dd><dt>Deliver to</dt><dd>{o.address.name}<br />{addressText(o.address)}</dd>{o.parts.map((p) => [<dt key={p.id}>{o.parts.length > 1 ? `From ${p.shop.name}` : 'Seller'}</dt>, <dd key={p.id + 'd'}>{o.parts.length < 2 && <>{p.shop.name}{p.shop.city && `, ${p.shop.city}`}<br /></>}{p.method === 'pickup' ? 'Pick up at the shop. We tell you when it is ready.' : p.expected ? `Expected by ${dayText(p.expected)}` : 'The delivery date comes after the shop accepts the order'}{p.invoice && <><br /><Do className="link" run={() => save(server, `/invoices/${p.ref}`, `${p.invoice.replaceAll('/', '-')}.pdf`)}>Download invoice</Do></>}</dd>])}</dl>
+      <dl className="dl"><dt>Order number</dt><dd className="code">{o.id}</dd><dt>Payment</dt><dd>{o.payment === 'cod' ? 'Cash on delivery' : 'Paid online'}, <b>{paidText(o)}</b></dd><dt>Deliver to</dt><dd><AddressLines a={o.address} /></dd>{o.parts.map((p) => [<dt key={p.id}>{o.parts.length > 1 ? `From ${p.shop.name}` : 'Seller'}</dt>, <dd key={p.id + 'd'}>{o.parts.length < 2 && <>{p.shop.name}{p.shop.city && `, ${p.shop.city}`}<br /></>}{p.method === 'pickup' ? 'Pick up at the shop. We tell you when it is ready.' : p.expected ? `Expected by ${dayText(p.expected)}` : 'The delivery date comes after the shop accepts the order'}{p.invoice && <><br /><Do className="link" run={() => save(server, `/invoices/${p.ref}`, `${p.invoice.replaceAll('/', '-')}.pdf`)}>Download invoice</Do></>}</dd>])}</dl>
       <div className="row"><Link className="btn" to={`/track-order/${o.id}`}>Track order</Link><Link className="btn line" to="/account/orders">View my orders</Link><Link className="btn quiet" to="/products">Continue shopping</Link></div></section>
     <aside className="sheet stack-s"><h2>What you ordered</h2>{shortNames(o.parts.flatMap((p) => p.items))}<p className="total"><span>Delivery</span><span className="num">{o.shippingNote || (o.shipping ? rupee(o.shipping) : 'Free')}</span></p>{o.discount > 0 && <p className="total"><span>Discount</span><span className="num">− {rupee(o.discount)}</span></p>}<p className="total big"><span>Total</span><span className="num">{owed(o.total, o.open)}</span></p></aside></div></Wrap>;
 }

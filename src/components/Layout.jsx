@@ -10,6 +10,9 @@ import { AskStock, Sellers } from './BuyButtons.jsx';
 import { Dialog, Loading, Plate } from './ui.jsx';
 import Search from './Search.jsx';
 import VehiclePicker from './VehiclePicker.jsx';
+import Garage from './Garage.jsx';
+import ProfileDialog from './ProfileDialog.jsx';
+import { missing } from '../services/account.js';
 import LoginDialog, { isSeller, ROLES } from './LoginDialog.jsx';
 import PlacePicker from './PlacePicker.jsx';
 import { AREA } from '../data/delivery.js';
@@ -103,7 +106,7 @@ export default function Layout() {
             <Logo />
             <Search initial={query} />
             <div className="top-tools">
-              <button className="my-vehicle" onClick={() => setDialog({ name: 'vehicle' })} aria-label={vehicle ? `Your vehicle: ${vehicleName(vehicle)}. Change` : 'Add your vehicle'}>{vehicle ? <Plate vehicle={vehicle} /> : <><Car size={20} /><span>Add your vehicle</span></>}</button>
+              <button className="my-vehicle" onClick={() => setDialog({ name: 'vehicle' })} aria-label={vehicle ? `Your vehicle: ${vehicleName(vehicle)}. Change` : 'Select your vehicle'}>{vehicle ? <Plate vehicle={vehicle} /> : <><Car size={20} /><span>Select your vehicle</span></>}</button>
               <Link className="icon-btn wish" to="/wishlist" aria-label={`Wishlist, ${data.wishlist.length} saved`}><Heart size={21} />{data.wishlist.length > 0 && <span className="count" aria-hidden="true">{data.wishlist.length}</span>}</Link>
               <Link className="icon-btn wish" to="/compare" aria-label={`Compare, ${data.compare.length} parts`}><GitCompareArrows size={21} />{data.compare.length > 0 && <span className="count" aria-hidden="true">{data.compare.length}</span>}</Link>
               <Link className="icon-btn" to="/cart" aria-label={`Cart, ${cartCount} items`}><ShoppingCart size={21} />{cartCount > 0 && <span className="count" aria-hidden="true" key={cartCount}>{cartCount}</span>}</Link>
@@ -125,11 +128,12 @@ export default function Layout() {
       <Tabs cartCount={cartCount} menu={menu} setMenu={setMenu} />
       {menu === 'drawer' && <Drawer close={() => setMenu('')} />}
       {menu === 'place' && <Dialog title="Where are you?" onClose={() => setMenu('')}><PlacePicker onDone={() => setMenu('')} /></Dialog>}
+      {s.ready && account && !dialog && !/^\/sell/.test(pathname) && missing(account).length > 0 && <ProfileDialog key={account.id} />}
       {dialog?.name === 'vehicle' && <VehicleDialog />}
       {dialog?.name === 'login' && <LoginDialog reason={dialog.reason} step={dialog.step} start={dialog.who} forgot={dialog.forgot} onClose={() => { setDialog(null); dialog.onCancel?.(); }} onDone={(a) => { setDialog(dialog.then || null); if (dialog.next) nav(dialog.next); else if (!dialog.reason && a.role !== 'customer') nav(a.role === 'admin' ? '/admin' : '/seller'); }} />}
       {dialog?.name === 'sellers' && <Sellers {...dialog} onClose={() => setDialog(null)} />}
-      {!LIVE && dialog?.name === 'ask' && <AskStock product={dialog.product} vehicle={dialog.vehicle} onClose={() => setDialog(null)} />}
-      {LIVE && dialog?.name === 'ask' && <Suspense fallback={null}><Ask product={dialog.product} shop={dialog.shop} vehicle={dialog.vehicle} onClose={() => setDialog(null)} /></Suspense>}
+      {!LIVE && dialog?.name === 'ask' && <AskStock product={dialog.product} vehicle={dialog.vehicle} about={dialog.about} onClose={() => setDialog(null)} />}
+      {LIVE && dialog?.name === 'ask' && <Suspense fallback={null}><Ask product={dialog.product} shop={dialog.shop} vehicle={dialog.vehicle} about={dialog.about} onClose={() => setDialog(null)} /></Suspense>}
       {LIVE && dialog?.name === 'book' && <Suspense fallback={null}><Book shop={dialog.shop} onClose={() => setDialog(null)} /></Suspense>}
       <div className="toasts" role="status" aria-live="polite">{toasts.map((t) => <div key={t.id} className="toast"><span>{t.text}</span>{t.action && <Link to={t.action.to}>{t.action.label}</Link>}</div>)}</div>
     </>
@@ -138,15 +142,14 @@ export default function Layout() {
 
 const Banner = ({ b }) => <section className="sheet row" style={{ flexWrap: 'nowrap', gap: 16 }}>{b.image && <span className="photo" style={{ width: 96, height: 72, flex: 'none' }}><img src={b.image} alt="" /></span>}<div><h2 className="h3">{b.title}</h2>{b.text && <p className="soft">{b.text}</p>}{b.link && <Link className="link" to={b.link}>See more</Link>}</div></section>;
 function VehicleDialog() {
-  const { data, vehicle, dialog, setDialog, pickVehicle, toast } = useStore();
+  const { data, vehicle, dialog, setDialog, pickVehicle, clearVehicle, toast } = useStore();
   const [adding, setAdding] = useState(!data.vehicles.length);
   const done = (v) => { const then = dialog.then; setDialog(null); pickVehicle(v); if (then) then(v); else toast(`Showing parts for your ${vehicleName(v)}`, { label: 'See parts', to: '/parts' }); };
   return (
-    <Dialog className="wide" title={adding ? 'Add your vehicle' : 'Your vehicles'} onClose={() => setDialog(null)}>
-      {adding ? <VehiclePicker onDone={done} /> : (
-        <div className="stack">
-          <div className="stack-s">{data.vehicles.map((v) => <button key={v.id} className="pick" style={{ background: 'var(--sheet)', alignItems: 'center' }} onClick={() => done(v)}><Plate vehicle={v} /><span className="small soft">{v.make}{v.fuel && `, ${v.fuel}`}{v.id === vehicle?.id && ' (selected)'}</span></button>)}</div>
-          <button className="btn line" style={{ justifySelf: 'start' }} onClick={() => setAdding(true)}><Plus size={18} />Add another vehicle</button>
+    <Dialog className="wide" title={adding || !data.vehicles.length ? 'Select your vehicle' : 'Your vehicles'} onClose={() => setDialog(null)}>
+      {adding || !data.vehicles.length ? <VehiclePicker onDone={done} /> : (
+        <div className="stack"><Garage onUse={done} />
+          <div className="row"><button className="btn line" onClick={() => setAdding(true)}><Plus size={18} />Add another vehicle</button>{vehicle && !dialog.then && <button className="btn quiet" onClick={() => { clearVehicle(); setDialog(null); toast('No vehicle selected. Parts for every vehicle are shown.'); }}>Browse without a vehicle</button>}</div>
         </div>
       )}
     </Dialog>

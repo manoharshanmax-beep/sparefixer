@@ -5,10 +5,12 @@
 import { flushSync } from 'react-dom';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import * as db from '../services/storage.js';
-import { loadParts, typeItem, useData } from '../services/catalogue.js';
+import { loadParts, partKey, typeItem, useData } from '../services/catalogue.js';
 import { categoryOf, subOf } from '../data/categories.js';
 import { PART_TYPES, partTypeByName } from '../data/partTypes.js';
-import { fitFor, priceFor, vehicleName } from '../services/fitment.js';
+import { canBuy, fitFor, priceFor, soldOut, vehicleName } from '../services/fitment.js';
+import { addVehicle, dropVehicle, editVehicle } from '../services/account.js';
+import { metres } from '../services/location.js';
 import { answer } from '../services/demo.js';
 import { tellNews } from '../services/news.js';
 import { moved } from '../services/orders.js';
@@ -17,18 +19,19 @@ const { api } = db;
 export const Store = createContext(null);
 export const useStore = () => useContext(Store);
 
-const BLANK = { vehicles: [], vehicleId: null, cart: [], later: [], wishlist: [], compare: [], addresses: [], savedShops: [], recent: [], searches: [] };
-const loadUser = (id) => ({ ...BLANK, ...db.load('user:' + id, {}) });
+const BLANK = { vehicles: [], vehicleId: null, mainId: null, cart: [], later: [], wishlist: [], compare: [], addresses: [], savedShops: [], recent: [], searches: [] };
+const loadUser = (id) => { const d = { ...BLANK, ...db.load('user:' + id, {}) }; return { ...d, mainId: d.vehicles.some((v) => v.id === d.mainId) ? d.mainId : null }; };
 const GUEST = 'guest';
 // Opens an account's own data. What a guest collected comes along.
 function enter(s, acc) {
   const next = loadUser(acc.id);
+  next.vehicleId ||= next.mainId;
   if (s.id === GUEST) {
     const g = s.data;
     const join = (a, b, k) => [...a, ...b.filter((x) => !a.some((y) => (k ? y[k] === x[k] : y === x)))];
     Object.assign(next, {
       cart: join(g.cart, next.cart, 'key'), later: join(next.later, g.later, 'key'), wishlist: join(g.wishlist, next.wishlist), compare: join(g.compare, next.compare).slice(0, 4),
-      vehicles: join(g.vehicles, next.vehicles, 'id'), vehicleId: g.vehicleId || next.vehicleId, savedShops: join(next.savedShops, g.savedShops), recent: join(g.recent, next.recent),
+      vehicles: join(g.vehicles, next.vehicles, 'id'), vehicleId: g.vehicleId || next.vehicleId, mainId: next.mainId || g.mainId, savedShops: join(next.savedShops, g.savedShops), recent: join(g.recent, next.recent),
     });
     db.save('user:' + GUEST, BLANK);
   }
@@ -132,9 +135,12 @@ export function StoreProvider({ children }) {
 
   const actions = useMemo(() => ({
     pickVehicle(v) {
-      update((d) => ({ vehicles: d.vehicles.some((x) => x.id === v.id) ? d.vehicles : [v, ...d.vehicles].slice(0, 12), vehicleId: v.id }));
+      update((d) => addVehicle(d, v, 20));
     },
-    dropVehicle: (id) => update((d) => ({ vehicles: d.vehicles.filter((v) => v.id !== id), vehicleId: d.vehicleId === id ? null : d.vehicleId })),
+    clearVehicle: () => update({ vehicleId: null }),
+    mainVehicle: (id) => update({ mainId: id, vehicleId: id }),
+    dropVehicle: (id) => update((d) => dropVehicle(d, id)),
+    editVehicle: (id, v) => update((d) => editVehicle(d, id, v)),
     toggle(list, id, max) {
       const now = latest.current[list];
       if (now.includes(id)) { update((d) => ({ [list]: d[list].filter((x) => x !== id) })); return 'removed'; }
@@ -150,35 +156,42 @@ export function StoreProvider({ children }) {
     searched: (q) => update((d) => ({ searches: [q, ...d.searches.filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 8) })),
   }), [update]);
 
+  // The shop to buy a part from: with a price and stock, the lowest price first, then the nearest.
+  const offers = useMemo(() => { const m = new Map(); for (const p of published) if (p.shop && p.partNo && canBuy(p)) (m.get(partKey(p)) || m.set(partKey(p), []).get(partKey(p))).push(p); return m; }, [published]);
+  const offersFor = useCallback((p) => (p.shopId ? (canBuy(p) ? [p] : []) : [...(offers.get(partKey(p)) || [])].sort((a, b) => a.price - b.price || (place ? metres(place, a.shop.point) - metres(place, b.shop.point) : 0))), [offers, place]);
+  const bestOffer = useCallback((p) => (p.shopId ? p : offersFor(p)[0]), [offersFor]);
+
   // Every "Add to cart" button on the site calls this one function.
-  const addToCart = useCallback((product, qty = 1, forVehicle = vehicle) => {
-    if (!forVehicle && !product.universal) { setDialog({ name: 'vehicle', then: (v) => addToCart(product, qty, v) }); return; }
-    if (fitFor(product, forVehicle).state === 'no') { toast(`This part is not listed for your ${vehicleName(forVehicle)}, so it was not added.`); return; }
+  const addToCart = useCallback((part, qty = 1, forVehicle = vehicle) => {
+    if (!forVehicle && !part.universal) { setDialog({ name: 'vehicle', then: (v) => addToCart(part, qty, v) }); return; }
+    if (fitFor(part, forVehicle).state === 'no') { toast(`This part is not compatible with your ${vehicleName(forVehicle)}, so it was not added.`); return; }
+    const product = bestOffer(part);
+    // No price or no stock count means the shop has to be asked first.
+    if (!product || !canBuy(product)) { if (product && soldOut(product)) toast('This part is out of stock.'); else setDialog({ name: 'ask', product: product || part, vehicle: forVehicle }); return; }
     const key = product.id + '@' + (product.universal ? '' : forVehicle.id);
-    const limit = product.stock ?? 99;
-    if (product.paused || limit < 1) { toast('This part is out of stock.'); return; }
     update((d) => {
       const old = d.cart.find((l) => l.key === key);
-      const line = { key, id: product.id, qty: Math.min(limit, 99, (old?.qty || 0) + qty), vehicle: product.universal ? null : forVehicle };
+      const line = { key, id: product.id, qty: Math.min(product.stock, 99, (old?.qty || 0) + qty), vehicle: product.universal ? null : forVehicle };
       return { cart: old ? d.cart.map((l) => (l.key === key ? line : l)) : [line, ...d.cart], later: d.later.filter((l) => l.key !== key) };
     });
-    toast('Added to cart', { label: 'View cart', to: '/cart' });
+    toast(`Added to cart from ${product.shop.name}`, { label: 'View cart', to: '/cart' });
     return true;
-  }, [vehicle, update, toast]);
+  }, [vehicle, update, toast, bestOffer]);
 
   const lineOf = useCallback((line) => {
     const product = productById.get(line.id);
     const price = product ? priceFor(product, line.vehicle) : { state: 'gone' };
-    return { ...line, product, price, total: price.amount ? price.amount * line.qty : null };
+    return { ...line, product, price, total: price.amount && product.price ? price.amount * line.qty : null };
   }, [productById]);
 
-  // ---- Addresses. The first one is the default, and there is always exactly one default. ----
-  const setAddresses = useCallback((change) => flushSync(() => update((d) => { const list = change(d.addresses), main = list.find((a) => a.isDefault) || list[0]; return { addresses: list.map((a) => ({ ...a, isDefault: a === main })) }; })), [update]);
-  const saveAddress = useCallback(async (id, a) => { const saved = { ...a, id: id || db.newId('addr'), line: [a.house, a.street, a.area].filter(Boolean).join(', ') || a.line }; setAddresses((l) => { const rest = saved.isDefault ? l.map((x) => ({ ...x, isDefault: false })) : l; return id ? rest.map((x) => (x.id === id ? { ...x, ...saved } : x)) : [saved, ...rest]; }); return saved; }, [setAddresses]);
+  // ---- Addresses. The first one is the default, and there is always exactly one default. One that was not to be saved (`once`) is kept only for the order being made. ----
+  const setAddresses = useCallback((change) => flushSync(() => update((d) => { const list = change(d.addresses), own = list.filter((a) => !a.once), main = own.find((a) => a.isDefault) || own[0]; return { addresses: list.map((a) => ({ ...a, isDefault: a === main })) }; })), [update]);
+  const saveAddress = useCallback(async (id, a) => { const saved = { ...a, id: id || db.newId('addr'), line: [a.house, a.street, a.area].filter(Boolean).join(', ') || a.line }; setAddresses((l) => { const rest = saved.isDefault ? l.map((x) => ({ ...x, isDefault: false })) : l; return id ? rest.map((x) => (x.id === id ? { ...x, ...saved } : x)) : [saved, ...rest.filter((x) => !saved.once || !x.once)]; }); return saved; }, [setAddresses]);
   const dropAddress = useCallback(async (id) => setAddresses((l) => l.filter((x) => x.id !== id)), [setAddresses]);
 
   // Cancelling puts seller stock back. Demo orders never change the real stock kept online.
   const cancelOrder = useCallback(async (order) => {
+    if ((await db.get('orders', order.id))?.status === 'Cancelled') return; // cancelled elsewhere already, so the stock is not counted twice
     await put('orders', moved(order, 'Cancelled'));
     if (!online) for (const l of order.lines) {
       const item = shared.products.find((p) => p.id === l.productId);
@@ -214,6 +227,7 @@ export function StoreProvider({ children }) {
     try { localStorage.removeItem('sparefixer:user:' + id); } catch { /* storage is blocked */ }
   }, [web, ask, reload]);
   const signOut = useCallback(() => {
+    db.forget();
     db.save('session', GUEST); setSession({ id: GUEST, data: loadUser(GUEST) });
     if (db.server.me) { setWeb((w) => ({ ...w, me: null, accounts: null })); api('POST', 'logout').catch((e) => toast(e.message)).finally(() => reload(true)); }
   }, [toast, reload]);
@@ -224,7 +238,7 @@ export function StoreProvider({ children }) {
   const now = useRef(null), server = useCallback((method, path, body) => answer(() => now.current, method, path, body), []);
   const value = {
     ready, catalogue, ...shared, products, published, productById, shopById, visibleShops, edits, put, drop, notify,
-    accounts: known, account, accountId, online, setup: !!web?.setup, sms: !!web?.sms, real: !!me && accountId === me.id, byCode: !!me?.byCode, refresh: reload, login, saveAccount, data, vehicle, update, ...actions, addToCart, lineOf, cancelOrder, moveOrder,
+    accounts: known, account, accountId, online, setup: !!web?.setup, sms: !!web?.sms, real: !!me && accountId === me.id, byCode: !!me?.byCode, refresh: reload, login, saveAccount, data, vehicle, update, ...actions, addToCart, bestOffer, offersFor, lineOf, cancelOrder, moveOrder,
     signIn, register, signOut, editAccount, removeAccount, place, setPlace, settings, setSettings, theme, setTheme, toast, toasts, dialog, setDialog,
     server, site: SITE, saveAddress, dropAddress, loadMe: NOTHING,
   };

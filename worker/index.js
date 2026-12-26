@@ -1,7 +1,7 @@
 // The Sparefixer server: accounts, shops, products, photos and the admin's edits.
 // Cloudflare runs it for /api/... and keeps its data in one small SQLite database (a Durable Object).
 import { DurableObject } from 'cloudflare:workers';
-import { checkPassword, clean, cleanAccount, isId, mobile, Refused, visible } from './rules.js';
+import { checkPassword, clean, cleanAccount, cleanAge, isId, mobile, Refused, visible } from './rules.js';
 import { SETUP } from './setup.js';
 
 export default {
@@ -106,7 +106,9 @@ export class SiteData extends DurableObject {
     if (go === 'PUT me') {
       // A customer's number is how they sign in, so only the name can change.
       const f = cleanAccount({ ...me, name: body.name, phone: body.phone, ...(me.role === 'customer' && { phone: me.phone, email: 'x@x.in', role: 'seller' }) }, me);
-      this.freePhone(f.phone, me); this.sql.exec('UPDATE accounts SET name = ?, phone = ? WHERE id = ?', f.name, f.phone, me.id); return reply({});
+      this.freePhone(f.phone, me); this.sql.exec('UPDATE accounts SET name = ?, phone = ? WHERE id = ?', f.name, f.phone, me.id);
+      if (me.role === 'customer') { const old = this.read('profiles', me.id); this.write('profiles', { id: me.id, age: body.age === undefined ? old?.age ?? null : cleanAge(body.age), profiled: body.profiled === true || !!old?.profiled }); }
+      return reply({});
     }
     if (area === 'records') return request.method === 'PUT' ? this.save(a1, a2, body, me) : request.method === 'DELETE' ? this.remove(a1, a2, me) : reply({ error: 'Not found' }, 404);
     if (area === 'accounts') { admin(); return this.accounts(request.method, a1, body, me); }
@@ -116,7 +118,7 @@ export class SiteData extends DurableObject {
   // shortcut: sends every shop and product to every visitor, fetch them page by page once there are a few thousand
   async data(me) {
     const key = await this.setupKey(), boss = me?.role === 'admin', seen = visible({ shops: this.list('shops'), products: this.list('products') }, me);
-    return reply({ app: 'sparefixer', me: me && { ...PUBLIC(me), byCode: !!this.one('SELECT id FROM codes WHERE id = ? AND until > ?', 'password ' + me.session, Date.now()) }, setup: this.one("SELECT v FROM meta WHERE k = 'setup'")?.v !== key, sms: !!this.env.SMS_KEY, ...seen, overrides: this.list('overrides'), settings: this.read('settings', 'site') || null, ...(boss && { reports: this.list('reports'), accounts: this.all('SELECT * FROM accounts ORDER BY at').map(PUBLIC) }) });
+    return reply({ app: 'sparefixer', me: me && { ...this.read('profiles', me.id), ...PUBLIC(me), byCode: !!this.one('SELECT id FROM codes WHERE id = ? AND until > ?', 'password ' + me.session, Date.now()) }, setup: this.one("SELECT v FROM meta WHERE k = 'setup'")?.v !== key, sms: !!this.env.SMS_KEY, ...seen, overrides: this.list('overrides'), settings: this.read('settings', 'site') || null, ...(boss && { reports: this.list('reports'), accounts: this.all('SELECT * FROM accounts ORDER BY at').map(PUBLIC) }) });
   }
 
   // ---- Accounts ----
@@ -192,7 +194,7 @@ export class SiteData extends DurableObject {
       if (id === me.id) throw new Refused('You cannot delete your own account');
       // Its shops stay, and move to the admin.
       for (const s of ['shops', 'products']) for (const x of this.list(s)) if (x.sellerId === id) this.write(s, { ...x, sellerId: me.id });
-      this.sql.exec('DELETE FROM sessions WHERE account = ?', id); this.sql.exec('DELETE FROM accounts WHERE id = ?', id); this.note(me.name, `deleted the account of ${old.name}`); return reply({});
+      this.sql.exec('DELETE FROM sessions WHERE account = ?', id); this.sql.exec('DELETE FROM accounts WHERE id = ?', id); this.sql.exec("DELETE FROM records WHERE store = 'profiles' AND id = ?", id); this.note(me.name, `deleted the account of ${old.name}`); return reply({});
     }
     if (method !== 'POST' && !(method === 'PUT' && old)) return reply({ error: 'Not found' }, 404);
     if (old?.role === 'customer') throw new Refused('Customers change their own details');

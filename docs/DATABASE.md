@@ -26,6 +26,8 @@ erDiagram
     timestamp created_at
     timestamp updated_at
     timestamp deleted_at
+    int age
+    timestamp profiled_at
   }
   roles {
     text id PK
@@ -61,6 +63,9 @@ erDiagram
     text area
     text country
     text kind
+    text instructions
+    jsonb details
+    boolean one_time
   }
   push_tokens {
     text token PK

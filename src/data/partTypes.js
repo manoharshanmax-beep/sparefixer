@@ -210,12 +210,15 @@ export const partType = (id) => byId.get(id);
 export const partTypeByName = (name) => byName.get(SAME[name] || name);
 export const FUEL_NOTE = { d: 'Diesel only', p: 'Petrol only' };
 
-// Is this kind of part used on this kind of vehicle? `ev` is true, false or undefined when not known.
-export function applies(t, type, { ev, fuel } = {}) {
-  if (t.types !== '*' && !t.types.includes(LETTERS[type])) return false;
+// Could a vehicle with this fuel and gearbox have this kind of part? `ev` is true, false or undefined when not known.
+export function suits(t, { ev, fuel, trans } = {}) {
   if (t.fuel === 'e') return !!ev;
   if (t.fuel && ev) return false;
+  if (t.cat === 'clutch' && /^\d?(AT|CVT|IVT|DCT|DSG)$/.test(trans)) return false; // no clutch pedal, so no clutch plate to buy
+  if (t.name === 'CVT belts' && /^\d?(MT|AMT|AGS|AT|DCT|DSG)$/.test(trans)) return false;
   if (fuel === 'Diesel') return t.fuel !== 'p';
   if (fuel) return t.fuel !== 'd';
   return true;
 }
+// Is this kind of part used on this kind of vehicle?
+export const applies = (t, type, v) => (t.types === '*' || t.types.includes(LETTERS[type])) && suits(t, v);
