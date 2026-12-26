@@ -105,7 +105,8 @@ Run in Chrome on the finished build at 390 (phone), 768 (tablet) and 1366 (lapto
 
 - No real phone, no iPhone or Safari. GPS was played by the browser.
 - No real SMS and no real payment. No refund is shown unless Razorpay confirmed it.
-- OpenStreetMap’s free address service allows about one question a second for the whole site. With many visitors set `VITE_GEOCODER_URL`, see `.env.example`.
+- **The address service on the live site still has to be tried from a real phone.** After publishing, OpenStreetMap refused the test browser (error 629), also when it was opened without Sparefixer. It had answered the same browser that morning. The site then used its saved town list, as planned. When the service does not answer, the pin is still saved and the customer types the address.
+- That service is free and allows only light use, about one question a second for the whole site. With more visitors set `VITE_GEOCODER_URL`, see `.env.example`.
 - Quote and stock questions wait in Admin, Reports. Nobody gets a message about them, so look there.
 - Swift petrol from 2023 on stays “needs checking”: the maker’s list by version ends in 2022.
 
