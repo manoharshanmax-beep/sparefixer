@@ -14,7 +14,7 @@ function Mark({ text, query }) {
 }
 
 export default function Search({ initial = '' }) {
-  const { published, visibleShops, data, searched, update, vehicle } = useStore();
+  const { listed: published, visibleShops, data, searched, update, vehicle } = useStore();
   const [text, setText] = useState(initial);
   const [settled, setSettled] = useState(''); // text after typing pauses
   const [open, setOpen] = useState(false);

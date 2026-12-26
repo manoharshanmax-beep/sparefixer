@@ -27,7 +27,9 @@
 | Nobody could ask a shop for a visit | “Request a visit” was hidden on sparefixer.com, because requests were only kept in the visitor’s browser | The button is there, and the request reaches the shop’s own account | Browser, `npm test` |
 | Carts of visitors from the version before | Accounts were in the browser, now they are on the server | The cart, vehicle and addresses stay, and move to the account at the next sign-in | Browser |
 
-## What a part shows now
+## What a part showed on 26 December
+
+Changed a day later, see [REPORT-VEHICLE-AND-BUYING.md](REPORT-VEHICLE-AND-BUYING.md).
 
 | State | Buttons |
 |---|---|

@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LoaderCircle, Trash2 } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
-import { inr, productPath } from '../services/catalogue.js';
-import { lacks, lineProblem, plain, stockText, vehicleName } from '../services/fitment.js';
+import { inr, productPath, samePart } from '../services/catalogue.js';
+import { lineProblem, plain, stockText, vehicleName } from '../services/fitment.js';
 import { plural } from '../services/text.js';
 import { categoryOf } from '../data/categories.js';
 import { partTypeByName } from '../data/partTypes.js';
-import BuyButtons, { useBuy, useCheckout } from '../components/BuyButtons.jsx';
+import BuyButtons, { insteadOf, useBuy, useCheckout } from '../components/BuyButtons.jsx';
 import ProductCard, { Fit, Price } from '../components/ProductCard.jsx';
 import { Next, QuoteTotals, Totals } from '../components/Totals.jsx';
 import { Empty, Loading, Note, Plate, ProductPhoto, Qty, useSeo } from '../components/ui.jsx';
@@ -57,7 +57,7 @@ export function Line({ line, children }) {
 }
 const SKIP = 'sparefixer:skip'; // the lines someone unticked, for this tab
 export function Cart() {
-  const { data, lineOf, setQty, dropLine, saveForLater, backToCart, settings, catalogue, ready, live, online, site, account, server, toggle, toast, pickVehicle, vehicle } = useStore(), checkout = useCheckout(), buy = useBuy();
+  const s = useStore(), { data, lineOf, setQty, dropLine, saveForLater, backToCart, settings, catalogue, ready, live, online, site, account, server, toggle, toast, pickVehicle, vehicle, addToCart } = s, checkout = useCheckout(), buy = useBuy();
   const [skip, setSkipState] = useState(() => { try { return JSON.parse(sessionStorage.getItem(SKIP)) || []; } catch { return []; } }), [typed, setTyped] = useState(''), [coupon, setCoupon] = useState(''), [quote, setQuote] = useState(null), [going, setGoing] = useState(false), asked = useRef(0);
   const setSkip = (l) => { setSkipState(l); sessionStorage.setItem(SKIP, JSON.stringify(l)); };
   useSeo('Cart', '', { index: false });
@@ -73,9 +73,10 @@ export function Cart() {
   const wish = (l) => { if (!data.wishlist.includes(l.id)) toggle('wishlist', l.id); dropLine(l.key); toast('Moved to wishlist', { label: 'Wishlist', to: '/wishlist' }); };
   const sum = chosen.reduce((n, l) => n + (l.total || 0), 0), total = quote ? rupee(quote.total) : inr(sum + (+settings.deliveryFee || 0));
   // What can be done about a part that cannot be ordered. Nothing is taken out or swapped by itself.
-  const fix = (l) => { const gone = l.vehicle && !garage.includes(l.vehicle.id), p = l.product, type = p && partTypeByName(p.sub); return <Note kind="warn"><b>{why.get(l.key)}.</b> It stays in your cart but cannot be ordered.<span className="row-s" style={{ gap: 14, marginTop: 6, flexWrap: 'wrap' }}>
+  const fix = (l) => { const gone = l.vehicle && !garage.includes(l.vehicle.id), p = l.product, type = p && partTypeByName(p.sub), other = p && !gone && l.price.state !== 'unlisted' && insteadOf(s, p, l.vehicle)[0]; return <Note kind="warn"><b>{why.get(l.key)}.</b> It stays in your cart but cannot be ordered.<span className="row-s" style={{ gap: 14, marginTop: 6, flexWrap: 'wrap' }}>
     {gone && <button className="link small" onClick={() => { const was = vehicle; pickVehicle(l.vehicle); if (was) pickVehicle(was); }}>Add the {l.vehicle.model} back</button>}
-    {p && !gone && l.price.state !== 'unlisted' && !(p.price > 0 && p.stock > 0) && <button className="link small" onClick={() => buy(lacks([p]) === 'price' ? 'quote' : lacks([p]), p, l.qty, l.vehicle)}>{{ stock: 'Check availability', back: 'Notify me' }[lacks([p])] || 'Request price'}</button>}
+    {other && <button className="link small" onClick={() => { if (addToCart(other, l.qty, l.vehicle)) dropLine(l.key); }}>{samePart(other, p) ? `Buy it from ${other.shop.name}` : `Take the ${other.brand} one`} for {inr(other.price)}</button>}
+    {p && !gone && l.price.state !== 'unlisted' && !(p.price > 0 && p.stock > 0) && <button className="link small" onClick={() => buy('back', p, l.qty, l.vehicle)}>Notify me</button>}
     {p && type && <Link className="link small" to={`/part/${type.id}`}>Replace it</Link>}<button className="link small" onClick={() => dropLine(l.key)}>Remove</button></span></Note>; };
   return (
     <div className="wrap page stack-l"><h1>Cart</h1>

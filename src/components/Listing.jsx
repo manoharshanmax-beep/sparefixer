@@ -4,7 +4,8 @@ import { ChevronDown, SlidersHorizontal, X } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { CATEGORIES, categoryOf } from '../data/categories.js';
 import { typeOf } from '../data/types.js';
-import { fitFor, priceFor, sure, vehicleName } from '../services/fitment.js';
+import { canBuy, fitFor, priceFor, sure, vehicleName } from '../services/fitment.js';
+import { onePerPart } from '../services/catalogue.js';
 import { metres } from '../services/location.js';
 import { plural } from '../services/text.js';
 import ProductCard, { asSold } from './ProductCard.jsx';
@@ -22,12 +23,13 @@ export const mixed = (list) => { const seen = {}; return list.map((p) => [seen[p
 
 // “3 verified, 37 to check”: a part that still has to be checked is never counted as one that fits.
 export const fitTally = (list, v) => { const ok = list.filter((p) => sure(fitFor(p, v).state)).length, check = list.length - ok; return [ok && `${plural(ok, 'verified part number')}`, check && `${plural(check, 'number')} to check`].filter(Boolean).join(', '); };
-// Verified fits first. Parts that still have to be checked, or that do not fit, come under their own heading, so nobody takes them for a sure fit.
+// What can be bought now comes first. Then verified fits, and parts that still have to be checked, or that do not fit, under their own heading, so nobody takes them for a sure fit.
 export function Cards({ list, vehicle: v, model, className = 'grid' }) {
-  const state = (p) => fitFor(p, v).state, at = v?.model, group = [
-    [list.filter((p) => !v || sure(state(p))), v && 'Verified fit', `The maker names your version of the ${at}, or the part fits every vehicle.`],
-    [list.filter((p) => v && state(p) === 'maybe'), 'Check before you buy', v?.year ? `The maker lists these for the ${at}, but not for your exact version. Match the part number with your old part. They are not guaranteed to fit.` : `The makers list these for the ${at}. Choose the year and engine, then match the part number with your old part.`],
-    [list.filter((p) => v && state(p) === 'no'), `Not compatible with your ${at}`, 'These are for other vehicles.'],
+  const state = (p) => fitFor(p, v).state, at = v?.model, now = new Set(list.filter((p) => canBuy(p) && (!v || state(p) !== 'no'))), rest = list.filter((p) => !now.has(p)), group = [
+    [[...now], now.size < list.length && 'Ready to buy', 'In stock at a shop, with the shop’s own price.'],
+    [rest.filter((p) => !v || sure(state(p))), v ? 'Verified fit' : now.size > 0 && 'Not sold here yet', !v ? 'We know these parts, but no shop has them on Sparefixer right now.' : `The maker names your version of the ${at}, or the part fits every vehicle.`],
+    [rest.filter((p) => v && state(p) === 'maybe'), 'Check before you buy', v?.year ? `The maker lists these for the ${at}, but not for your exact version. Match the part number with your old part. They are not guaranteed to fit.` : `The makers list these for the ${at}. Choose the year and engine, then match the part number with your old part.`],
+    [rest.filter((p) => v && state(p) === 'no'), `Not compatible with your ${at}`, 'These are for other vehicles.'],
   ].filter(([l]) => l.length);
   return <div className="stack">{group.map(([l, title, text]) => <section key={title || 'fit'} className="stack-s">{title && <div style={{ marginBottom: 4 }}><h3>{title}</h3><p className="small soft measure">{text}</p></div>}<div className={className}>{l.map((p) => <ProductCard key={p.id} product={p} model={model} />)}</div></section>)}</div>;
 }
@@ -60,14 +62,15 @@ export default function Listing({ products, empty, fixed = {}, sortDefault = '' 
     stars: (p) => !q.get('stars') || rating(reviews, p.id) >= +q.get('stars'),
     price: (p) => { const lo = +q.get('min'), hi = +q.get('max'); if (!lo && !hi) return true; const a = amount(p); return a && (!lo || a >= lo) && (!hi || a <= hi); },
   };
-  const without = (skip) => products.filter((p) => Object.entries(tests).every(([k, t]) => k === skip || t(p)));
+  // A part that several shops sell is one entry, except when shops themselves are counted.
+  const without = (skip) => { const l = products.filter((p) => Object.entries(tests).every(([k, t]) => k === skip || t(p))); return skip === 'shop' ? l : onePerPart(l, vehicle); };
   const list = useMemo(() => {
     const out = without();
     const sort = q.get('sort') ?? sortDefault;
     const by = { low: (p) => amount(p) ?? Infinity, high: (p) => -(amount(p) ?? -1), new: (p) => -(p.at || 0), near: far, rated: (p) => -rating(reviews, p.id) }[sort];
     if (by) return [...out].sort((a, b) => by(a) - by(b));
-    if (vehicle) { const rank = { yes: 0, any: 0, maybe: 1, no: 2 }; return (fixed.keepOrder ? [...out] : mixed(out)).sort((a, b) => rank[fitFor(a, vehicle).state] - rank[fitFor(b, vehicle).state]); }
-    return q.get('q') || fixed.keepOrder ? out : mixed(out);
+    const rank = (p) => { const fit = vehicle ? { yes: 0, any: 0, maybe: 1, no: 5 }[fitFor(p, vehicle).state] : 0; return fit + (canBuy(p) || fit > 1 ? 0 : 2); };
+    return (q.get('q') || fixed.keepOrder ? [...out] : mixed(out)).sort((a, b) => rank(a) - rank(b));
   }, [products, q, vehicle, place, reviews]); // eslint-disable-line
 
   if (catalogue.error) return <LoadError retry={catalogue.retry} />;

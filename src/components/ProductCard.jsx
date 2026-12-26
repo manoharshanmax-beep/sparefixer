@@ -2,8 +2,9 @@ import { Link } from 'react-router-dom';
 import { CircleAlert, CircleCheck, CircleX, GitCompareArrows, Heart, LockKeyhole } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { inr, productPath } from '../services/catalogue.js';
-import { fitFor, priceFor, stockText, vehicleName } from '../services/fitment.js';
-import BuyButtons from './BuyButtons.jsx';
+import { canBuy, fitFor, priceFor, stockText, vehicleName } from '../services/fitment.js';
+import BuyButtons, { insteadOf } from './BuyButtons.jsx';
+import { plural } from '../services/text.js';
 import { ProductPhoto } from './ui.jsx';
 
 // `model` is the model whose page the card is on, so it is the one named first.
@@ -46,11 +47,13 @@ export function useCompare() {
   return (id) => { const r = toggle('compare', id, 4); toast(r === 'full' ? 'You can compare four parts at a time. Remove one first.' : r === 'added' ? 'Added to compare' : 'Removed from compare', r === 'removed' ? null : { label: 'Compare', to: '/compare' }); };
 }
 
+// How long delivery takes: what the shop says, or else what the admin set for the whole site. Nothing is guessed.
+export const daysFor = (shop, settings) => shop?.deliveryDays ?? (+settings.deliveryDays || null);
 export default function ProductCard({ product: p, model }) {
-  const { vehicle, data, toggle, toast, bestOffer } = useStore(), offer = bestOffer?.(p);
+  const s = useStore(), { vehicle, data, toggle, toast, bestOffer } = s, offer = bestOffer?.(p), at = offer?.shop, days = offer && canBuy(offer) && at?.delivers !== false && daysFor(at, s.settings);
   const compare = useCompare();
   const saved = data.wishlist.includes(p.id), comparing = data.compare.includes(p.id);
-  const price = priceFor(p, vehicle), to = productPath(p);
+  const price = priceFor(p, vehicle), to = productPath(p), other = price.state !== 'unlisted' && !(offer && canBuy(offer)) && insteadOf(s, p, vehicle)[0];
   return (
     <article className="card">
       <div className="card-tools">
@@ -62,7 +65,9 @@ export default function ProductCard({ product: p, model }) {
       <Fit product={p} vehicle={vehicle} model={model} />
       <div className="buy"><Price product={p} vehicle={vehicle} /></div>
       {!p.shop && offer && <p className="small soft">{price.state !== 'locked' && price.state !== 'unlisted' && `${inr(offer.price)} `}at {offer.shop.name}, {offer.shop.city}</p>}
-      {p.shop && <p className="small soft">{stockText(p)} at {p.shop.name}, {p.shop.city}</p>}
+      {p.shop && <p className="small soft">{stockText(p)} at {p.shop.name}, {p.shop.city}</p>}{days > 0 && <p className="small soft">Delivery in about {plural(days, 'day')}</p>}
+      {!offer && !['unavailable', 'unlisted'].includes(price.state) && <p className="small soft">No shop sells it yet</p>}
+      {other && <Link className="link small" to={productPath(other)}>In stock instead: {other.brand}{vehicle && `, ${inr(other.price)}`}</Link>}
       <div className="card-buy"><BuyButtons product={p} /></div>
     </article>
   );

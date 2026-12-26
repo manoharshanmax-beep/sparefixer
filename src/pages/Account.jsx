@@ -20,7 +20,7 @@ export function Login() {
 
 export function AccountLayout() {
   const { account, signOut } = useStore(), nav = useNavigate();
-  const links = [['/account', User, 'Profile'], ['/account/orders', Package, 'My orders'], ['/account/vehicles', Car, 'My vehicles'], ['/account/addresses', MapPin, 'Saved addresses'], ['/account/shops', Shop, 'Saved shops'], ['/wishlist', Heart, 'Wishlist'], ['/notifications', Bell, 'Notifications']];
+  const links = [['/account', User, 'Profile'], ['/account/orders', Package, 'My orders'], ['/account/vehicles', Car, 'My garage'], ['/account/addresses', MapPin, 'Saved addresses'], ['/account/shops', Shop, 'Saved shops'], ['/wishlist', Heart, 'Wishlist'], ['/notifications', Bell, 'Notifications']];
   return <div className="wrap page"><div className="dash"><nav className="dash-nav" aria-label="Account">{links.map(([to, I, label]) => <NavLink key={to} to={to} end>{<I size={17} />}{label}</NavLink>)}{account && <button onClick={() => { signOut(); nav('/'); }}>Sign out</button>}</nav><Outlet /></div></div>;
 }
 export function NeedAccount({ children }) {
@@ -41,8 +41,8 @@ function ProfileForm() {
 }
 export function Vehicles() {
   const { data, setDialog } = useStore();
-  useSeo('My vehicles', '', { index: false });
-  return <div className="stack"><div className="between"><h1>My vehicles</h1><Link className="btn" to="/vehicle?new=1">Add a vehicle</Link></div>
+  useSeo('My garage', '', { index: false });
+  return <div className="stack"><div className="between"><h1>My garage</h1><Link className="btn" to="/vehicle?new=1">Add a vehicle</Link></div>
     {data.vehicles.length ? <><Garage /><p className="small soft measure">Pages show parts for the vehicle in use. The default vehicle is chosen when you sign in.</p></>
       : <Empty title="No vehicles saved" action="Add your vehicle" onClick={() => setDialog({ name: 'vehicle' })}>Save your car, bike or truck once and every page will show what fits it.</Empty>}</div>;
 }

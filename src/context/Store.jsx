@@ -5,7 +5,7 @@
 import { flushSync } from 'react-dom';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import * as db from '../services/storage.js';
-import { loadParts, partKey, typeItem, useData } from '../services/catalogue.js';
+import { loadParts, onePerPart, partKey, typeItem, useData } from '../services/catalogue.js';
 import { categoryOf, subOf } from '../data/categories.js';
 import { PART_TYPES, partTypeByName } from '../data/partTypes.js';
 import { canBuy, fitFor, lacks, vehicleName } from '../services/fitment.js';
@@ -134,7 +134,8 @@ export function StoreProvider({ children }) {
   const edits = useMemo(() => new Map(shared.overrides.map((o) => [o.id, o])), [shared.overrides]);
   const products = useMemo(() => {
     const base = (catalogue.data || []).map((p) => { const e = edits.get('part:' + p.id); return e ? { ...p, ...e.fields, hidden: e.hidden } : p; });
-    const mine = shared.products.map((p) => { const sub = p.sub || subOf(p); return { ...p, sub, pic: partTypeByName(sub)?.pic, shop: shopById.get(p.shopId) }; });
+    const byKey = new Map(base.map((p) => [partKey(p), p])); // a shop's part shows the maker's own photo too
+    const mine = shared.products.map((p) => { const sub = p.sub || subOf(p), maker = byKey.get(partKey(p)); return { ...p, sub, pic: partTypeByName(sub)?.pic, img: maker?.img, drawing: maker?.drawing, shop: shopById.get(p.shopId) }; });
     return [...mine, ...base];
   }, [catalogue.data, edits, shared.products, shopById]);
   // Published = has a picture, is not hidden by an admin, and its shop is visible.
@@ -143,6 +144,7 @@ export function StoreProvider({ children }) {
   const visibleShops = useMemo(() => shared.shops.filter((s) => !s.hidden), [shared.shops]);
 
   const vehicle = data.vehicles.find((v) => v.id === data.vehicleId) || null;
+  const listed = useMemo(() => onePerPart(published, vehicle), [published, vehicle]); // every part once, for the pages that show parts
 
   const actions = useMemo(() => ({
     pickVehicle(v) {
@@ -251,7 +253,7 @@ export function StoreProvider({ children }) {
   const loadMe = useCallback(() => (db.server.on ? reload(true) : Promise.resolve()), [reload]);
   const site = useMemo(() => (web ? { cod: true, online: !!web.pay, paymentTest: web.pay === 'test', ordersOpen: !!settings.open } : SITE), [web, settings.open]);
   const value = {
-    ready, catalogue, ...shared, products, published, productById, shopById, visibleShops, edits, put, drop, notify,
+    ready, catalogue, ...shared, products, published, listed, productById, shopById, visibleShops, edits, put, drop, notify,
     accounts: known, account, accountId, online, setup: !!web?.setup, sms: !!web?.sms, real: !!me && accountId === me.id, byCode: !!me?.byCode, refresh: reload, login, saveAccount, data, vehicle, update, ...actions, addToCart, bestOffer, offersFor, everyOffer, lineOf, moveOrder,
     signIn, register, signOut, editAccount, removeAccount, place, setPlace, settings, setSettings, theme, setTheme, toast, toasts, dialog, setDialog,
     server, site, saveAddress, dropAddress, loadMe,

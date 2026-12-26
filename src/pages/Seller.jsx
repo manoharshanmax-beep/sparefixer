@@ -74,45 +74,63 @@ export function MyShops() {
 
 const COLUMNS = ['name', 'brand', 'partNo', 'oem', 'cat', 'kind', 'price', 'mrp', 'stock', 'warranty', 'about', 'fits'];
 const toRow = (p) => ({ ...p, price: p.price ?? '', mrp: p.mrp ?? '', stock: p.stock ?? '', fits: p.universal ? 'universal' : p.rules.map((r) => `${r.k}|${r.y0 || ''}-${r.y1 || ''}`).join('; ') });
-export function fromRow(r, vehicles) {
+// A row with only a part number, a price and a stock count (the price list) takes everything else from the catalogue. An empty price or stock stays as it was.
+export function fromRow(r, vehicles, catalogue = []) {
   const bad = (m) => { throw Error(m); };
+  const num = (v, whole) => { if (v === '' || v == null) return null; const n = Number(String(v).replace(/[₹,\s]/g, '')); if (!(whole ? Number.isInteger(n) && n >= 0 : n > 0)) bad(`"${v}" is not a valid number`); return n; };
+  const known = !r.cat && r.partNo && catalogue.find((p) => normPart(p.partNo) === normPart(r.partNo) && (!r.brand || normPart(p.brand) === normPart(r.brand)));
+  if (known) { const price = num(r.price), stock = num(r.stock, true); return { ...fromCatalogue(known), ...(price != null && { price }), ...(stock != null && { stock }) }; }
+  if (!r.cat && r.partNo && catalogue.length) bad(`${r.partNo} is not in our catalogue. Add it with “Add one not in the catalogue”`);
   for (const k of ['name', 'brand', 'partNo', 'cat', 'fits']) if (!String(r[k] || '').trim()) bad(`${k} is missing`);
   if (!categoryOf(r.cat)) bad(`"${r.cat}" is not a category id`);
-  const num = (v, whole) => { if (v === '' || v == null) return null; const n = Number(v); if (!(whole ? Number.isInteger(n) && n >= 0 : n > 0)) bad(`"${v}" is not a valid number`); return n; };
   const universal = /^universal$/i.test(String(r.fits).trim());
   const rules = universal ? [] : String(r.fits).split(';').map((x) => { const [type, make, model, years = ''] = x.trim().split('|'); if (!vehicles[type]?.[make]?.some((m) => m.m === model)) bad(`"${x.trim()}" is not a vehicle we know`); const [y0, y1] = years.split('-').map(Number); return { k: `${type}|${make}|${model}`, ...(y0 && { y0 }), ...(y1 && { y1 }), d: `Listed by the seller for ${model}` }; });
   return { name: String(r.name).trim(), brand: String(r.brand).trim(), partNo: String(r.partNo).trim().replace(/^'/, ''), oem: r.oem || '', cat: r.cat, kind: r.kind === 'OEM' ? 'OEM' : 'Aftermarket', price: num(r.price), mrp: num(r.mrp), stock: num(r.stock, true), warranty: r.warranty || '', about: r.about || '', universal, rules };
 }
-export function SellerProducts() {
-  const { own, shop } = useSeller(), { put, drop, toast, loadMine } = useStore();
-  const [ask, setAsk] = useState(null), [report, setReport] = useState(null), [q, setQ] = useState('');
-  useSeo('My products', '', { index: false });
-  if (!shop) return <NeedShop />;
+const fromCatalogue = ({ id, name, brand, partNo, cat, sub, kind, mrp, about, rules }) => ({ name, brand, partNo, cat, sub, kind, mrp: mrp ?? null, about, rules: rules.map(({ source, s, ...r }) => r), universal: false, from: id });
+// Reads a file of parts into the shop. Rows of the price list that were left empty are passed over.
+function useImport() {
+  const { own, shop } = useSeller(), { put, catalogue } = useStore(), [report, setReport] = useState(null), [busy, setBusy] = useState(false);
   const importFile = async (file) => {
-    if (!file) return;
+    if (!file || busy) return;
+    setBusy(true); setReport(null);
     const out = { ok: 0, bad: [] };
     try {
       if (file.size > 3e6) throw Error('Choose a file under 3 MB.');
       const text = await file.text(), vehicles = await loadVehicles();
       const rows = /\.json$/i.test(file.name) ? JSON.parse(text) : parseCsv(text);
       if (!Array.isArray(rows) || !rows.length) throw Error('The file has no product rows.');
-      for (const [i, r] of rows.entries()) { try { const p = fromRow(r, vehicles); const old = own.find((x) => normPart(x.partNo) === normPart(p.partNo) && normPart(x.brand) === normPart(p.brand)); const { shop: _, ...prev } = old || {}; await put('products', { photos: [], ...prev, ...p, id: old?.id || newId('sp'), sellerId: shop.sellerId, shopId: shop.id, at: old?.at || Date.now() }); out.ok++; } catch (e) { out.bad.push(`Row ${i + 2}: ${e.message}`); } }
+      for (const [i, r] of rows.entries()) { if (!r.cat && !r.price && !r.stock) continue; try { const p = fromRow(r, vehicles, catalogue.data || []); const old = own.find((x) => normPart(x.partNo) === normPart(p.partNo) && normPart(x.brand) === normPart(p.brand)); const { shop: _, ...prev } = old || {}, { price, stock } = p; await put('products', { photos: [], price: null, stock: null, ...prev, ...(old && p.from ? { from: p.from, ...(price && { price }), ...(stock != null && { stock }) } : p), id: old?.id || newId('sp'), sellerId: shop.sellerId, shopId: shop.id, at: old?.at || Date.now() }); out.ok++; } catch (e) { out.bad.push(`Row ${i + 2}: ${e.message}`); } }
     } catch (e) { out.bad.push(e instanceof SyntaxError ? 'That is not a valid JSON file.' : e.message); }
-    setReport(out);
+    setReport(out); setBusy(false);
   };
+  const pick = (label, look = 'line sm') => <label className={`btn ${look}`} style={{ cursor: 'pointer' }}>{busy ? 'Reading the file' : label}<input type="file" accept=".csv,.json" className="sr" disabled={busy} onChange={(e) => { importFile(e.target.files[0]); e.target.value = ''; }} /></label>;
+  return { pick, note: report && <Note kind={report.bad.length ? 'warn' : 'ok'}>{!report.ok && !report.bad.length ? 'No row had a price or a stock count yet.' : `${plural(report.ok, 'product')} imported.`} {report.bad.slice(0, 8).map((b) => <div key={b}>{b}</div>)}{report.bad.length > 8 && <div>And {report.bad.length - 8} more rows.</div>}</Note> };
+}
+export function SellerProducts() {
+  const { own, shop } = useSeller(), { drop, toast, loadMine } = useStore(), { pick, note } = useImport();
+  const [ask, setAsk] = useState(null), [q, setQ] = useState('');
+  useSeo('My products', '', { index: false });
+  if (!shop) return <NeedShop />;
   const list = own.filter((p) => !q || normPart(p.name + p.brand + p.partNo).includes(normPart(q)));
   return <div className="stack"><div className="between"><div><h1>Products</h1><p className="soft">{shop.name}</p></div><div className="row"><Link className="btn" to="/seller/products/quick">Add parts</Link><Link className="btn line" to="/seller/products/new">Add one not in the catalogue</Link></div></div>
-    <div className="row"><input className="input" type="search" style={{ maxWidth: 260 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a product" aria-label="Find a product" />{!LIVE && <label className="btn line sm" style={{ cursor: 'pointer' }}>Import CSV or JSON<input type="file" accept=".csv,.json" className="sr" onChange={(e) => { importFile(e.target.files[0]); e.target.value = ''; }} /></label>}<button className="btn line sm" onClick={() => download('sparefixer-products.csv', toCsv(COLUMNS, own.length ? own.map(toRow) : [{ name: 'Brake pad set', brand: 'Bosch', partNo: 'EXAMPLE-1', cat: 'brakes', kind: 'Aftermarket', fits: 'car|Maruti Suzuki|Swift|2018-2021' }]), 'text/csv')}>{own.length ? 'Export CSV' : 'Download CSV template'}</button>{own.length > 0 && <button className="btn line sm" onClick={() => download('sparefixer-products.json', JSON.stringify(own.map((p) => Object.fromEntries(COLUMNS.map((c) => [c, toRow(p)[c] ?? '']))), null, 2), 'application/json')}>Export JSON</button>}</div>
+    <div className="row"><input className="input" type="search" style={{ maxWidth: 260 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a product" aria-label="Find a product" />{!LIVE && pick('Import CSV or JSON')}<button className="btn line sm" onClick={() => download('sparefixer-products.csv', toCsv(COLUMNS, own.length ? own.map(toRow) : [{ name: 'Brake pad set', brand: 'Bosch', partNo: 'EXAMPLE-1', cat: 'brakes', kind: 'Aftermarket', fits: 'car|Maruti Suzuki|Swift|2018-2021' }]), 'text/csv')}>{own.length ? 'Export CSV' : 'Download CSV template'}</button>{own.length > 0 && <button className="btn line sm" onClick={() => download('sparefixer-products.json', JSON.stringify(own.map((p) => Object.fromEntries(COLUMNS.map((c) => [c, toRow(p)[c] ?? '']))), null, 2), 'application/json')}>Export JSON</button>}</div>
     {LIVE && <Suspense fallback={null}><ImportFile key={shop.id} path={`/seller/shops/${shop.id}/import`} done={loadMine} /></Suspense>}
-    {report && <Note kind={report.bad.length ? 'warn' : 'ok'}>{plural(report.ok, 'product')} imported. {report.bad.slice(0, 8).map((b) => <div key={b}>{b}</div>)}</Note>}
+    {note}
     {list.length ? <div className="sheet scroll-x" style={{ padding: 8 }}><table className="table"><thead><tr><th>Product</th><th>Part number</th><th>Price</th><th>Stock</th><th>Status</th><th><span className="sr">Actions</span></th></tr></thead><tbody>{list.map((p) => <tr key={p.id}><td><div className="row-s"><span className="photo" style={{ width: 44, height: 44, flex: 'none' }}><ProductPhoto product={p} /></span><span>{p.name}<br /><span className="small soft">{p.brand}</span></span></div></td><td className="code">{p.partNo}</td><td className="num">{p.price ? inr(p.price) : 'Not set'}</td><td>{stockText(p)}</td><td>{p.hidden ? <span className="tag bad">Hidden by admin</span> : <span className="tag ok">Published</span>}</td><td className="r"><div className="row-s"><Link className="link" to={`/seller/products/${p.id}`}>Edit</Link><button className="link" onClick={() => setAsk(p)}>Remove</button></div></td></tr>)}</tbody></table></div> : <Empty title={q ? 'No products match' : 'No products yet'} action={q ? undefined : 'Add parts'} to="/seller/products/quick">{q ? 'Try the part number.' : 'Parts you add appear on your shop page and in searches for the vehicles they fit.'}</Empty>}
     {ask && <Confirm title={`Remove ${ask.name}?`} text="It will disappear from your shop page and from search." action="Remove product" onClose={() => setAsk(null)} onYes={async () => { await drop('products', ask.id); toast('Product removed'); }} />}</div>;
 }
 const NeedShop = () => <Empty top title="Add your shop first" action="Add my shop" to="/seller/shops/new">Products belong to a shop, so customers know where to find them.</Empty>;
 
+// Every part number we hold, with this shop's own price and stock where it has one.
+function priceList(parts, own) {
+  const has = new Map(own.map((p) => [normPart(p.brand + p.partNo), p]));
+  download('sparefixer-price-list.csv', '\uFEFF' + toCsv(['partNo', 'brand', 'name', 'vehicles', 'price', 'stock'], parts.map((p) => { const mine = has.get(normPart(p.brand + p.partNo)); return { ...p, vehicles: [...new Set(p.rules.map((r) => r.k.split('|')[2]))].slice(0, 6).join(', '), price: mine?.price ?? '', stock: mine?.stock ?? '' }; })), 'text/csv');
+}
+
 // Pick parts from the catalogue and publish them one by one with a price and stock.
 export function QuickAdd() {
-  const { shop, own } = useSeller(), { catalogue } = useStore(), [params] = useSearchParams(), [q, setQ] = useState(params.get('find') || ''), [cat, setCat] = useState(''), [n, setN] = useState(12);
+  const { shop, own } = useSeller(), { catalogue } = useStore(), { pick, note } = useImport(), [params] = useSearchParams(), [q, setQ] = useState(params.get('find') || ''), [cat, setCat] = useState(''), [n, setN] = useState(12);
   useSeo('Add parts', '', { index: false });
   const has = new Set(own.map((p) => normPart(p.brand + p.partNo)));
   if (!shop) return <NeedShop />;
@@ -120,6 +138,7 @@ export function QuickAdd() {
   const list = (catalogue.data || []).filter((p) => (!cat || p.cat === cat) && (!words.length || words.every((w) => searchable(`${p.name} ${p.brand} ${p.partNo} ${p.rules.map((r) => r.k).join(' ')}`).includes(w) )));
   const cats = CATEGORIES.filter((c) => (catalogue.data || []).some((p) => p.cat === c.id));
   return <div className="stack"><div className="between"><div><h1>Add parts</h1><p className="soft">Set your price and stock, then publish. The part appears at {shop.name} straight away, and customers can buy it once it has both.</p></div><Link className="btn line" to={`/shops/${shop.slug}`}>See my shop page</Link></div>
+    {!LIVE && <div className="sheet stack-s"><h2 className="h3">Many parts? Fill in one list</h2><p className="soft measure">Download the price list, open it in Excel and type your price and stock next to the parts you have. Save it as CSV and upload it here. Empty rows are skipped.</p><div className="row"><button className="btn line sm" disabled={catalogue.loading} onClick={() => priceList(catalogue.data || [], own)}>Download price list</button>{pick('Upload filled list', 'sm')}</div>{note}</div>}
     <input className="input" type="search" value={q} onChange={(e) => { setQ(e.target.value); setN(12); }} placeholder="Swift brake pad, or a part number" aria-label="Search the catalogue" />
     <div className="chips slide" role="group" aria-label="Category"><button className="chip" aria-pressed={!cat} onClick={() => setCat('')}>All</button>{cats.map((c) => <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => { setCat(c.id); setN(12); }}>{c.name}</button>)}</div>
     {catalogue.loading ? <Loading /> : <div className="sheet rows" style={{ paddingBlock: 4 }}>{list.slice(0, n).map((p) => <QuickRow key={p.id} p={p} added={has.has(normPart(p.brand + p.partNo))} />)}{!list.length && <p className="soft" style={{ paddingBlock: 20 }}>No part number matches. Add it with the button below.</p>}</div>}
@@ -133,8 +152,7 @@ function QuickRow({ p, added }) {
     if (!(+price > 0 && +price < 1e7)) return setBad('Enter a price above zero');
     if (stock !== '' && !(Number.isInteger(+stock) && +stock >= 0 && +stock < 1e6)) return setBad('Stock must be a whole number');
     setBad('');
-    const { id, name, brand, partNo, cat, sub, kind, mrp, about, rules } = p;
-    try { await put('products', { id: newId('sp'), name, brand, partNo, cat, sub, kind, mrp: mrp ?? null, about, rules: rules.map(({ source, s, ...r }) => r), price: +price, stock: stock === '' ? null : +stock, photos: [], universal: false, sellerId: shop.sellerId, shopId: shop.id, at: Date.now(), from: id }); } catch (err) { return setBad(err.message); }
+    try { await put('products', { ...fromCatalogue(p), id: newId('sp'), price: +price, stock: stock === '' ? null : +stock, photos: [], sellerId: shop.sellerId, shopId: shop.id, at: Date.now() }); } catch (err) { return setBad(err.message); }
     toast(stock === '' ? `${p.name} is on your shop page. Add a stock count so customers can buy it.` : `${p.name} is on sale at your shop`, { label: 'See my shop', to: `/shops/${shop.slug}` });
   };
   return <form className="quick" onSubmit={add} noValidate><span className="tile-pic"><ProductPhoto product={p} /></span><div><b>{p.name}</b><p className="small soft">{p.brand} <span className="code">{p.partNo}</span></p><p className="small faint">For {models.slice(0, 3).join(', ')}{models.length > 3 && ` and ${models.length - 3} more`}</p>{bad && <p className="err" role="alert">{bad}</p>}</div>
@@ -157,7 +175,7 @@ function ProductForm({ product }) {
     { name: need('the product name'), brand: need('the maker'), partNo: need('the part number printed on the box'), price: priceOk, mrp: priceOk, stock: (v) => (v === '' || (Number.isInteger(+v) && +v >= 0 && +v < 1e6) ? '' : 'Enter a whole number, or leave it empty') });
   const v = form.values, code = normPart(find);
   const hits = code.length > 2 ? (catalogue.data || []).filter((p) => normPart(p.partNo).includes(code) || normPart(p.name).includes(code)).slice(0, 6) : [];
-  const fill = (p) => { form.setValues((s) => ({ ...s, name: p.name, brand: p.brand, partNo: p.partNo, cat: p.cat, sub: p.sub, kind: p.kind, mrp: s.mrp, about: p.about })); setRules(p.rules.map(({ source, s, ...r }) => r)); setFind(''); toast('Details filled in from the catalogue. Check them against your box.'); };
+  const fill = (p) => { form.setValues((s) => ({ ...s, name: p.name, brand: p.brand, partNo: p.partNo, cat: p.cat, sub: p.sub, kind: p.kind, mrp: s.mrp, about: p.about, from: p.id })); setRules(p.rules.map(({ source, s, ...r }) => r)); setFind(''); toast('Details filled in from the catalogue. Check them against your box.'); };
   const save = async (e) => {
     e.preventDefault();
     if (!form.check()) return;

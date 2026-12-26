@@ -23,6 +23,7 @@ No account is needed anywhere. The terminal shows the website's address and an a
 |---|---|
 | [docs/SETUP.md](docs/SETUP.md) | Running it on your computer, all commands |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Putting it online: Supabase, Render, DNS, Google, Razorpay, emails, backups, going back |
+| [docs/REPORT-VEHICLE-AND-BUYING.md](docs/REPORT-VEHICLE-AND-BUYING.md) | Vehicle chosen once, pages that sell first: every fault with its cause, repair and test, 27 December 2026 |
 | [docs/REPORT-LOGIN-AND-BUYING.md](docs/REPORT-LOGIN-AND-BUYING.md) | Sign-in codes and buying: every fault with its cause, repair and test, 26 December 2026 |
 | [docs/REPORT.md](docs/REPORT.md) | The changes of 26 December 2026: faults, repairs, pictures, tests, limits, going back |
 | [docs/TESTING.md](docs/TESTING.md) | What was tested, what was not, and known limits |
@@ -72,6 +73,8 @@ A part can be bought as soon as a shop has it with a **price and a stock count**
 
 1. Admin, Shops, **Add shop**. Your own shop is fine.
 2. Seller dashboard, **Add parts**: find the part, type your price and stock, press Publish. On a part's own page, “Sell this part” goes straight there. “Buy now” and “Add to cart” are on the part at once.
+   - **Many parts at once:** on the same page press **Download price list**. It has all 1,068 part numbers. Type your price and stock in Excel next to the parts you have, save as CSV, and press **Upload filled list**. Empty rows are skipped, wrong ones are named.
+   - Website settings, Delivery days: with a number there, every part shows a delivery estimate.
 3. Orders arrive in Admin, Orders, and in the shop's own Orders page. Press Confirm order and move it along. The customer sees every step.
 
 **Test or real.** Admin, Website settings has the switch “The shop is open for real orders”. While it is off, every page says “Test mode”. Orders are saved and stock goes down either way.

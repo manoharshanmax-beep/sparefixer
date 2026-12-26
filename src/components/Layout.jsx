@@ -29,7 +29,7 @@ function AccountMenu({ close }) {
   const nav = useNavigate();
   const unread = notices.filter((n) => n.to === account.id && !n.read).length;
   const items = account.role === 'admin' ? [['/admin', LayoutDashboard, 'Admin dashboard']]
-    : [...(isSeller(account) ? [['/seller', LayoutDashboard, 'Seller dashboard'], ['/seller/shops/new', Plus, 'Add my shop']] : []), ['/account', User, 'My account'], ['/account/orders', Package, 'My orders'], ...(LIVE ? [['/account/bookings', CalendarClock, 'Workshop bookings']] : []), ['/account/vehicles', Car, 'My vehicles'], ['/account/shops', Shop, 'Saved shops'], ...(account.roles?.includes('delivery_partner') ? [['/delivery', Bike, 'My deliveries']] : [])];
+    : [...(isSeller(account) ? [['/seller', LayoutDashboard, 'Seller dashboard'], ['/seller/shops/new', Plus, 'Add my shop']] : []), ['/account', User, 'My account'], ['/account/orders', Package, 'My orders'], ...(LIVE ? [['/account/bookings', CalendarClock, 'Workshop bookings']] : []), ['/account/vehicles', Car, 'My garage'], ['/account/shops', Shop, 'Saved shops'], ...(account.roles?.includes('delivery_partner') ? [['/delivery', Bike, 'My deliveries']] : [])];
   return (
     <div className="menu" onClick={close}>
       <p className="small soft" style={{ padding: '8px 10px' }}>{account.name}<br />{real ? ROLES[account.role] : 'Demo account'}</p><hr />
@@ -47,7 +47,7 @@ function Drawer({ close }) {
       <nav onClick={(e) => e.target.closest('a') && close()}>
         {NAV.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}<Link to="/service-centres">Service centres</Link>
         <h2>Your account</h2>
-        {account ? <Link to="/account">My account</Link> : <button onClick={() => { close(); setDialog({ name: 'login' }); }}>Sign in</button>}<Link to="/account/vehicles">My vehicles</Link><Link to="/wishlist">Wishlist</Link><Link to="/compare">Compare</Link><Link to="/account/orders">My orders</Link>
+        {account ? <Link to="/account">My account</Link> : <button onClick={() => { close(); setDialog({ name: 'login' }); }}>Sign in</button>}<Link to="/account/vehicles">My garage</Link><Link to="/wishlist">Wishlist</Link><Link to="/compare">Compare</Link><Link to="/account/orders">My orders</Link>
         <h2>Sparefixer</h2>
         <Link to={isSeller(account) ? '/seller' : '/sell'}>{isSeller(account) ? 'Seller dashboard' : 'Sell on Sparefixer'}</Link><Link to="/guides">Guides</Link><Link to="/help">Help centre</Link><Link to="/contact">Contact us</Link>
         <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}{theme === 'dark' ? 'Light theme' : 'Dark theme'}</button>
@@ -146,7 +146,7 @@ function VehicleDialog() {
   const [adding, setAdding] = useState(!data.vehicles.length);
   const done = (v) => { const then = dialog.then; setDialog(null); pickVehicle(v); if (then) then(v); else toast(`Showing parts for your ${vehicleName(v)}`, { label: 'See parts', to: '/parts' }); };
   return (
-    <Dialog className="wide" title={adding || !data.vehicles.length ? 'Select your vehicle' : 'Your vehicles'} onClose={() => setDialog(null)}>
+    <Dialog className="wide" title={adding || !data.vehicles.length ? 'Select your vehicle' : 'My garage'} onClose={() => setDialog(null)}>
       {adding || !data.vehicles.length ? <VehiclePicker onDone={done} /> : (
         <div className="stack"><Garage onUse={done} />
           <div className="row"><button className="btn line" onClick={() => setAdding(true)}><Plus size={18} />Add another vehicle</button>{vehicle && !dialog.then && <button className="btn quiet" onClick={() => { clearVehicle(); setDialog(null); toast('No vehicle selected. Parts for every vehicle are shown.'); }}>Browse without a vehicle</button>}</div>

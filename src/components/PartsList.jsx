@@ -4,7 +4,7 @@ import { CATEGORIES } from '../data/categories.js';
 import { applies, FUEL_NOTE, partTypeByName } from '../data/partTypes.js';
 import { plural, searchable } from '../services/text.js';
 import { useStore } from '../context/Store.jsx';
-import { fitFor, sure, vehicleName } from '../services/fitment.js';
+import { canBuy, fitFor, sure, vehicleName } from '../services/fitment.js';
 import { mixed } from './Listing.jsx';
 import ProductCard from './ProductCard.jsx';
 import { Note, PartPic } from './ui.jsx';
@@ -14,11 +14,11 @@ export const PartTile = ({ type: t, count, to = `/part/${t.id}` }) => (
     <span className="tile-name">{t.name}<small>{count ? plural(count, 'part number') : FUEL_NOTE[t.fuel]}</small></span></Link>
 );
 
-// The listed products for a vehicle, side by side: verified fits, and apart from them the numbers that still have to be checked.
+// The listed products for a vehicle, side by side: what can be bought now, verified fits, and apart from them the numbers that still have to be checked.
 // The full list of parts below shows where the rest are.
 const RAIL = 24;
-export const PartsRail = ({ parts, vehicle: v }) => [[true, `Verified for your ${v.model}`], [false, v.year ? 'Numbers to check for your ' + v.model : `Numbers listed for the ${v.model}`, v.year ? 'Listed for the model, but not for your exact version. Match the number with your old part. They are not guaranteed to fit.' : 'Choose the year and engine to check the fit.']].map(([ok, title, text]) => {
-  const list = parts.filter((p) => sure(fitFor(p, v).state) === ok);
+export const PartsRail = ({ parts, vehicle: v }) => [['sale', 'Ready to buy', 'In stock at a shop, with the shop’s own price.'], [true, `Verified for your ${v.model}`], [false, v.year ? 'Numbers to check for your ' + v.model : `Numbers listed for the ${v.model}`, v.year ? 'Listed for the model, but not for your exact version. Match the number with your old part. They are not guaranteed to fit.' : 'Choose the year and engine to check the fit.']].map(([ok, title, text]) => {
+  const list = parts.filter((p) => (canBuy(p) ? 'sale' : sure(fitFor(p, v).state)) === ok);
   return list.length > 0 && <section key={title}><div className="head"><div><h2>{title}</h2>{text && <p className="small soft measure">{text}</p>}</div><span className="soft">{plural(list.length, 'number')}{list.length > RAIL && `, first ${RAIL} shown`}</span></div>
     <div className="rail">{mixed(list).slice(0, RAIL).map((p) => <ProductCard key={p.id} product={p} model={v.model} />)}</div></section>;
 });

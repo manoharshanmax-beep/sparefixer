@@ -1,9 +1,10 @@
 // npm test: checks the rules that decide fit, price, search and import.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { lacks, canBuy, finishVehicle, fitFor, lineProblem, nextQuestion, plain, priceFor, withId } from '../src/services/fitment.js';
+import { lacks, canBuy, finishVehicle, fitFor, known, lineProblem, nextQuestion, onePerPart, plain, priceFor, withId } from '../src/services/fitment.js';
 import { distance, findVehicle, searchParts, suggest } from '../src/services/search.js';
 import { parseCsv, toCsv, totalText } from '../src/services/text.js';
+import { missing } from '../src/services/account.js';
 import { cancelReason, delivers, reaches, REASONS } from '../src/data/delivery.js';
 import { inIndia, readFound, readPlace, savedTowns, uniquePlaces } from '../src/services/address.js';
 import { cancelled, moved, orderJson, quote, stateOf, STATUSES } from '../src/services/orders.js';
@@ -35,6 +36,16 @@ assert.equal(fitFor(pads, swift24).state, 'yes');
 assert.equal(fitFor(pads, swift19).state, 'no', 'a 2024 part must not fit a 2019 car');
 assert.equal(fitFor(pads, { ...swift24, variant: '' }).state, 'maybe', 'an unknown variant is never confirmed');
 assert.equal(priceFor(pads, null).state, 'locked');
+{ // a vehicle in the garage is found again, by model and, when one is said, by year
+  const own = { type: 'car', make: 'Maruti Suzuki', model: 'Swift', year: 2022 }, ask = { type: 'car', make: 'Maruti Suzuki', model: 'Swift' };
+  assert.deepEqual([known([own], ask), known([own], { ...ask, year: '2022' }), known([own], { ...ask, year: 2018 }), known([own], { ...ask, type: 'bike' }), known([own], null)], [own, own, null, null, null]);
+  // a part that the catalogue and three shops have is one entry: the cheapest that can be bought, and one that fits before one that does not
+  const base = { id: 'c', brand: 'Bosch', partNo: 'F 1', universal: true }, shop = (id, price, stock, more) => ({ ...base, id, partNo: 'f-1', shopId: id, price, stock, ...more }), one = (...l) => onePerPart(l, own).map((p) => p.id);
+  assert.deepEqual(one(shop('a', 90, 0), shop('b', 120, 3), shop('d', 100, 2), base), ['d']); assert.deepEqual(one(shop('a', 90, 0), base), ['a']); assert.deepEqual(one(shop('a', 90, 5, { universal: false, rules: [] }), shop('b', 120, 3), base), ['b']);
+  assert.deepEqual(one(base, { ...base, id: 'x', partNo: '' }, { ...base, id: 'y', partNo: '' }), ['c', 'x', 'y']);
+  // the profile window opens for a name or a number, never for the optional age alone
+  assert.deepEqual([missing({ role: 'customer', name: 'Asha Raj', phone: '9812300001' }), missing({ role: 'customer', name: 'Customer 0001', phone: '9812300001' })], [[], ['name', 'age']]);
+}
 assert.equal(priceFor(pads, swift19).state, 'unlisted');
 assert.equal(priceFor(pads, swift24).state, 'mrp');
 assert.equal(priceFor({ ...pads, mrp: null }, swift24).state, 'unavailable');

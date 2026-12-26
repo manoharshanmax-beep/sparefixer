@@ -113,6 +113,12 @@ async function world(env) {
   // someone waits for it, and hears once when it is back
   await two('POST', 'reports', { kind: 'back', ref: 'sp-1', label: 'Oil filter', reason: 'Tell me', text: 'Call 9812300001' }); const before = (await two('GET', 'data')).notices.length;
   for (const stock of [0, 4, 0, 6]) await w.b('PUT', 'records/products/sp-1', part(1, { stock })); assert.equal((await two('GET', 'data')).notices.length, before + 1);
+  // someone waits for a catalogue part that nobody sells: pressed twice is one wait, any shop that starts selling it ends it, and a shop without a price hears that a customer waits
+  const waits = () => w.site.all("SELECT body FROM records WHERE store = 'reports'").map((r) => JSON.parse(r.body)).filter((r) => r.kind === 'back'), wait = (ref) => two('POST', 'reports', { kind: 'back', ref, label: 'x', reason: 'x', text: 'Tell me' }), told = async (a) => (await a('GET', 'data')).notices.map((n) => n.text);
+  await wait('cat-9'); await wait('cat-9'); assert.equal(waits().filter((r) => r.ref === 'cat-9').length, 1);
+  await w.b('PUT', 'records/products/sp-90', part(90, { from: 'cat-9', price: null })); assert.ok(!(await told(two)).some((t) => t.includes('P90'))); await w.b('PUT', 'records/products/sp-91', part(90, { from: 'cat-9', shopId: 'shop-2' }));
+  assert.equal((await told(two)).filter((t) => t === 'You can buy Oil filter P90 now').length, 1); assert.equal(waits().filter((r) => r.ref === 'cat-9').length, 0);
+  await wait('sp-90'); assert.ok((await told(w.s1)).some((t) => t.startsWith('A customer waits for Oil filter P90. Add a price and stock')));
   // a visitor without an account asks a shop for a visit: that shop reads it, nobody else, and an unknown reader gets nothing
   const ask = (id, to) => w.visitor()('PUT', 'records/notices/' + id, { to, text: 'Visit request for Shop 1: Oil change. Asha, 9812300001', link: 'https://bad.example' }), owner = w.site.read('shops', 'shop-1').sellerId, heard = (to) => w.site.all("SELECT body FROM records WHERE store = 'notices'").map((r) => JSON.parse(r.body)).filter((n) => n.to === to && n.text.startsWith('Visit request'));
   const asked = await ask('note-visit1', owner); assert.equal(asked.http, 200, asked.error); assert.deepEqual(heard(owner).map((n) => n.link), ['/seller']); assert.equal((await ask('note-visit2', one.me.id)).http, 404); assert.equal(heard(one.me.id).length, 0);

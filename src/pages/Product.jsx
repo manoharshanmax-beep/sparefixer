@@ -7,12 +7,12 @@ import { load, save } from '../services/storage.js';
 import { categoryOf } from '../data/categories.js';
 import { partTypeByName } from '../data/partTypes.js';
 import { inr, productPath, samePart } from '../services/catalogue.js';
-import { fitFor, LACKS, lacks, priceFor, stockText, vehicleName } from '../services/fitment.js';
+import { canBuy, fitFor, LACKS, lacks, priceFor, stockText, vehicleName } from '../services/fitment.js';
 import { directionsUrl, distanceText, metres } from '../services/location.js';
 import { dateText } from '../services/text.js';
-import BuyButtons, { sellersOf } from '../components/BuyButtons.jsx';
+import BuyButtons, { Instead, sellersOf } from '../components/BuyButtons.jsx';
 import { Cards } from '../components/Listing.jsx';
-import { asSold, Fit, Price, useCompare } from '../components/ProductCard.jsx';
+import { asSold, daysFor, Fit, Price, useCompare } from '../components/ProductCard.jsx';
 import { logoFile } from '../data/types.js';
 import { Dialog, Loading, LoadError, MakeLogo, Note, ProductPhoto, Qty, shotsOf, Stars, useSeo } from '../components/ui.jsx';
 import ReportForm from '../components/ReportForm.jsx';
@@ -36,7 +36,7 @@ export default function Product() {
 
 // The PIN code is remembered and filled in at checkout.
 function PinCheck({ days, method }) {
-  const [pin, setPin] = useState(() => load('pin', '')), full = pin.length === 6;
+  const { data } = useStore(), [pin, setPin] = useState(() => load('pin', '') || (data.addresses.find((a) => a.isDefault) || data.addresses[0])?.pin || ''), full = pin.length === 6;
   const type = (e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 6); setPin(v); if (v.length === 6) save('pin', v); };
   // Only when the shop itself says how long it needs.
   const by = days != null && new Date(Date.now() + 330 * 60000 + days * 86400000).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -46,16 +46,16 @@ function PinCheck({ days, method }) {
 }
 
 function Detail({ p, s }) {
-  const { published, vehicle, setDialog, data, toggle, toast, place, shopById, reviews, productById } = s, [how, setHow] = useState('');
+  const { published, listed, vehicle, setDialog, data, toggle, toast, place, shopById, reviews, productById } = s, [how, setHow] = useState('');
   const best = s.bestOffer(p);
   useEffect(() => { s.loadReviews?.({ product: p.from || p.id }); }, [p.id]); // eslint-disable-line
   const [qty, setQty] = useState(1), [shot, setShot] = useState(0), [zoom, setZoom] = useState(null), [report, setReport] = useState(false);
   const compare = useCompare(), pairs = useLoad(s.live ? `/products/${encodeURIComponent(p.from || p.id)}/together` : null), together = (pairs.data || []).map((x) => productById.get(x.id)).filter((x) => x && (!vehicle || fitFor(x, vehicle).state !== 'no'));
   const price = priceFor(asSold(p, best), vehicle), fit = fitFor(p, vehicle), cat = categoryOf(p.cat);
   const saved = data.wishlist.includes(p.id), mine = reviews.filter((r) => r.productId === p.id || (p.from && r.productId === p.from));
-  const shop = shopById.get(p.shopId);
+  const shop = shopById.get(p.shopId) || best?.shop;
   const offers = published.filter((x) => x.id !== p.id && x.shop && samePart(x, p)).map((x) => ({ ...x, metres: place ? metres(place, x.shop.point) : null })).sort((a, b) => (a.metres ?? 1e9) - (b.metres ?? 1e9));
-  const related = published.filter((x) => x.id !== p.id && x.cat === p.cat && !samePart(x, p) && (!vehicle || fitFor(x, vehicle).state !== 'no')).sort((a, b) => (b.sub === p.sub) - (a.sub === p.sub)).slice(0, 5);
+  const related = listed.filter((x) => x.id !== p.id && x.cat === p.cat && !samePart(x, p) && (!vehicle || fitFor(x, vehicle).state !== 'no')).sort((a, b) => canBuy(b) - canBuy(a) || (b.sub === p.sub) - (a.sub === p.sub)).slice(0, 5);
   const fits = [...new Map((p.rules || []).map((r) => [r.k + (r.d || '') + (r.y0 || ''), r])).values()];
   const shots = shotsOf(p), kind = shots[shot]?.kind, t = partTypeByName(p.sub), usable = fit.state !== 'no', sellable = usable && sellersOf(s, p, vehicle).length > 0;
   // Pickup is a choice only when one shop is certain and offers both.
@@ -79,17 +79,18 @@ function Detail({ p, s }) {
           </div>
           <div className="stack">
             <div><h1>{p.name}</h1><p className="row" style={{ marginTop: 8 }}>{logoFile(p.brand) && <span className="maker"><MakeLogo make={p.brand} /></span>}<span>{p.brand}</span><span className="code" style={{ fontSize: 17 }}>{p.partNo}</span><span className="tag">{p.kind === 'OEM' ? 'Genuine OEM' : 'Aftermarket'}</span></p></div>
-            <div className="sheet stack-s"><Fit product={p} vehicle={vehicle} long />{!p.universal && <button className="link small" style={{ justifySelf: 'start' }} onClick={() => setDialog({ name: 'vehicle' })}>{vehicle ? 'Check another vehicle' : 'Check if it fits your vehicle'}</button>}</div>
-            {fit.state === 'no' && <Note kind="bad"><b>Not compatible with your vehicle.</b> Do not order this for your {vehicleName(vehicle)}. The maker’s records we hold do not name it.</Note>}
             <div className="row"><Price product={p} vehicle={vehicle} big />{off > 0 && <span className="tag ok">{inr(off)} below MRP, {Math.round((off / price.mrp) * 100)}%</span>}</div>
-            {price.state === 'mrp' && <p className="small soft measure">This is the MRP printed in the maker’s list, not a selling price. A shop sets that. {['Bosch', 'SKF'].includes(p.brand) ? 'The list is from an earlier year, so the current MRP may differ.' : 'Confirm it on the box.'}</p>}
-            {best && !p.shopId ? price.state !== 'unlisted' && <p>Sold at <Link className="link" to={`/shops/${best.shop.slug}`}>{best.shop.name}</Link>, {best.shop.city}. {stockText(best)}</p> : <p>{stockText(p)}</p>}
+            {best?.shop ? price.state !== 'unlisted' && <p>Sold by <Link className="link" to={`/shops/${best.shop.slug}`}>{best.shop.name}</Link>, {best.shop.city}. {stockText(best)}</p> : <p>{stockText(p)}</p>}
+            {fit.state === 'no' && <Note kind="bad"><b>Not compatible with your vehicle.</b> Do not order this for your {vehicleName(vehicle)}. The maker’s records we hold do not name it.</Note>}
+            <div className="sheet stack-s"><Fit product={p} vehicle={vehicle} long />{!p.universal && <button className="link small" style={{ justifySelf: 'start' }} onClick={() => setDialog({ name: 'vehicle' })}>{vehicle ? 'Check another vehicle' : 'Check if it fits your vehicle'}</button>}</div>
             {sellable && both && <div className="chips" role="radiogroup" aria-label="How to get it">{[['delivery', 'Home delivery'], ['pickup', `Pick up at ${from.name}`]].map(([k, label]) => <label key={k} className="chip"><input type="radio" name="how" checked={(how || 'delivery') === k} onChange={() => setHow(k)} />{label}</label>)}</div>}
             {usable ? <div className="row buy-row">{sellable && <Qty value={qty} max={Math.min(99, best?.stock ?? 99)} onChange={setQty} />}<div className="buy-bar"><BuyButtons product={p} qty={qty} wide how={how} /></div></div>
               : <div className="row">{t && <Link className="btn" to={`/part/${t.id}`}>{t.name} for my {vehicle.model}</Link>}<button className="btn line" onClick={() => setDialog({ name: 'vehicle' })}>Change vehicle</button></div>}
-            {usable && !sellable && <p className="small soft measure">{LACKS[lacks(s.everyOffer(p))]} <Link className="link" to={`/shops?need=${encodeURIComponent(`${p.brand} ${p.partNo}`)}`}>Find shops near me</Link></p>}
+            {usable && !sellable && <p className="small soft measure">{LACKS[lacks(s.everyOffer(p))]} We watch it for you: press Notify me once, and the message comes as soon as it can be bought. <Link className="link" to={`/shops?need=${encodeURIComponent(`${p.brand} ${p.partNo}`)}`}>Find shops near me</Link></p>}
+            {!sellable && <Instead product={p} vehicle={vehicle} />}
+            {price.state === 'mrp' && <p className="small soft measure">This is the MRP printed in the maker’s list, not a selling price. A shop sets that. {['Bosch', 'SKF'].includes(p.brand) ? 'The list is from an earlier year, so the current MRP may differ.' : 'Confirm it on the box.'}</p>}
             {s.account && s.account.role !== 'customer' && (!p.shopId || p.sellerId === s.account.id || s.account.role === 'admin') && !p.asType && <p><Link className="link" to={p.shopId ? `/seller/products/${p.id}` : `/seller/products/quick?find=${encodeURIComponent(p.partNo)}`}>{p.shopId ? 'Change price and stock' : 'Sell this part: set your price and stock'}</Link></p>}
-            {sellable && <PinCheck days={from?.deliveryDays ?? null} method={how} />}
+            {sellable && <PinCheck days={daysFor(from, s.settings)} method={how} />}
             <p className="small soft measure">{p.returnable === false ? 'The shop does not take this part back. If it is wrong or damaged, tell us.' : s.live ? `You can return it within ${s.site.returnDays} days after delivery.` : 'If it does not fit, tell us.'} <Link className="link" to="/returns">About returns</Link></p>
             <div className="row" style={{ gap: 4, marginLeft: -10 }}><button className="btn quiet sm" aria-pressed={saved} onClick={() => toast(toggle('wishlist', p.id) === 'added' ? 'Saved to wishlist' : 'Removed from wishlist')}><Heart size={17} fill={saved ? 'currentColor' : 'none'} />{saved ? 'Saved' : 'Save to wishlist'}</button><button className="btn quiet sm" onClick={() => compare(p.id)}><GitCompareArrows size={17} />{data.compare.includes(p.id) ? 'Remove from compare' : 'Compare'}</button><button className="btn quiet sm" onClick={() => setReport(true)}><Flag size={17} />Report</button></div>
             <div className="sheet stack-s"><h3>Sold by</h3>{shop ? <><p><Link className="link" to={`/shops/${shop.slug}`}>{shop.name}</Link>, {shop.city}{place && `, ${distanceText(metres(place, shop.point))} straight line`}</p><p className="row small"><a className="link" href={directionsUrl(shop.point)} target="_blank" rel="noopener noreferrer">Get directions</a><a className="link" href={`tel:${shop.phone}`}>Call shop</a></p></> : <p className="soft">{offers.length ? `${offers.length} ${offers.length > 1 ? 'shops sell' : 'shop sells'} this part. See their prices below.` : s.live ? 'No shop on Sparefixer has listed this part yet. Ask, and we will look for it.' : 'No shop has listed this part yet.'}</p>}</div>

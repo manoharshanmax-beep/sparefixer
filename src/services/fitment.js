@@ -2,6 +2,8 @@
 import { applies, partTypeByName, suits } from '../data/partTypes.js';
 
 export const vehicleKey = (v) => [v.type, v.make, v.model].join('|');
+// The saved vehicle of this model (and year, when one is named), so nobody is asked again about a vehicle we know.
+export const known = (garage, v) => (v?.model && garage.find((x) => vehicleKey(x) === vehicleKey(v) && (!v.year || x.year === +v.year))) || null;
 // The answers that name a vehicle, without its pictures, and back again with the id the site uses for it.
 export const plain = (v) => v && { type: v.type, make: v.make, model: v.model, year: v.year, gen: v.gen || '', generation: v.generation || '', fuel: v.fuel || '', engine: v.engine || '', trans: v.trans || '', variant: v.variant || '' };
 export const withId = (v) => (v ? { ev: v.fuel === 'Electric', ...v, id: [vehicleKey(v), v.year, v.gen, v.fuel, v.engine, v.trans, v.variant].join('|') } : null);
@@ -84,12 +86,24 @@ export const soldOut = (p) => !!p.paused || (p.stock != null && p.stock <= 0);
 export const lacks = (offers) => (offers.some((p) => p.price > 0 && p.stock == null && !p.paused) ? 'stock' : offers.some((p) => !(p.price > 0) && !soldOut(p)) ? 'price' : offers.length ? 'back' : 'quote');
 export const LACKS = {
   stock: 'The shop has not confirmed how many it has, so it cannot be ordered yet.', price: 'The shop has not set a selling price yet, so it cannot be ordered.',
-  back: 'Sold out for now. We tell you when it is back.', quote: 'No shop has given a price and stock for this part yet, so it cannot be ordered online.',
+  back: 'Sold out for now.', quote: 'No shop sells this part on Sparefixer yet.',
 };
 export function stockText(p) {
   if (p.stock == null) return p.shop ? 'Stock not confirmed' : 'No shop price or stock yet';
   if (soldOut(p)) return 'Out of stock';
   return p.stock <= 5 ? `Only ${p.stock} left` : 'In stock';
+}
+export const normPart = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+export const partKey = (p) => `${normPart(p.brand)}|${normPart(p.partNo)}`;
+export const samePart = (a, b) => normPart(a.brand) === normPart(b.brand) && normPart(a.partNo) && normPart(a.partNo) === normPart(b.partNo);
+// One entry for each part, however many shops sell it: the cheapest one that can be bought, or else the first.
+export function onePerPart(list, v) {
+  const at = new Map(), out = [], rank = (p) => (v && fitFor(p, v).state === 'no' ? 2 : canBuy(p) ? 0 : 1);
+  for (const p of list) {
+    const k = p.partNo ? partKey(p) : p.id, i = at.get(k);
+    if (i === undefined) at.set(k, out.push(p) - 1); else if (rank(p) < rank(out[i]) || (canBuy(p) && rank(p) === rank(out[i]) && p.price < out[i].price)) out[i] = p;
+  }
+  return out;
 }
 // A cart line can be ordered when the part fits its vehicle, that vehicle is still in the garage, and a shop has a price and stock for it.
 // `garage` is the ids of the saved vehicles.

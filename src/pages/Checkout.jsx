@@ -6,7 +6,8 @@ import { Banknote, Check, CreditCard, Landmark, LoaderCircle, LocateFixed, MapPi
 import { useStore } from '../context/Store.jsx';
 import { reaches } from '../data/delivery.js';
 import { productPath } from '../services/catalogue.js';
-import { lineProblem, plain, withId } from '../services/fitment.js';
+import { lineProblem, plain, vehicleName, withId } from '../services/fitment.js';
+import { isName } from '../services/account.js';
 import { payOnline } from '../services/razorpay.js';
 import { load } from '../services/storage.js';
 import AddressForm, { AddressLines, addressText, RoadsideForm } from '../components/AddressForm.jsx';
@@ -69,16 +70,22 @@ function step(title, at, View) {
     return <Wrap><Steps at={at} session={id} /><h1>{title}</h1><TestNote /><View c={c} patch={patch} hold={(on) => { held.current = on ? c : null; }} /></Wrap>;
   };
 }
-const shortNames = (lines) => <div className="rows">{lines.map((l) => <div key={l.key || l.id} className="between" style={{ paddingBlock: 10, flexWrap: 'nowrap', alignItems: 'start' }}><span>{l.name} <span className="small soft">× {l.qty}<br />{l.brand} <span className="code">{l.partNo}</span></span></span><span className="num">{l.total ? rupee(l.total) : ''}</span></div>)}</div>;
+const shortNames = (lines) => <div className="rows">{lines.map((l) => <div key={l.key || l.id} className="between" style={{ paddingBlock: 10, flexWrap: 'nowrap', alignItems: 'start' }}><span>{l.name} <span className="small soft">× {l.qty}<br />{l.brand} <span className="code">{l.partNo}</span>{l.vehicle?.model && <><br />For your {vehicleName(l.vehicle)}</>}</span></span><span className="num">{l.total ? rupee(l.total) : ''}</span></div>)}</div>;
 
 // ---- 1. Address: a saved one, a new one, or the spot where someone is standing right now ----
 export const Address = step('Delivery address', 0, function ChooseAddress({ c, patch }) {
-  const { data, saveAddress, dropAddress, account } = useStore(), nav = useNavigate(), list = data.addresses.filter((a) => !a.once || a.id === c.addressId), [mode, setMode] = useState(list.length ? 'saved' : 'type'), [edit, setEdit] = useState(null), [picked, setPicked] = useState(c.addressId), [problem, setProblem] = useState(''), [busy, setBusy] = useState(false);
+  const { data, saveAddress, dropAddress, account, editAccount, live } = useStore(), nav = useNavigate(), list = data.addresses.filter((a) => !a.once || a.id === c.addressId), [mode, setMode] = useState(list.length ? 'saved' : 'type'), [edit, setEdit] = useState(null), [picked, setPicked] = useState(c.addressId), [problem, setProblem] = useState(''), [busy, setBusy] = useState(false);
   const at = list.find((a) => a.id === picked) || list.find((a) => a.id === c.addressId), stuck = c.quote.shops.filter((x) => x.problem), choosing = mode === 'saved' && list.length > 0;
+  // Buy now with a first address: the payment page shows the parts, the address and the full price, so the summary is not a step of its own.
+  const straight = useRef(!c.addressId && c.source === 'now' && !live).current;
   const tryTo = async (work) => { setBusy(true); setProblem(''); try { return await work(); } catch (e) { setProblem(e.message); } finally { setBusy(false); } };
   const pick = (id) => { setPicked(id); return tryTo(() => patch({ addressId: id })); };
-  const go = (id) => { setPicked(id); return tryTo(async () => { const r = await patch({ addressId: id }); if (!r.quote.shops.some((x) => x.problem)) nav(`/checkout/summary?session=${c.id}`); }); };
-  const keep = async (a) => { const r = await saveAddress(edit?.id || null, a); setEdit(null); setMode('saved'); await go(r.id); };
+  const go = (id) => { setPicked(id); return tryTo(async () => { const r = await patch({ addressId: id }); if (!r.quote.shops.some((x) => x.problem)) nav(`/checkout/${straight ? 'payment' : 'summary'}?session=${c.id}`); }); };
+  const keep = async (a) => {
+    const r = await saveAddress(edit?.id || null, a); setEdit(null); setMode('saved');
+    if (!live && !edit && isName(account.name) && !isName(a.name)) editAccount(account.id, { name: a.name }).catch(() => {}); // the first address names a new account, so the name is not asked for again
+    await go(r.id);
+  };
   const open = (m, a = null) => { setEdit(a); setProblem(''); setMode(m); };
   const ways = [['saved', MapPin, 'Use a saved address', list.length ? `${list.length} saved` : 'None saved yet'], ['type', PencilLine, 'Enter an address', 'For a home, shop or office'], ['live', LocateFixed, 'Use my live location', 'Right where you are now. No house number needed'], ['road', TriangleAlert, 'Roadside delivery', 'Broken down on the way? We come to your vehicle']];
   return <div className="stack" style={{ maxWidth: 820 }}>
@@ -126,7 +133,7 @@ export const Summary = step('Order summary', 1, function Review({ c, patch }) {
 const ONLINE = [['upi', Smartphone, 'UPI', 'Google Pay, PhonePe, Paytm and other UPI apps, or scan a QR code'], ['card', CreditCard, 'Debit or credit card', 'Visa, Mastercard, RuPay and others'], ['netbanking', Landmark, 'Net banking', 'Choose your bank in the next window'], ['wallet', Wallet, 'Wallet', '']];
 const Busy = ({ children, more }) => <div className="sheet stack result" role="status"><LoaderCircle size={56} className="wheel" aria-hidden="true" /><h2>{children}</h2>{more && <p className="soft">{more}</p>}</div>;
 // `order` is there when the order exists already and only its payment is open.
-function Pay({ total, lines, to, order, start, hold }) {
+function Pay({ total, lines, to, order, start, hold, q }) {
   const { site, server, loadMe } = useStore(), nav = useNavigate(), m = useLoad(site.online ? '/payment-methods' : null), [stage, setStage] = useState(''), [problem, setProblem] = useState(''), [checked, setChecked] = useState(false), unsure = order ? [] : lines.filter((l) => l.fit === 'check');
   const on = m.data?.online, list = site.online ? (on ? ONLINE.filter(([k]) => on[k]) : m.error ? [['any', CreditCard, 'Pay online', 'UPI, cards, net banking and wallets through Razorpay']] : []) : [], [way, setWay] = useState(''), method = way || (site.cod ? 'cod' : list[0]?.[0]), going = useRef(false);
   const run = async () => {
@@ -156,14 +163,14 @@ function Pay({ total, lines, to, order, start, hold }) {
     {site.cod && row(['cod', Banknote, 'Cash on delivery', 'Pay when you get the parts.'])}
     {!site.cod && !site.online && <Note kind="warn">No way to pay is switched on right now.</Note>}{!site.online && <p className="small faint">UPI, debit and credit cards and net banking show here once online payment is switched on.</p>}
     {site.online && <p className="small faint">You pay in Razorpay’s own secure window. Sparefixer never sees your card or UPI details.{site.paymentTest && ' Test mode: no real money is taken.'}</p>}</section>
-    <aside className="sheet stack-s"><h2>Your order</h2>{shortNames(lines)}{to && <p className="small soft">{to}</p>}<p className="total big"><span>Total to pay</span><span className="num">{rupee(total)}</span></p>
+    <aside className="sheet stack-s"><h2>Your order</h2>{shortNames(lines)}{to && <p className="small soft">{to}</p>}{q ? <>{q.shops.filter((x) => x.method === 'delivery').map((x) => <p key={x.id} className="small soft">From {x.name}. {x.expected ? `Expected by ${dayText(x.expected)}` : 'The shop gives you a delivery date after it accepts the order'}.</p>)}<QuoteTotals q={q} /></> : <p className="total big"><span>Total to pay</span><span className="num">{rupee(total)}</span></p>}
       {unsure.length > 0 && <Note kind="warn"><b>Check before you buy.</b> The maker lists {unsure.length > 1 ? 'these parts' : 'this part'} for the model, not for your exact version: {unsure.map((l) => `${l.name} ${l.partNo}`).join(', ')}.<label className="check" style={{ marginTop: 8 }}><input type="checkbox" checked={checked} onChange={(e) => { setChecked(e.target.checked); setProblem(''); }} />I matched the number with my old part</label></Note>}{problem && <Note kind="bad">{problem}</Note>}
       <Next total={rupee(total)}><button className="btn full" disabled={!method} onClick={run}>{method === 'cod' ? 'Place order' : `Pay now ${rupee(total)}`}</button></Next></aside></div>;
 }
 export const Payment = step('Payment', 2, function PayCheckout({ c, hold, patch }) {
   const { server, data, live } = useStore(), a = data.addresses.find((x) => x.id === c.addressId), q = c.quote, ok = a && !q.lines.some((l) => l.problem) && !q.shops.some((x) => x.problem);
   if (!ok) return <Navigate to={`/checkout/${a ? 'summary' : 'address'}?session=${c.id}`} replace />;
-  return <Pay total={q.total} lines={q.lines} to={`To ${a.name}, ${addressText(a)}`} hold={hold} start={(payment, checked) => server('POST', `/checkout/${c.id}/order`, { payment, checked, ...(!live && { total: q.total }) }).catch(async (e) => { if (e.code === 'price_changed') await patch({}); throw e; })} />;
+  return <Pay q={q} total={q.total} lines={q.lines} to={`To ${a.name}, ${addressText(a)}`} hold={hold} start={(payment, checked) => server('POST', `/checkout/${c.id}/order`, { payment, checked, ...(!live && { total: q.total }) }).catch(async (e) => { if (e.code === 'price_changed') await patch({}); throw e; })} />;
 });
 // An order that waits for its payment: try again, or choose another way.
 function PayOrder({ id }) {

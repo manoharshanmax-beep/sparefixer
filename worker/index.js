@@ -57,11 +57,12 @@ export class SiteData extends DurableObject {
   ordersOf(account) { return this.all("SELECT body FROM records WHERE store = 'orders' AND json_extract(body, '$.accountId') = ?", account).map((r) => JSON.parse(r.body)); }
   tell(to, text, link) { this.sql.exec("DELETE FROM records WHERE store = 'notices' AND json_extract(body, '$.at') < ?", Date.now() - 90 * DAY); this.write('notices', { id: this.newId('note'), to, text, link, at: Date.now() }); }
   tellAdmins(text, link) { for (const a of this.all("SELECT id FROM accounts WHERE role = 'admin'")) this.tell(a.id, text, link); }
-  // Saves a part. Who asked to hear when it is back gets a message once.
+  // Saves a part. Who waits for it, at this shop or at any other, gets a message once it can be bought.
   restock(old, item) {
     this.write('products', item);
-    if (!canBuy(item) || !old || canBuy(old)) return;
-    for (const r of this.list('reports')) if (r.kind === 'back' && !r.told && [item.id, item.from].includes(r.ref)) { if (r.account) this.tell(r.account, `${item.name} ${item.partNo} is back in stock`, `/product/part--${item.id}`); this.write('reports', { ...r, told: true }); }
+    if (!canBuy(item) || (old && canBuy(old))) return;
+    const same = (id) => id === item.id || (item.from && (id === item.from || this.read('products', id)?.from === item.from));
+    for (const r of this.list('reports')) if (r.kind === 'back' && !r.told && same(r.ref)) { if (r.account) this.tell(r.account, `You can buy ${item.name} ${item.partNo} now`, `/product/part--${item.id}`); if (r.account) this.sql.exec("DELETE FROM records WHERE store = 'reports' AND id = ?", r.id); else this.write('reports', { ...r, told: true }); } // someone without an account is called by the admin
   }
   // Payments that never came and refunds on their way are looked at again later.
   async wake(ms) { const at = Date.now() + ms, next = await this.state.storage.getAlarm(); if (!next || next > at) await this.state.storage.setAlarm(at); }
@@ -305,10 +306,16 @@ export class SiteData extends DurableObject {
   }
   // Any visitor can report a part or a shop, or ask about one. The admin reads and closes these.
   report(b, ip, me) {
-    this.limit('report ' + ip, 5, 60);
+    const back = b.kind === 'back';
+    this.limit((back ? 'wait ' : 'report ') + ip, back ? 30 : 5, 60);
     const cut = (v, n) => String(v || '').trim().slice(0, n), item = { id: 'report-' + random(8), kind: ['shop', 'back'].includes(b.kind) ? b.kind : 'product', ...(me && { account: me.id }), ref: cut(b.ref, 80), label: cut(b.label, 200), reason: cut(b.reason, 80), text: cut(b.text, 1000), by: cut(b.by, 80) || 'A visitor', at: Date.now() };
     if (!isId(item.ref) || !item.text) throw new Refused('Tell us what is wrong');
     if (this.one("SELECT COUNT(*) AS n FROM records WHERE store = 'reports'").n >= 500) throw new Refused('Reports are full right now. Please call or email us.', 429);
+    if (back) {
+      const waits = this.list('reports').filter((r) => r.kind === 'back' && !r.told && r.ref === item.ref), mine = me && waits.find((r) => r.account === me.id), p = this.read('products', item.ref);
+      if (mine) return reply({ item: mine }); // pressed again
+      if (p && !waits.length) this.tell(p.sellerId, `A customer waits for ${p.name} ${p.partNo}. Add ${p.price > 0 ? 'stock' : 'a price and stock'}, and it can be bought at once.`, `/seller/products/${p.id}`);
+    }
     this.write('reports', item); return reply({ item });
   }
 
