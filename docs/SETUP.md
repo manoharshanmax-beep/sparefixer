@@ -37,7 +37,7 @@ npm install
 npm run dev
 ```
 
-Without `VITE_API_URL` the site works as before: `worker/` on sparefixer.com, demo accounts in the browser on your computer.
+Without `VITE_API_URL` the site works as before: `worker/` on sparefixer.com keeps accounts and orders, and on your computer they stay in the browser.
 
 ## Against your own test server
 

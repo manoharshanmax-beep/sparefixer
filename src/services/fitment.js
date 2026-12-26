@@ -79,6 +79,13 @@ export function priceFor(product, v) {
 // Only a shop knows its price and what is on its shelf. Without both, a part is asked about and never ordered.
 export const canBuy = (p) => p.price > 0 && p.stock > 0 && !p.paused;
 export const soldOut = (p) => !!p.paused || (p.stock != null && p.stock <= 0);
+// What keeps a part from being ordered, from the shops that have it: 'stock' has a price but no stock count, 'price' has no price yet,
+// 'back' is sold out, and 'quote' means that no shop has listed it.
+export const lacks = (offers) => (offers.some((p) => p.price > 0 && p.stock == null && !p.paused) ? 'stock' : offers.some((p) => !(p.price > 0) && !soldOut(p)) ? 'price' : offers.length ? 'back' : 'quote');
+export const LACKS = {
+  stock: 'The shop has not confirmed how many it has, so it cannot be ordered yet.', price: 'The shop has not set a selling price yet, so it cannot be ordered.',
+  back: 'Sold out for now. We tell you when it is back.', quote: 'No shop has given a price and stock for this part yet, so it cannot be ordered online.',
+};
 export function stockText(p) {
   if (p.stock == null) return p.shop ? 'Stock not confirmed' : 'No shop price or stock yet';
   if (soldOut(p)) return 'Out of stock';

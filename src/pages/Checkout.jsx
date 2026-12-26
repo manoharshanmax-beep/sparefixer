@@ -2,7 +2,7 @@
 // back, loading again or signing in on the way loses nothing, and every step is checked there again.
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Banknote, Check, CreditCard, Landmark, LoaderCircle, LocateFixed, MapPin, PencilLine, Smartphone, Trash2, Wallet } from 'lucide-react';
+import { Banknote, Check, CreditCard, Landmark, LoaderCircle, LocateFixed, MapPin, PencilLine, Smartphone, Trash2, TriangleAlert, Wallet } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { reaches } from '../data/delivery.js';
 import { productPath } from '../services/catalogue.js';
@@ -14,7 +14,7 @@ import { WANT } from '../components/BuyButtons.jsx';
 import { Fit } from '../components/ProductCard.jsx';
 import { Next, QuoteTotals } from '../components/Totals.jsx';
 import { Empty, Loading, Note, Plate, ProductPhoto, Qty, useSeo } from '../components/ui.jsx';
-import { Do, owed, rupee, save, TestNote, useLoad } from '../live/parts.jsx';
+import { Do, Invoice, owed, rupee, TestNote, useLoad } from '../live/parts.jsx';
 import NotFound from './NotFound.jsx';
 
 export const dayText = (day) => new Date(day).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -80,13 +80,13 @@ export const Address = step('Delivery address', 0, function ChooseAddress({ c, p
   const go = (id) => { setPicked(id); return tryTo(async () => { const r = await patch({ addressId: id }); if (!r.quote.shops.some((x) => x.problem)) nav(`/checkout/summary?session=${c.id}`); }); };
   const keep = async (a) => { const r = await saveAddress(edit?.id || null, a); setEdit(null); setMode('saved'); await go(r.id); };
   const open = (m, a = null) => { setEdit(a); setProblem(''); setMode(m); };
-  const ways = [['saved', MapPin, 'Use a saved address', list.length ? `${list.length} saved` : 'None saved yet'], ['type', PencilLine, 'Enter an address', 'For a home, shop or office'], ['live', LocateFixed, 'Use my live location', 'Broken down on the road? No house number needed']];
+  const ways = [['saved', MapPin, 'Use a saved address', list.length ? `${list.length} saved` : 'None saved yet'], ['type', PencilLine, 'Enter an address', 'For a home, shop or office'], ['live', LocateFixed, 'Use my live location', 'Right where you are now. No house number needed'], ['road', TriangleAlert, 'Roadside delivery', 'Broken down on the way? We come to your vehicle']];
   return <div className="stack" style={{ maxWidth: 820 }}>
     <div className="ways" role="radiogroup" aria-label="Where should it go?">{ways.map(([k, I, name, text]) => <label key={k} className="pick"><input type="radio" name="way" checked={mode === k} disabled={k === 'saved' && !list.length} onChange={() => open(k)} /><I size={20} aria-hidden="true" style={{ flex: 'none' }} /><span><b>{name}</b><br /><span className="small soft">{text}</span></span></label>)}</div>
     {choosing && list.map((a) => <div key={a.id} className="sheet stack-s"><label className="pick"><input type="radio" name="address" checked={at?.id === a.id} onChange={() => pick(a.id)} /><AddressLines a={a} /></label>
-      <div className="row-s" style={{ gap: 18 }}>{a.once ? <span className="tag">For this order only</span> : a.isDefault && list.length > 1 && <span className="tag ok">Default</span>}<button className="link small" onClick={() => open(a.kind === 'roadside' ? 'live' : 'type', a)}>Edit</button><button className="link small" onClick={() => tryTo(() => dropAddress(a.id))}>Delete</button>{!a.isDefault && !a.once && <button className="link small" onClick={() => tryTo(() => saveAddress(a.id, { ...a, isDefault: true }))}>Make default</button>}</div></div>)}
+      <div className="row-s" style={{ gap: 18 }}>{a.once ? <span className="tag">For this order only</span> : a.isDefault && list.length > 1 && <span className="tag ok">Default</span>}<button className="link small" onClick={() => open(a.kind === 'roadside' ? (a.details?.handover === 'here' ? 'live' : 'road') : 'type', a)}>Edit</button><button className="link small" onClick={() => tryTo(() => dropAddress(a.id))}>Delete</button>{!a.isDefault && !a.once && <button className="link small" onClick={() => tryTo(() => saveAddress(a.id, { ...a, isDefault: true }))}>Make default</button>}</div></div>)}
     {mode === 'type' && <div className="sheet"><AddressForm key={(edit?.id || 'new') + account.name + account.phone} once={!edit || edit.once} start={{ pin: load('pin', ''), ...edit }} action={edit ? 'Save and continue' : 'Deliver here'} onSave={keep} onCancel={list.length ? () => open('saved') : null} /></div>}
-    {mode === 'live' && <div className="sheet"><RoadsideForm key={(edit?.id || 'here') + account.name + account.phone} start={edit || {}} onSave={keep} onCancel={list.length ? () => open('saved') : null} /></div>}
+    {(mode === 'live' || mode === 'road') && <div className="sheet"><RoadsideForm key={mode + (edit?.id || 'here') + account.name + account.phone} road={mode === 'road'} start={edit || {}} onSave={keep} onCancel={list.length ? () => open('saved') : null} /></div>}
     {choosing && at && stuck.map((x) => <Note key={x.id} kind="bad"><b>{x.problem}</b><span className="row" style={{ marginTop: 10 }}>{x.canPickup && <button className="btn sm" disabled={busy} onClick={() => tryTo(() => patch({ methods: { ...c.methods, [x.id]: 'pickup' } }))}>Pick up at {x.name}</button>}<Link className="link small" to="/shops">Find a parts shop near you</Link></span></Note>)}
     {choosing && at && !stuck.length && reaches(at) && <Note kind="ok">{at.kind === 'roadside' ? 'We reach this spot.' : `We deliver to ${at.pin}.`}</Note>}{problem && <Note kind="bad">{problem}</Note>}
     {choosing && <Next total={rupee(c.quote.total)}><button className="btn" style={{ justifySelf: 'start' }} disabled={busy || !at || !!stuck.length} onClick={() => go(at.id)}>{busy && <LoaderCircle size={16} className="wheel" aria-hidden="true" />}Deliver to this address</button></Next>}</div>;
@@ -128,10 +128,12 @@ const Busy = ({ children, more }) => <div className="sheet stack result" role="s
 // `order` is there when the order exists already and only its payment is open.
 function Pay({ total, lines, to, order, start, hold }) {
   const { site, server, loadMe } = useStore(), nav = useNavigate(), m = useLoad(site.online ? '/payment-methods' : null), [stage, setStage] = useState(''), [problem, setProblem] = useState(''), [checked, setChecked] = useState(false), unsure = order ? [] : lines.filter((l) => l.fit === 'check');
-  const on = m.data?.online, list = site.online ? (on ? ONLINE.filter(([k]) => on[k]) : m.error ? [['any', CreditCard, 'Pay online', 'UPI, cards, net banking and wallets through Razorpay']] : []) : [], [way, setWay] = useState(''), method = way || (site.cod ? 'cod' : list[0]?.[0]);
+  const on = m.data?.online, list = site.online ? (on ? ONLINE.filter(([k]) => on[k]) : m.error ? [['any', CreditCard, 'Pay online', 'UPI, cards, net banking and wallets through Razorpay']] : []) : [], [way, setWay] = useState(''), method = way || (site.cod ? 'cod' : list[0]?.[0]), going = useRef(false);
   const run = async () => {
     let ref = order?.id;
     if (unsure.length && !checked) return setProblem('Match the part number first, then tick the box above.');
+    if (going.current) return; // pressed twice before the button was gone
+    going.current = true;
     hold?.(true); setProblem(''); setStage('order');
     try {
       let pay = null;
@@ -144,7 +146,7 @@ function Pay({ total, lines, to, order, start, hold }) {
       // The order is there and only the money is open, so it is never placed a second time.
       if (ref && e.closed) return nav(`/payment/failed?order=${ref}&how=${method}&why=${encodeURIComponent(e.message)}`, { replace: true });
       if (ref && !order) return nav(`/payment/pending?order=${ref}&how=${method}`, { replace: true });
-      hold?.(false); setProblem(e.message); setStage('');
+      going.current = false; hold?.(false); setProblem(e.message); setStage('');
     }
   };
   if (stage) return <Busy more={stage === 'paying' ? 'Finish the payment in the Razorpay window. Do not close this page.' : 'This takes a few seconds. Please stay on this page.'}>{{ order: method === 'cod' ? 'Placing your order' : 'Preparing your payment', paying: 'Waiting for your payment', checking: 'Checking your payment with the bank' }[stage]}</Busy>;
@@ -152,16 +154,16 @@ function Pay({ total, lines, to, order, start, hold }) {
   return <div className="two"><section className="sheet stack"><h2>How do you want to pay?</h2>
     {site.online && !m.data && !m.error && <Loading rows={2} />}{list.map((x) => row(x[0] === 'wallet' && on?.wallets.length ? [...x.slice(0, 3), on.wallets.map((w) => w[0].toUpperCase() + w.slice(1)).join(', ')] : x))}
     {site.cod && row(['cod', Banknote, 'Cash on delivery', 'Pay when you get the parts.'])}
-    {!site.cod && !site.online && <Note kind="warn">No way to pay is switched on right now.</Note>}
+    {!site.cod && !site.online && <Note kind="warn">No way to pay is switched on right now.</Note>}{!site.online && <p className="small faint">UPI, debit and credit cards and net banking show here once online payment is switched on.</p>}
     {site.online && <p className="small faint">You pay in Razorpay’s own secure window. Sparefixer never sees your card or UPI details.{site.paymentTest && ' Test mode: no real money is taken.'}</p>}</section>
     <aside className="sheet stack-s"><h2>Your order</h2>{shortNames(lines)}{to && <p className="small soft">{to}</p>}<p className="total big"><span>Total to pay</span><span className="num">{rupee(total)}</span></p>
       {unsure.length > 0 && <Note kind="warn"><b>Check before you buy.</b> The maker lists {unsure.length > 1 ? 'these parts' : 'this part'} for the model, not for your exact version: {unsure.map((l) => `${l.name} ${l.partNo}`).join(', ')}.<label className="check" style={{ marginTop: 8 }}><input type="checkbox" checked={checked} onChange={(e) => { setChecked(e.target.checked); setProblem(''); }} />I matched the number with my old part</label></Note>}{problem && <Note kind="bad">{problem}</Note>}
       <Next total={rupee(total)}><button className="btn full" disabled={!method} onClick={run}>{method === 'cod' ? 'Place order' : `Pay now ${rupee(total)}`}</button></Next></aside></div>;
 }
-export const Payment = step('Payment', 2, function PayCheckout({ c, hold }) {
-  const { server, data } = useStore(), a = data.addresses.find((x) => x.id === c.addressId), q = c.quote, ok = a && !q.lines.some((l) => l.problem) && !q.shops.some((x) => x.problem);
+export const Payment = step('Payment', 2, function PayCheckout({ c, hold, patch }) {
+  const { server, data, live } = useStore(), a = data.addresses.find((x) => x.id === c.addressId), q = c.quote, ok = a && !q.lines.some((l) => l.problem) && !q.shops.some((x) => x.problem);
   if (!ok) return <Navigate to={`/checkout/${a ? 'summary' : 'address'}?session=${c.id}`} replace />;
-  return <Pay total={q.total} lines={q.lines} to={`To ${a.name}, ${addressText(a)}`} hold={hold} start={(payment, checked) => server('POST', `/checkout/${c.id}/order`, { payment, checked })} />;
+  return <Pay total={q.total} lines={q.lines} to={`To ${a.name}, ${addressText(a)}`} hold={hold} start={(payment, checked) => server('POST', `/checkout/${c.id}/order`, { payment, checked, ...(!live && { total: q.total }) }).catch(async (e) => { if (e.code === 'price_changed') await patch({}); throw e; })} />;
 });
 // An order that waits for its payment: try again, or choose another way.
 function PayOrder({ id }) {
@@ -177,7 +179,7 @@ const NoOrder = () => <NotFound title="We could not find that order" text="Order
 const Mark = ({ kind }) => <svg className={`mark ${kind}`} viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="36" />{kind === 'ok' ? <path pathLength="1" d="M24 41 L36 53 L57 29" /> : <path pathLength="1" d="M28 28 L52 52 M52 28 L28 52" />}</svg>;
 export const paidText = (o) => (o.payment === 'cod' ? (o.paid || (o.status === 'delivered' && !o.demo) ? 'Paid in cash' : 'To pay on delivery') : o.status === 'payment_pending' ? 'Waiting for payment' : (o.payments || []).some((p) => p.status === 'captured') || o.paid ? 'Paid' : o.status === 'cancelled' ? 'Not paid' : 'Being checked');
 export function Success() {
-  const { orderId } = useParams(), { account, ready, server } = useStore(), l = useLoad(account ? `/orders/${orderId}` : null, 'order'), o = l.data;
+  const { orderId } = useParams(), { account, ready, live } = useStore(), l = useLoad(account ? `/orders/${orderId}` : null, 'order'), o = l.data;
   useSeo('Order placed', '', { index: false });
   if (ready && !account) return <SignInFirst />;
   if (l.error?.status === 404) return <NoOrder />;
@@ -185,8 +187,8 @@ export function Success() {
   // Never “placed” before the server has the money or the order is cash on delivery.
   if (o.status === 'payment_pending') return <Navigate to={`/payment/pending?order=${o.id}`} replace />;
   if (o.status === 'cancelled') return <Navigate to={`/account/orders/${o.id}`} replace />;
-  return <Wrap><Steps at={3} /><div className="two"><section className="sheet stack result left"><Mark kind="ok" /><h1>Your order has been placed successfully!</h1><p className="soft">Thank you, {o.customer || o.address.name}. {o.demo ? 'You can follow it in My orders.' : 'We tell you here and by email when the shop accepts it.'}</p><TestNote />
-      <dl className="dl"><dt>Order number</dt><dd className="code">{o.id}</dd><dt>Payment</dt><dd>{o.payment === 'cod' ? 'Cash on delivery' : 'Paid online'}, <b>{paidText(o)}</b></dd><dt>Deliver to</dt><dd><AddressLines a={o.address} /></dd>{o.parts.map((p) => [<dt key={p.id}>{o.parts.length > 1 ? `From ${p.shop.name}` : 'Seller'}</dt>, <dd key={p.id + 'd'}>{o.parts.length < 2 && <>{p.shop.name}{p.shop.city && `, ${p.shop.city}`}<br /></>}{p.method === 'pickup' ? 'Pick up at the shop. We tell you when it is ready.' : p.expected ? `Expected by ${dayText(p.expected)}` : 'The delivery date comes after the shop accepts the order'}{p.invoice && <><br /><Do className="link" run={() => save(server, `/invoices/${p.ref}`, `${p.invoice.replaceAll('/', '-')}.pdf`)}>Download invoice</Do></>}</dd>])}</dl>
+  return <Wrap><Steps at={3} /><div className="two"><section className="sheet stack result left"><Mark kind="ok" /><h1>Your order has been placed successfully!</h1><p className="soft">Thank you, {o.customer || o.address.name}. {live ? 'We tell you here and by email when the shop accepts it.' : 'You can follow it in My orders. The shop may call you to confirm.'}</p><TestNote />
+      <dl className="dl"><dt>Order number</dt><dd className="code">{o.id}</dd><dt>Payment</dt><dd>{o.payment === 'cod' ? 'Cash on delivery' : 'Paid online'}, <b>{paidText(o)}</b></dd><dt>Deliver to</dt><dd><AddressLines a={o.address} /></dd>{o.parts.map((p) => [<dt key={p.id}>{o.parts.length > 1 ? `From ${p.shop.name}` : 'Seller'}</dt>, <dd key={p.id + 'd'}>{o.parts.length < 2 && <>{p.shop.name}{p.shop.city && `, ${p.shop.city}`}<br /></>}{p.method === 'pickup' ? 'Pick up at the shop. We tell you when it is ready.' : p.expected ? `Expected by ${dayText(p.expected)}` : 'The delivery date comes after the shop accepts the order'}{p.invoice && <><br /><Invoice p={p} className="link" /></>}</dd>])}</dl>
       <div className="row"><Link className="btn" to={`/track-order/${o.id}`}>Track order</Link><Link className="btn line" to="/account/orders">View my orders</Link><Link className="btn quiet" to="/products">Continue shopping</Link></div></section>
     <aside className="sheet stack-s"><h2>What you ordered</h2>{shortNames(o.parts.flatMap((p) => p.items))}<p className="total"><span>Delivery</span><span className="num">{o.shippingNote || (o.shipping ? rupee(o.shipping) : 'Free')}</span></p>{o.discount > 0 && <p className="total"><span>Discount</span><span className="num">− {rupee(o.discount)}</span></p>}<p className="total big"><span>Total</span><span className="num">{owed(o.total, o.open)}</span></p></aside></div></Wrap>;
 }
@@ -214,7 +216,7 @@ export function PaymentFailed() {
   if (state.status === 'cancelled') return <Closed id={id} />;
   if (state.status === 'pending') return <Navigate to={`/payment/pending?order=${id}&how=${how}`} replace />;
   return <Wrap><div className="sheet stack result"><Mark kind="bad" /><h1>Payment not completed</h1><p className="soft measure">{state.reason || why || 'The payment did not go through.'} Your order is not lost: the parts are kept for you until {new Date(state.until).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })}.</p><p>Order <b className="code">{id}</b>, {rupee(state.total)}</p>
-    <div className="row"><Retry id={id} how={how} reload={reload} /><Link className="btn line" to={`/checkout/payment?order=${id}`}>Change payment method</Link></div><div className="row"><Do className="link" run={async () => { await server('POST', `/orders/${id}/cancel`, { reason: 'Not paid' }); nav('/cart'); }}>Return to cart and close this order</Do><Link className="link" to={helpLink(live, id)}>Contact support</Link></div></div></Wrap>;
+    <div className="row"><Retry id={id} how={how} reload={reload} /><Link className="btn line" to={`/checkout/payment?order=${id}`}>Change payment method</Link></div><div className="row"><Do className="link" run={async () => { await server('POST', `/orders/${id}/cancel`, { reason: 'Payment-related issue' }); nav('/cart'); }}>Return to cart and close this order</Do><Link className="link" to={helpLink(live, id)}>Contact support</Link></div></div></Wrap>;
 }
 export function PaymentPending() {
   const { live } = useStore(), { id, how, state, reload, gate } = usePayment(), [looks, setLooks] = useState(0);

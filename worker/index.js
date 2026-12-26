@@ -1,7 +1,11 @@
-// The Sparefixer server: accounts, shops, products, photos and the admin's edits.
+// The Sparefixer server: accounts, shops, products, photos, carts, orders, payments and the admin's edits.
 // Cloudflare runs it for /api/... and keeps its data in one small SQLite database (a Durable Object).
 import { DurableObject } from 'cloudflare:workers';
-import { checkPassword, clean, cleanAccount, cleanAge, isId, mobile, Refused, visible } from './rules.js';
+import { checkPassword, clean, cleanAccount, cleanAge, cleanMine, isId, mobile, Refused, visible } from './rules.js';
+import { deskFor, forShop, orders } from './orders.js';
+import { look, payMode, signed, sweep } from './pay.js';
+import { canBuy } from '../src/services/fitment.js';
+import { UNPAID } from '../src/services/orders.js';
 import { SETUP } from './setup.js';
 
 export default {
@@ -11,7 +15,7 @@ export default {
   },
 };
 
-const DAY = 864e5, COOKIE = '__Host-sparefixer', bytes = (s) => new TextEncoder().encode(s);
+const DAY = 864e5, COOKIE = '__Host-sparefixer', DEVICE = '__Host-sparefixer-device', LIFE = 6e5, TRIES = 3, bytes = (s) => new TextEncoder().encode(s);
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 const random = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
 const sha = async (s) => hex(await crypto.subtle.digest('SHA-256', bytes(s)));
@@ -22,20 +26,22 @@ async function scramble(password, salt = random(16)) {
   return salt + '$' + hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(salt), iterations: 100000 }, key, 256));
 }
 const reply = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { 'cache-control': 'no-store', ...headers } });
-const cookie = (token, days) => ({ 'set-cookie': `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${days * 86400}` });
+const cookie = (token, days, name = COOKIE) => ({ 'set-cookie': `${name}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${days * 86400}` });
+const sent = (request, name) => request.headers.get('cookie')?.match(new RegExp(`${name}=([0-9a-f]{64})`))?.[1];
 const CODE_ROLE = (r) => (['customer', 'admin'].includes(r) ? r : 'seller');
-const PUBLIC = ({ id, name, email, phone, role, blocked, at }) => ({ id, name, email, phone, role, blocked: !!blocked, at });
+const PUBLIC = ({ id, name, email, phone, role, blocked, at, guess }) => ({ id, name, email, phone, role, blocked: !!blocked, at, ...(guess && { guess: true }) });
 
 export class SiteData extends DurableObject {
   constructor(state, env) {
     super(state, env);
-    this.sql = state.storage.sql;
+    this.sql = state.storage.sql; this.state = state;
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, email TEXT UNIQUE, name TEXT, phone TEXT, role TEXT, hash TEXT, blocked INTEGER DEFAULT 0, at INTEGER);
       CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, account TEXT, until INTEGER);
       CREATE TABLE IF NOT EXISTS records (store TEXT, id TEXT, body TEXT, PRIMARY KEY (store, id));
       CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, type TEXT, body BLOB, owner TEXT, at INTEGER);
       CREATE TABLE IF NOT EXISTS codes (id TEXT PRIMARY KEY, code TEXT, n INTEGER DEFAULT 0, until INTEGER);
+      CREATE TABLE IF NOT EXISTS unproven (account TEXT PRIMARY KEY, device TEXT);
       CREATE TABLE IF NOT EXISTS tries (id TEXT PRIMARY KEY, n INTEGER, until INTEGER);
       CREATE TABLE IF NOT EXISTS log (n INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, who TEXT, what TEXT);
       CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);`);
@@ -47,6 +53,21 @@ export class SiteData extends DurableObject {
   write(store, item) { this.sql.exec('INSERT OR REPLACE INTO records VALUES (?, ?, ?)', store, item.id, JSON.stringify(item)); }
   note(who, what) { this.sql.exec('INSERT INTO log (at, who, what) VALUES (?, ?, ?)', Date.now(), who, what); this.sql.exec('DELETE FROM log WHERE n <= (SELECT MAX(n) FROM log) - 2000'); }
 
+  newId(prefix) { return `${prefix}-${random(6)}`; }
+  ordersOf(account) { return this.all("SELECT body FROM records WHERE store = 'orders' AND json_extract(body, '$.accountId') = ?", account).map((r) => JSON.parse(r.body)); }
+  tell(to, text, link) { this.sql.exec("DELETE FROM records WHERE store = 'notices' AND json_extract(body, '$.at') < ?", Date.now() - 90 * DAY); this.write('notices', { id: this.newId('note'), to, text, link, at: Date.now() }); }
+  tellAdmins(text, link) { for (const a of this.all("SELECT id FROM accounts WHERE role = 'admin'")) this.tell(a.id, text, link); }
+  // Saves a part. Who asked to hear when it is back gets a message once.
+  restock(old, item) {
+    this.write('products', item);
+    if (!canBuy(item) || !old || canBuy(old)) return;
+    for (const r of this.list('reports')) if (r.kind === 'back' && !r.told && [item.id, item.from].includes(r.ref)) { if (r.account) this.tell(r.account, `${item.name} ${item.partNo} is back in stock`, `/product/part--${item.id}`); this.write('reports', { ...r, told: true }); }
+  }
+  // Payments that never came and refunds on their way are looked at again later.
+  async wake(ms) { const at = Date.now() + ms, next = await this.state.storage.getAlarm(); if (!next || next > at) await this.state.storage.setAlarm(at); }
+  async alarm() { await sweep(this); }
+  desk(me) { return deskFor(this, me); }
+
   // Counts attempts, so passwords and the setup code cannot be guessed and reports cannot flood in.
   limit(id, max, minutes) {
     const now = Date.now(); this.sql.exec('DELETE FROM tries WHERE until < ?', now);
@@ -55,7 +76,7 @@ export class SiteData extends DurableObject {
     this.sql.exec('INSERT INTO tries VALUES (?, 1, ?) ON CONFLICT (id) DO UPDATE SET n = n + 1', id, now + minutes * 6e4);
   }
   async who(request) {
-    const token = request.headers.get('cookie')?.match(new RegExp(`${COOKIE}=([0-9a-f]{64})`))?.[1];
+    const token = sent(request, COOKIE);
     if (!token) return null;
     const s = this.one('SELECT * FROM sessions WHERE id = ? AND until > ?', await sha(token), Date.now()), a = s && this.one('SELECT * FROM accounts WHERE id = ? AND blocked = 0', s.account);
     return a ? { ...a, session: s.id } : null;
@@ -71,7 +92,7 @@ export class SiteData extends DurableObject {
 
   async fetch(request) {
     try { return await this.route(request); } catch (e) {
-      if (e instanceof Refused) return reply({ error: e.message }, e.status);
+      if (e instanceof Refused || e.status) return reply({ error: e.message, code: e.code, ...e.more }, e.status);
       console.error(e); return reply({ error: 'Something went wrong on the server. Nothing was changed.' }, 500);
     }
   }
@@ -80,6 +101,14 @@ export class SiteData extends DurableObject {
     if (go === 'GET photos') return this.photo(a1);
     const me = await this.who(request), ip = request.headers.get('cf-connecting-ip') || 'local';
     if (go === 'GET data') return this.data(me);
+    // Razorpay's messages only say where to look. The answer is always asked from Razorpay itself.
+    if (go === 'POST razorpay') {
+      const text = await request.text(), secret = this.env.RAZORPAY_WEBHOOK_SECRET;
+      if (!secret || !(await signed(secret, text, request.headers.get('x-razorpay-signature')))) throw new Refused('Wrong signature', 401);
+      const p = JSON.parse(text).payload || {}, id = p.payment?.entity?.notes?.order || p.refund?.entity?.notes?.order;
+      if (id && this.read('orders', id)) await look(this, id);
+      return reply({});
+    }
     if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) throw new Refused('This request did not come from the Sparefixer site', 403);
     const admin = () => { if (me?.role !== 'admin') throw new Refused(me ? 'Only the admin can do this' : 'Sign in first', me ? 403 : 401); };
     if (go === 'POST photos') { if (!me) throw new Refused('Sign in first', 401); if (me.role === 'customer') throw new Refused('A customer account cannot add photos', 403); return this.addPhoto(request, me); }
@@ -93,8 +122,10 @@ export class SiteData extends DurableObject {
     if (go === 'POST setup') return this.setup(body, ip);
     if (go === 'POST login') return this.login(body, ip);
     if (go === 'POST code') return this.sendCode(body, ip);
-    if (go === 'POST verify') return this.verify(body, ip);
-    if (go === 'POST reports') return this.report(body, ip);
+    if (go === 'POST verify') return this.verify(body, ip, sent(request, DEVICE));
+    if (go === 'POST reports') return this.report(body, ip, me);
+    if (area === 'shop') return reply(await orders(this, me, request.method, url.pathname.slice(9) + url.search, body, ip));
+    if (go === 'PUT records' && a1 === 'notices') return this.notice(a2, body, me, ip);
     if (!me) throw new Refused('Sign in first', 401);
     if (go === 'POST logout') { this.sql.exec('DELETE FROM sessions WHERE id = ?', me.session); return reply({}, 200, cookie('', 0)); }
     if (go === 'POST password') {
@@ -103,6 +134,7 @@ export class SiteData extends DurableObject {
       if (!this.one('DELETE FROM codes WHERE id = ? AND until > ? RETURNING id', 'password ' + me.session, Date.now()) && !same(await scramble(String(body.old || ''), me.hash.split('$')[0]), me.hash)) throw new Refused('Your current password is not right');
       this.setPassword(me.id, await scramble(body.password), me.session); this.note(me.name, 'changed their password'); return reply({});
     }
+    if (go === 'PUT mine') { this.write('mine', { id: me.id, data: cleanMine(body) }); return reply({}); }
     if (go === 'PUT me') {
       // A customer's number is how they sign in, so only the name can change.
       const f = cleanAccount({ ...me, name: body.name, phone: body.phone, ...(me.role === 'customer' && { phone: me.phone, email: 'x@x.in', role: 'seller' }) }, me);
@@ -117,8 +149,11 @@ export class SiteData extends DurableObject {
 
   // shortcut: sends every shop and product to every visitor, fetch them page by page once there are a few thousand
   async data(me) {
-    const key = await this.setupKey(), boss = me?.role === 'admin', seen = visible({ shops: this.list('shops'), products: this.list('products') }, me);
-    return reply({ app: 'sparefixer', me: me && { ...this.read('profiles', me.id), ...PUBLIC(me), byCode: !!this.one('SELECT id FROM codes WHERE id = ? AND until > ?', 'password ' + me.session, Date.now()) }, setup: this.one("SELECT v FROM meta WHERE k = 'setup'")?.v !== key, sms: !!this.env.SMS_KEY, ...seen, overrides: this.list('overrides'), settings: this.read('settings', 'site') || null, ...(boss && { reports: this.list('reports'), accounts: this.all('SELECT * FROM accounts ORDER BY at').map(PUBLIC) }) });
+    const key = await this.setupKey(), boss = me?.role === 'admin', seen = visible({ shops: this.list('shops'), products: this.list('products') }, me), settings = this.read('settings', 'site') || null, works = me && me.role !== 'customer';
+    return reply({ app: 'sparefixer', me: me && { ...this.read('profiles', me.id), ...PUBLIC(me), byCode: !!this.one('SELECT id FROM codes WHERE id = ? AND until > ?', 'password ' + me.session, Date.now()) }, setup: this.one("SELECT v FROM meta WHERE k = 'setup'")?.v !== key, sms: !!this.env.SMS_KEY, pay: payMode(this.env, settings?.open), ...seen, overrides: this.list('overrides'), settings, reviews: this.list('reviews').map(({ accountId, ...r }) => r),
+      ...(me && { mine: this.read('mine', me.id)?.data || null, notices: this.all("SELECT body FROM records WHERE store = 'notices' AND json_extract(body, '$.to') = ? ORDER BY json_extract(body, '$.at') DESC LIMIT 100", me.id).map((r) => JSON.parse(r.body)) }),
+      ...(works && { orders: this.list('orders').filter((o) => o.status !== UNPAID && (boss || o.lines.some((l) => l.sellerId === me.id))).map((o) => forShop(o, me)) }),
+      ...(boss && { reports: this.list('reports'), accounts: this.all('SELECT a.*, u.account IS NOT NULL AS guess FROM accounts a LEFT JOIN unproven u ON u.account = a.id ORDER BY a.at').map(PUBLIC) }) });
   }
 
   // ---- Accounts ----
@@ -147,44 +182,68 @@ export class SiteData extends DurableObject {
     return this.enter(a);
   }
   // ---- Sign-in with a code by SMS ----
-  byPhone(role, phone) { return this.one(`SELECT * FROM accounts WHERE phone = ? AND ${role === 'seller' ? "role NOT IN ('customer', 'admin')" : 'role = ?'}`, phone, ...(role === 'seller' ? [] : [role])); }
+  // A customer's number counts as theirs once a code by SMS proved it.
+  byPhone(role, phone) { return this.one(`SELECT * FROM accounts WHERE phone = ? AND ${role === 'seller' ? "role NOT IN ('customer', 'admin')" : 'role = ? AND id NOT IN (SELECT account FROM unproven)'}`, phone, ...(role === 'seller' ? [] : [role])); }
+  typed(phone, device) { return device && this.one('SELECT a.* FROM accounts a JOIN unproven u ON u.account = a.id WHERE a.phone = ? AND u.device = ?', phone, device); }
   freePhone(phone, me) {
     if (phone && me?.role !== 'customer' && this.one("SELECT id FROM accounts WHERE phone = ? AND role != 'customer' AND id != ?", phone, me?.id || '')) throw new Refused('Another account already uses this mobile number');
   }
+  // One sign-in has three tries. Asking for a new code or loading the page again keeps the count, and only a new sign-in after the third starts over.
+  // Until SMS is switched on a customer's code is shown on their own screen. Such an account opens only on the device it was made on.
   // shortcut: limits per number, per visitor and per day protect the SMS balance, add Cloudflare Turnstile if bots still use it up
   async sendCode(b, ip) {
-    if (!this.env.SMS_KEY) throw new Refused('Sign-in by SMS is not switched on yet', 503);
-    const role = CODE_ROLE(b.role), phone = mobile(b.phone), a = this.byPhone(role, phone);
-    this.limit('sms ip ' + ip, 10, 60); this.limit('sms ' + phone, 4, 30);
-    if (role !== 'customer' && !a) throw new Refused(role === 'admin' ? 'This is not the admin’s registered mobile number.' : 'No shop account uses this number. Contact Sparefixer to get one.', 404);
+    const bySms = !!this.env.SMS_KEY, role = CODE_ROLE(b.role), phone = mobile(b.phone), id = role + phone, now = Date.now();
+    if (!bySms && role !== 'customer') throw new Refused('Sign-in by SMS is not switched on yet', 503);
+    const a = bySms && this.byPhone(role, phone), old = this.one('SELECT * FROM codes WHERE id = ? AND until > ? AND n < ?', id, now, TRIES);
+    // The last code is still on its way: no second SMS within 30 seconds.
+    if (bySms && old && now - (old.until - LIFE) < 3e4) return reply({ lasts: Math.floor((old.until - now) / 1000), wait: Math.ceil((3e4 - (now - (old.until - LIFE))) / 1000), left: TRIES - old.n });
+    this.limit('sms ip ' + ip, bySms ? 10 : 30, 60); this.limit('sms ' + phone, bySms ? 4 : 10, 30);
+    if (bySms && role !== 'customer' && !a) throw new Refused(role === 'admin' ? 'This is not the admin’s registered mobile number.' : 'No shop account uses this number. Contact Sparefixer to get one.', 404);
     if (a?.blocked) throw new Refused('This account is blocked. Contact Sparefixer.', 403);
     // Few codes a day for one account, so nobody can keep guessing at it. The password still works.
-    this.limit(`sms day ${role} ${phone}`, role === 'admin' ? 5 : 10, 1440); this.limit('sms today', 300, 1440);
-    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'), salt = random(8);
-    this.sql.exec('INSERT OR REPLACE INTO codes VALUES (?, ?, 0, ?)', role + phone, salt + '$' + (await sha(salt + code)), Date.now() + 6e5);
-    const sent = await fetch(this.env.SMS_URL || 'https://api.startmessaging.com/otp/send', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': this.env.SMS_KEY }, body: JSON.stringify({ phoneNumber: '+91' + phone, variables: { otp: code, appName: 'Sparefixer' } }), signal: AbortSignal.timeout(15000) }).catch((e) => ({ ok: false, status: e.name }));
-    if (!sent.ok) { console.error('SMS service answered', sent.status); this.sql.exec('DELETE FROM codes WHERE id = ?', role + phone); throw new Refused('The SMS could not be sent. Try again in a minute.', 502); }
-    return reply({});
+    if (bySms) { this.limit(`sms day ${role} ${phone}`, role === 'admin' ? 5 : 10, 1440); this.limit('sms today', 300, 1440); }
+    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'), salt = random(8), hash = await sha(salt + code), n = old?.n || 0, until = now + LIFE;
+    this.sql.exec('INSERT OR REPLACE INTO codes VALUES (?, ?, ?, ?)', id, `${salt}$${hash}$`, n, until);
+    if (bySms) {
+      const r = await fetch(this.env.SMS_URL || 'https://api.startmessaging.com/otp/send', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': this.env.SMS_KEY }, body: JSON.stringify({ phoneNumber: '+91' + phone, variables: { otp: code, appName: 'Sparefixer' } }), signal: AbortSignal.timeout(15000) }).catch((e) => ({ ok: false, status: e.name }));
+      if (!r.ok) {
+        console.error('SMS service answered', r.status);
+        if (old) this.sql.exec('INSERT OR REPLACE INTO codes VALUES (?, ?, ?, ?)', id, old.code, old.n, old.until); else this.sql.exec('DELETE FROM codes WHERE id = ?', id);
+        throw new Refused('The SMS could not be sent. Try again in a minute.', 502);
+      }
+    }
+    return reply({ lasts: LIFE / 1000, wait: 30, left: TRIES - n, ...(!bySms && { shown: code }) });
   }
-  async verify(b, ip) {
-    this.limit('verify ' + ip, 40, 15);
-    const role = CODE_ROLE(b.role), phone = mobile(b.phone), id = role + phone;
-    this.sql.exec('DELETE FROM codes WHERE until < ? OR n >= 5', Date.now());
-    // Counted before it is compared, so guesses sent at the same moment cannot slip past the limit of five.
-    const c = this.one('UPDATE codes SET n = n + 1 WHERE id = ? RETURNING *', id);
-    if (!c) throw new Refused('That code has run out. Ask for a new one.', 410);
-    const [salt, hash] = c.code.split('$');
-    if (!same(await sha(salt + String(b.code || '').slice(0, 10)), hash)) throw new Refused(c.n < 5 ? `Wrong code. ${5 - c.n} ${c.n === 4 ? 'try' : 'tries'} left.` : 'Wrong code. Ask for a new one.', 401);
-    if (!this.one('DELETE FROM codes WHERE id = ? RETURNING id', id)) throw new Refused('That code was already used. Ask for a new one.', 410);
-    let a = this.byPhone(role, phone);
+  async verify(b, ip, token) {
+    this.limit('verify ' + ip, 60, 15);
+    const bySms = !!this.env.SMS_KEY, role = CODE_ROLE(b.role), phone = mobile(b.phone), id = role + phone, now = Date.now(), over = () => new Refused('Too many incorrect attempts. Please log in again.', 401, { code: 'locked', left: 0 });
+    this.sql.exec('DELETE FROM codes WHERE until < ?', now - 36e5);
+    // Counted before it is compared, so guesses sent at the same moment cannot slip past the limit.
+    const c = this.one('UPDATE codes SET n = n + 1 WHERE id = ? AND until > ? AND n < ? RETURNING *', id, now, TRIES);
+    if (!c) throw this.one('SELECT id FROM codes WHERE id = ? AND n >= ?', id, TRIES) ? over() : new Refused('This OTP has expired. Press “Resend OTP” to get a new one.', 410, { code: 'expired' });
+    const [salt, right, last] = c.code.split('$'), given = await sha(salt + String(b.code || '').slice(0, 10));
+    if (!same(given, right)) {
+      // The same wrong code again is a repeat after a lost connection, not another try.
+      const n = given === last ? this.one('UPDATE codes SET n = n - 1 WHERE id = ? RETURNING n', id).n : c.n, left = TRIES - n;
+      this.sql.exec('UPDATE codes SET code = ? WHERE id = ? AND code = ?', `${salt}$${right}$${given}`, id, c.code);
+      throw left > 0 ? new Refused(`Incorrect OTP. You have ${left} ${left === 1 ? 'attempt' : 'attempts'} remaining.`, 401, { code: 'wrong', left }) : over();
+    }
+    if (!this.one('DELETE FROM codes WHERE id = ? RETURNING id', id)) throw new Refused('That code was already used. Ask for a new one.', 410, { code: 'expired' });
+    const key = token || random(32), device = await sha(key);
+    let a = bySms ? this.byPhone(role, phone) : this.typed(phone, device);
+    // The number is proven now, so what was ordered on this device before belongs to it.
+    if (bySms && !a && role === 'customer' && (a = this.typed(phone, device))) this.sql.exec('DELETE FROM unproven WHERE account = ?', a.id);
     if (!a && role === 'customer') {
-      const name = 'Customer ' + phone.slice(-4);
-      this.sql.exec("INSERT INTO accounts VALUES (?, NULL, ?, ?, 'customer', NULL, 0, ?)", 'acc-' + random(8), name, phone, Date.now()); this.note(name, 'joined as a customer');
-      a = this.byPhone(role, phone);
+      const name = 'Customer ' + phone.slice(-4), me = 'acc-' + random(8);
+      this.sql.exec("INSERT INTO accounts VALUES (?, NULL, ?, ?, 'customer', NULL, 0, ?)", me, name, phone, now); this.note(name, 'joined as a customer');
+      if (!bySms) this.sql.exec('INSERT INTO unproven VALUES (?, ?)', me, device);
+      a = this.one('SELECT * FROM accounts WHERE id = ?', me);
     }
     if (!a || a.blocked) throw new Refused('This account cannot sign in. Contact Sparefixer.', 403);
     if (role === 'admin') this.note(a.name, 'signed in as admin with a code by SMS');
-    return this.enter(a, true);
+    const r = await this.enter(a, true);
+    if (!bySms && !token) r.headers.append('set-cookie', cookie(key, 400, DEVICE)['set-cookie']);
+    return r;
   }
   setPassword(id, hash, keep = '') { this.sql.exec('UPDATE accounts SET hash = ? WHERE id = ?', hash, id); this.sql.exec('DELETE FROM sessions WHERE account = ? AND id != ?', id, keep); }
   async accounts(method, id, b, me) {
@@ -194,7 +253,7 @@ export class SiteData extends DurableObject {
       if (id === me.id) throw new Refused('You cannot delete your own account');
       // Its shops stay, and move to the admin.
       for (const s of ['shops', 'products']) for (const x of this.list(s)) if (x.sellerId === id) this.write(s, { ...x, sellerId: me.id });
-      this.sql.exec('DELETE FROM sessions WHERE account = ?', id); this.sql.exec('DELETE FROM accounts WHERE id = ?', id); this.sql.exec("DELETE FROM records WHERE store = 'profiles' AND id = ?", id); this.note(me.name, `deleted the account of ${old.name}`); return reply({});
+      this.sql.exec('DELETE FROM sessions WHERE account = ?', id); this.sql.exec('DELETE FROM accounts WHERE id = ?', id); this.sql.exec("DELETE FROM records WHERE store IN ('profiles', 'mine') AND id = ?", id); this.sql.exec('DELETE FROM unproven WHERE account = ?', id); this.note(me.name, `deleted the account of ${old.name}`); return reply({});
     }
     if (method !== 'POST' && !(method === 'PUT' && old)) return reply({ error: 'Not found' }, 404);
     if (old?.role === 'customer') throw new Refused('Customers change their own details');
@@ -215,7 +274,10 @@ export class SiteData extends DurableObject {
     if (store === 'reports') throw new Refused('Nothing is saved there', 404);
     const old = this.read(store, id), item = clean(store, id, body, me, old, store === 'products' && this.read('shops', body.shopId));
     if (store === 'shops' && !this.one('SELECT id FROM accounts WHERE id = ?', item.sellerId)) item.sellerId = me.id;
-    this.write(store, item); if (old) this.tidy(old);
+    // `was` is the stock the shop saw. When it only changed something else, what was sold in the meantime stays sold.
+    if (store === 'products' && old && body.was !== undefined && item.stock === body.was) item.stock = old.stock;
+    if (store === 'products') this.restock(old, item); else this.write(store, item);
+    if (old) this.tidy(old);
     if (store === 'shops' && old && old.sellerId !== item.sellerId) for (const p of this.list('products')) if (p.shopId === id) this.write('products', { ...p, sellerId: item.sellerId });
     const name = item.name || item.vehicle?.m || item.fields?.name || id;
     this.note(me.name, store === 'settings' ? 'changed the website settings' : item.place ? `removed the map listing ${name}` : store === 'overrides' ? `edited the catalogue: ${name}` : `${old ? (item.hidden !== !!old.hidden ? (item.hidden ? 'hid' : 'showed') : 'edited') : 'added'} the ${store === 'shops' ? 'shop' : 'part'} ${name}`);
@@ -231,10 +293,20 @@ export class SiteData extends DurableObject {
     this.note(me.name, store === 'reports' ? `closed a report about ${old.label}` : old.place ? `put back the map listing ${old.name}` : `deleted ${old.name || old.vehicle?.m || old.fields?.name || id}`);
     return reply({});
   }
-  // Any visitor can report a part or a shop. The admin reads and closes reports.
-  report(b, ip) {
+  // A message on the site. Its reader marks it as read, the admin and an owner can write one, and a visitor can ask a shop for a visit.
+  notice(id, b, me, ip) {
+    const old = this.read('notices', id);
+    if (old) { if (old.to !== me?.id) throw new Refused('This belongs to another account', 403); const item = { ...old, read: b.read === true }; this.write('notices', item); return reply({ item }); }
+    const own = me && (me.role === 'admin' || b.to === me.id), shop = this.list('shops').some((s) => s.sellerId === b.to && !s.hidden);
+    if (!isId(id) || !(own || shop)) throw new Refused('That message has no reader', 404);
+    if (!own) this.limit('visit ' + ip, 5, 60);
+    const item = { id, to: String(b.to), text: (own ? '' : 'Visit request ') + String(b.text || '').replace(/^Visit request /, '').slice(0, 400), link: own && /^\/[\w/-]*$/.test(b.link) ? b.link : '/seller', at: Date.now() };
+    this.write('notices', item); return reply({ item });
+  }
+  // Any visitor can report a part or a shop, or ask about one. The admin reads and closes these.
+  report(b, ip, me) {
     this.limit('report ' + ip, 5, 60);
-    const cut = (v, n) => String(v || '').trim().slice(0, n), item = { id: 'report-' + random(8), kind: b.kind === 'shop' ? 'shop' : 'product', ref: cut(b.ref, 80), label: cut(b.label, 200), reason: cut(b.reason, 80), text: cut(b.text, 1000), by: cut(b.by, 80) || 'A visitor', at: Date.now() };
+    const cut = (v, n) => String(v || '').trim().slice(0, n), item = { id: 'report-' + random(8), kind: ['shop', 'back'].includes(b.kind) ? b.kind : 'product', ...(me && { account: me.id }), ref: cut(b.ref, 80), label: cut(b.label, 200), reason: cut(b.reason, 80), text: cut(b.text, 1000), by: cut(b.by, 80) || 'A visitor', at: Date.now() };
     if (!isId(item.ref) || !item.text) throw new Refused('Tell us what is wrong');
     if (this.one("SELECT COUNT(*) AS n FROM records WHERE store = 'reports'").n >= 500) throw new Refused('Reports are full right now. Please call or email us.', 429);
     this.write('reports', item); return reply({ item });

@@ -1,51 +1,63 @@
 // Pure order rules, covered by `npm test`.
 import { cannotReach, reaches } from '../data/delivery.js';
-import { fitFor, lineProblem, withId } from './fitment.js';
-import { totalText } from './text.js';
+import { fitFor, lineProblem, priceFor, withId } from './fitment.js';
 
 export const STATUSES = ['Placed', 'Confirmed', 'Processing', 'Packed', 'Shipped', 'Out for delivery', 'Delivered'];
+export const UNPAID = 'Awaiting payment'; // an online order whose money has not arrived yet
 // The same steps as the marketplace server names them.
-const STEP = { Placed: 'placed', Confirmed: 'accepted', Processing: 'processing', Packed: 'packed', Shipped: 'shipped', 'Out for delivery': 'out_for_delivery', Delivered: 'delivered', Cancelled: 'cancelled' };
-const stepOf = (status) => STEP[status];
-const orderShops = (o) => [...new Set(o.lines.map((l) => l.shopId || null))];
-export const orderTotal = (o) => totalText(o.total, o.lines.filter((l) => !l.price).length);
-export const moved = (o, status) => ({ ...o, status, log: [...o.log, { status, at: Date.now() }] });
-// The prices agreed with the customer by phone, one for each line.
-export function withPrices(o, prices) {
-  const lines = o.lines.map((l, i) => ({ ...l, price: +prices[i] }));
-  return { ...o, lines, total: lines.reduce((n, l) => n + l.price * l.qty, 0) + (o.fee || 0) };
+const STEP = { [UNPAID]: 'payment_pending', Placed: 'placed', Confirmed: 'accepted', Processing: 'processing', Packed: 'packed', Shipped: 'shipped', 'Out for delivery': 'out_for_delivery', Delivered: 'delivered', Cancelled: 'cancelled' };
+const HOUSE = { id: 'sparefixer', name: 'Sparefixer catalogue', city: '' }; // catalogue parts that no shop has listed yet
+const shopOf = (l) => l.shopId || HOUSE.id;
+
+// ---- Who has how much of an order ----
+// Every shop moves its own part. The order as a whole is as far as its slowest part.
+export const orderShops = (o) => [...new Set(o.lines.map(shopOf))];
+export const stateOf = (o, shop) => o.states?.[shop] || o.status;
+export const linesOf = (o, shop) => o.lines.filter((l) => shopOf(l) === shop);
+export const sumOf = (lines) => lines.reduce((n, l) => n + (l.price || 0) * l.qty, 0);
+export const canStillCancel = (status) => status === UNPAID || (STATUSES.includes(status) && STATUSES.indexOf(status) < STATUSES.indexOf('Shipped'));
+export function moved(o, status, shops = orderShops(o)) {
+  const all = orderShops(o), states = Object.fromEntries(all.map((id) => [id, shops.includes(id) ? status : stateOf(o, id)])), open = Object.values(states).filter((x) => x !== 'Cancelled');
+  return { ...o, states, status: open.length ? open.reduce((a, b) => (STATUSES.indexOf(b) < STATUSES.indexOf(a) ? b : a)) : 'Cancelled', log: [...o.log, { status, at: Date.now(), ...(all.length > 1 && shops.length < all.length && { shop: shops[0] }) }] };
+}
+// Takes the parts of these shops out. What is left to pay on delivery goes down, and money that was paid online is owed back.
+export function cancelled(o, shops, reason) {
+  const next = moved(o, 'Cancelled', shops), left = o.lines.filter((l) => next.states[shopOf(l)] !== 'Cancelled'), gone = o.lines.filter((l) => shops.includes(shopOf(l))), back = sumOf(gone) + (left.length ? 0 : o.fee || 0);
+  return { order: { ...next, reason, reasons: { ...o.reasons, ...Object.fromEntries(shops.map((id) => [id, reason])) }, ...(left.length && !o.paid && { total: sumOf(left) + (o.fee || 0) }), ...(o.paid && { refunds: [...(o.refunds || []), { id: `${o.id}-R${(o.refunds?.length || 0) + 1}`, amount: back, status: 'pending', payment: o.paid, at: Date.now() }] }) }, gone };
 }
 
-// ---- The demo store's answers, in the shape the marketplace server uses ----
-// `s` is the store. What an order of these parts would cost now, and what stands in its way.
+// ---- The answers, in the shape the marketplace server uses. `s` is what is on sale now, see desk.js ----
 const unset = (fee) => fee === '' || fee == null; // no delivery fee was set, so it is not called free
-const HOUSE = { id: 'sparefixer', name: 'Sparefixer catalogue', city: '' }; // catalogue parts that no shop has listed yet
+export const lineWith = (product, line) => { const price = product ? priceFor(product, line.vehicle) : { state: 'gone' }; return { ...line, product, price, total: price.amount && product.price ? price.amount * line.qty : null }; };
+const inDays = (n) => (+n > 0 ? new Date(Date.now() + 198e5 + n * 864e5).toISOString().slice(0, 10) : null); // counted from today in India
 
 const FIT = { yes: 'confirmed', any: 'universal', maybe: 'check' };
+// What these parts would cost now, and what stands in the way of ordering them.
 export function quote(s, { items, addressId, methods = {} }) {
-  const address = s.data.addresses.find((a) => a.id === addressId) || null, garage = s.data.vehicles.map((v) => v.id);
+  const address = s.data.addresses.find((a) => a.id === addressId) || null, garage = s.data.vehicles?.map((v) => v.id), used = new Map();
   const lines = items.map((w) => {
-    const vehicle = withId(w.vehicle), l = s.lineOf({ key: `${w.offerId}@${vehicle?.id || ''}`, id: w.offerId, qty: w.qty, vehicle }), p = l.product, price = p?.price > 0 ? p.price : null, problem = lineProblem(l, garage);
+    const vehicle = withId(w.vehicle), l = lineWith(s.productById.get(w.offerId), { key: `${w.offerId}@${vehicle?.id || ''}`, id: w.offerId, qty: w.qty, vehicle }), p = l.product, price = p?.price > 0 ? p.price : null, all = (used.get(w.offerId) || 0) + w.qty; // the same part can be there twice, for two vehicles
+    const problem = lineProblem(l, garage) || (all > p.stock ? `Only ${p.stock} left` : '');
+    if (!problem) used.set(w.offerId, all);
     return { offerId: w.offerId, productId: w.offerId, key: l.key, qty: w.qty, vehicle, name: p?.name, brand: p?.brand, partNo: p?.partNo, shopId: p?.shop?.id || HOUSE.id, shop: p?.shop?.name || HOUSE.name, fit: p && FIT[fitFor(p, vehicle).state], price, mrp: p?.mrp || null, discount: 0, total: problem ? null : price * w.qty, available: p?.stock ?? 0, problem };
   });
   const good = lines.filter((l) => !l.problem), fee = +s.settings.deliveryFee || 0;
   const shops = [...new Set(good.map((l) => l.shopId))].map((id) => {
     const shop = s.shopById.get(id) || HOUSE, canPickup = !!shop.pickup, canDeliver = shop.delivers !== false, method = methods[id] || (canDeliver ? 'delivery' : 'pickup');
-    return { id, name: shop.name, slug: shop.slug, city: shop.city, canDeliver, canPickup, method, expected: null, shipping: 0, problem: method === 'delivery' && address && !reaches(address) ? cannotReach(address) : '' };
+    return { id, name: shop.name, slug: shop.slug, city: shop.city, canDeliver, canPickup, method, expected: method === 'delivery' ? inDays(s.settings.deliveryDays) : null, shipping: 0, problem: method === 'delivery' && address && !reaches(address) ? cannotReach(address) : '' };
   });
   const sent = shops.find((x) => x.method === 'delivery'), subtotal = good.reduce((n, l) => n + l.total, 0), shipping = sent ? fee : 0;
   if (sent) sent.shipping = fee;
   return { lines, shops, coupon: null, couponProblem: '', subtotal, discount: 0, shipping, total: subtotal + shipping, tax: null, taxes: [], shippingNote: sent && !unset(s.settings.deliveryFee) ? '' : sent ? 'Agreed by phone' : '' };
 }
 
-// A saved demo order. It has one status for all its parts.
 export function orderJson(o, s) {
-  const status = stepOf(o.status), log = o.log.map((e) => ({ status: stepOf(e.status), label: e.status, note: '', shop: null, at: e.at })), moving = STATUSES.indexOf(o.status), can = moving >= 0 && moving < STATUSES.indexOf('Shipped');
-  const parts = orderShops(o).map((shopId) => {
-    const own = o.lines.map((l, i) => ({ ...l, i })).filter((l) => (l.shopId || null) === shopId), shop = s.shopById.get(shopId);
-    return { id: `${o.id}:${shopId || HOUSE.id}`, ref: o.id, status, label: o.status, method: own[0].method || 'delivery', shop: shop ? { id: shop.id, name: shop.name, slug: shop.slug, phone: shop.phone, address: shop.address, city: shop.city, point: shop.point } : { ...HOUSE, id: shopId || HOUSE.id, name: own[0].shop }, canCancel: can, cancelReason: o.reason || '', returnUntil: null, expected: null, code: null, delivery: null, courier: '', trackingNo: '', trackingUrl: '', invoice: null, deliveredAt: o.log.find((e) => e.status === 'Delivered')?.at || null,
+  const name = (id) => s.shopById.get(id)?.name || linesOf(o, id)[0]?.shop, log = o.log.map((e) => ({ status: STEP[e.status], label: e.status, note: '', shop: e.shop ? name(e.shop) : null, at: e.at }));
+  const parts = orderShops(o).map((id) => {
+    const own = o.lines.map((l, i) => ({ ...l, i })).filter((l) => shopOf(l) === id), shop = s.shopById.get(id), at = stateOf(o, id), step = STATUSES.indexOf(at), method = own[0].method || 'delivery';
+    return { id: `${o.id}:${id}`, ref: `${o.id}:${id}`, status: STEP[at], label: at, method, shop: shop ? { id, name: shop.name, slug: shop.slug, phone: shop.phone, address: shop.address, city: shop.city, point: shop.point } : { ...HOUSE, id, name: own[0].shop }, total: sumOf(own), canCancel: canStillCancel(at), cancelReason: o.reasons?.[id] || o.reason || '', returnUntil: null, expected: o.expected?.[id] || null, code: null, delivery: null, courier: '', trackingNo: '', trackingUrl: '', invoice: s.bills && step >= 1 ? `BILL/${o.id}/${orderShops(o).indexOf(id) + 1}` : null, deliveredAt: at === 'Delivered' ? o.log.findLast((e) => e.status === 'Delivered' && (!e.shop || e.shop === id))?.at || null : null,
       items: own.map((l) => ({ id: `${o.id}:${l.i}`, offerId: l.productId, productId: l.productId, name: l.name, brand: l.brand, partNo: l.partNo, qty: l.qty, price: l.price || null, total: l.price ? l.price * l.qty : null, vehicle: l.car || null, vehicleText: l.vehicle, returned: 0, returnable: false, reviewed: s.reviews.some((r) => r.productId === l.productId && r.accountId === o.accountId) })) };
   });
-  const open = o.lines.filter((l) => !l.price).length, subtotal = o.lines.reduce((n, l) => n + (l.price || 0) * l.qty, 0);
-  return { id: o.id, status, label: o.status, customer: o.customer, address: o.address, payment: o.payment, paid: o.status === 'Delivered', subtotal, discount: 0, shipping: o.fee || 0, shippingNote: unset(o.fee) ? 'Agreed by phone' : '', total: o.total, open, note: o.note || '', test: true, demo: true, at: o.at, payBy: null, returnDays: null, items: o.lines.map((l) => l.name + (l.qty > 1 ? ` × ${l.qty}` : '')).join(', '), parts, log, returns: [], payments: [], refunds: [] };
+  const open = o.lines.filter((l) => !l.price).length, test = o.demo !== false;
+  return { id: o.id, status: STEP[o.status], label: o.status, customer: o.customer, address: o.address, payment: o.payment, paid: !!o.paid || o.status === 'Delivered', subtotal: sumOf(o.lines), discount: 0, shipping: o.fee || 0, shippingNote: unset(o.fee) ? 'Agreed by phone' : '', total: o.total, open, note: o.note || '', test, demo: test, at: o.at, payBy: o.payBy || null, returnDays: null, items: o.lines.map((l) => l.name + (l.qty > 1 ? ` × ${l.qty}` : '')).join(', '), parts, log, returns: [], payments: o.payments || [], refunds: (o.refunds || []).map(({ id, amount, status }) => ({ id, amount, status })) };
 }

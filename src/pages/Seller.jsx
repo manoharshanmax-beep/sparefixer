@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
 import { Bell, Boxes, ChartNoAxesColumn, ClipboardList, LayoutDashboard, Package, Plus, Settings, Star, Store as Shop } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
@@ -9,11 +9,11 @@ import { newId } from '../services/storage.js';
 import { dateText, download, parseCsv, plural, searchable, toCsv } from '../services/text.js';
 import { ChangePassword, isSeller, LoginForm } from '../components/LoginDialog.jsx';
 import { kindLabel, OpenState, ShopFront } from '../components/Shops.jsx';
-import { AddressLines } from '../components/AddressForm.jsx';
 import FitEditor from '../components/FitEditor.jsx';
 import PhotoUpload from '../components/PhotoUpload.jsx';
 import { Confirm, Empty, Field, Loading, need, Note, priceOk, ProductPhoto, ShopScene, Stars, useForm, useSeo } from '../components/ui.jsx';
-import { STATUSES } from '../services/orders.js';
+import OrderWork from '../components/OrderWork.jsx';
+import { stateOf } from '../services/orders.js';
 import { LIVE } from '../services/live.js';
 import NotFound from './NotFound.jsx';
 
@@ -51,10 +51,10 @@ export function SellerHome() {
   const { account, shop, own, orders, mine } = useSeller(), { notices } = useStore();
   useSeo('Seller dashboard', '', { index: false });
   if (!mine.length) return <Empty top title={`Welcome, ${account.name}`} action="Add my shop" to="/seller/shops/new">Your account starts empty. Add your shop first, then list the parts it stocks.</Empty>;
-  const low = own.filter((p) => p.stock != null && p.stock <= 5), open = orders.filter((o) => !['Delivered', 'Cancelled'].includes(o.status));
+  const low = own.filter((p) => p.stock != null && p.stock <= 5), open = orders.filter((o) => !['Delivered', 'Cancelled'].includes(stateOf(o, shop.id)));
   const visits = notices.filter((n) => n.to === account.id && n.text.startsWith('Visit request')).sort((a, b) => b.at - a.at);
   return <div className="stack"><div className="between"><div><h1>{shop.name}</h1><p className="row-s soft">{shop.city} <OpenState shop={shop} /></p></div><div className="row"><Link className="btn" to={`/shops/${shop.slug}`}>See my shop page</Link><Link className="btn line" to="/shops">Shops page</Link></div></div>
-    <div className="stats"><div><b>{own.length}</b>Products listed</div><div><b>{open.length}</b>Demo orders to handle</div><div><b>{low.length}</b>Low or out of stock</div><div><b>{visits.length}</b>Visit requests</div></div>
+    <div className="stats"><div><b>{own.length}</b>Products listed</div><div><b>{open.length}</b>Orders to handle</div><div><b>{low.length}</b>Low or out of stock</div><div><b>{visits.length}</b>Visit requests</div></div>
     {!own.length && <Empty title="Your shop is live. Now list your parts" action="Add parts" to="/seller/products/quick">Pick them from the catalogue and set your price and stock. They appear on your shop page straight away.</Empty>}
     {open.length > 0 && <section className="sheet stack-s"><div className="between"><h2>Orders to handle</h2><Link className="link" to="/seller/orders">All orders</Link></div><OrderList orders={open.slice(0, 5)} /></section>}
     {visits.length > 0 && <section className="sheet stack-s"><h2>Visit requests</h2><div className="rows">{visits.slice(0, 5).map((n) => <p key={n.id} style={{ paddingBlock: 10 }}>{n.text.replace('Visit request for ', '')}</p>)}</div></section>}
@@ -112,14 +112,14 @@ const NeedShop = () => <Empty top title="Add your shop first" action="Add my sho
 
 // Pick parts from the catalogue and publish them one by one with a price and stock.
 export function QuickAdd() {
-  const { shop, own } = useSeller(), { catalogue } = useStore(), [q, setQ] = useState(''), [cat, setCat] = useState(''), [n, setN] = useState(12);
+  const { shop, own } = useSeller(), { catalogue } = useStore(), [params] = useSearchParams(), [q, setQ] = useState(params.get('find') || ''), [cat, setCat] = useState(''), [n, setN] = useState(12);
   useSeo('Add parts', '', { index: false });
   const has = new Set(own.map((p) => normPart(p.brand + p.partNo)));
   if (!shop) return <NeedShop />;
   const words = q.split(/\s+/).map((w) => searchable(w).replace(/s$/, '')).filter(Boolean);
   const list = (catalogue.data || []).filter((p) => (!cat || p.cat === cat) && (!words.length || words.every((w) => searchable(`${p.name} ${p.brand} ${p.partNo} ${p.rules.map((r) => r.k).join(' ')}`).includes(w) )));
   const cats = CATEGORIES.filter((c) => (catalogue.data || []).some((p) => p.cat === c.id));
-  return <div className="stack"><div className="between"><div><h1>Add parts</h1><p className="soft">Set your price and stock, then publish. The part appears at {shop.name} straight away.</p></div><Link className="btn line" to={`/shops/${shop.slug}`}>See my shop page</Link></div>
+  return <div className="stack"><div className="between"><div><h1>Add parts</h1><p className="soft">Set your price and stock, then publish. The part appears at {shop.name} straight away, and customers can buy it once it has both.</p></div><Link className="btn line" to={`/shops/${shop.slug}`}>See my shop page</Link></div>
     <input className="input" type="search" value={q} onChange={(e) => { setQ(e.target.value); setN(12); }} placeholder="Swift brake pad, or a part number" aria-label="Search the catalogue" />
     <div className="chips slide" role="group" aria-label="Category"><button className="chip" aria-pressed={!cat} onClick={() => setCat('')}>All</button>{cats.map((c) => <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => { setCat(c.id); setN(12); }}>{c.name}</button>)}</div>
     {catalogue.loading ? <Loading /> : <div className="sheet rows" style={{ paddingBlock: 4 }}>{list.slice(0, n).map((p) => <QuickRow key={p.id} p={p} added={has.has(normPart(p.brand + p.partNo))} />)}{!list.length && <p className="soft" style={{ paddingBlock: 20 }}>No part number matches. Add it with the button below.</p>}</div>}
@@ -135,7 +135,7 @@ function QuickRow({ p, added }) {
     setBad('');
     const { id, name, brand, partNo, cat, sub, kind, mrp, about, rules } = p;
     try { await put('products', { id: newId('sp'), name, brand, partNo, cat, sub, kind, mrp: mrp ?? null, about, rules: rules.map(({ source, s, ...r }) => r), price: +price, stock: stock === '' ? null : +stock, photos: [], universal: false, sellerId: shop.sellerId, shopId: shop.id, at: Date.now(), from: id }); } catch (err) { return setBad(err.message); }
-    toast(`${p.name} is on your shop page`, { label: 'See my shop', to: `/shops/${shop.slug}` });
+    toast(stock === '' ? `${p.name} is on your shop page. Add a stock count so customers can buy it.` : `${p.name} is on sale at your shop`, { label: 'See my shop', to: `/shops/${shop.slug}` });
   };
   return <form className="quick" onSubmit={add} noValidate><span className="tile-pic"><ProductPhoto product={p} /></span><div><b>{p.name}</b><p className="small soft">{p.brand} <span className="code">{p.partNo}</span></p><p className="small faint">For {models.slice(0, 3).join(', ')}{models.length > 3 && ` and ${models.length - 3} more`}</p>{bad && <p className="err" role="alert">{bad}</p>}</div>
     {added ? <span className="tag ok">On your page</span> : <div className="row-s"><input className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Price ₹" aria-label={`Your price for ${p.partNo}`} /><input className="input" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value)} placeholder="Stock" aria-label={`Your stock of ${p.partNo}`} /><button className="btn sm" style={{ minHeight: 44 }}>Publish</button></div>}</form>;
@@ -150,6 +150,7 @@ export function SellerProductForm() {
   return <ProductForm key={id || 'new'} product={p} />;
 }
 function ProductForm({ product }) {
+  const was = useRef(product?.stock).current; // the stock this form was opened with
   const { mine, shop } = useSeller(), { catalogue, put, toast } = useStore(), nav = useNavigate(), [params] = useSearchParams();
   const [find, setFind] = useState(params.get('part') || ''), [photos, setPhotos] = useState(product?.photos || []), [rules, setRules] = useState(product?.rules || []), [universal, setUniversal] = useState(!!product?.universal), [problem, setProblem] = useState('');
   const form = useForm({ name: '', brand: '', partNo: '', oem: '', cat: 'brakes', sub: '', kind: 'Aftermarket', price: '', mrp: '', stock: '', warranty: '', contents: '', fitting: '', about: '', paused: 'no', ...product, shopId: product?.shopId || shop.id, specs: (product?.specs || []).map((s) => s.join(': ')).join('\n'), price: product?.price ?? '', mrp: product?.mrp ?? '', stock: product?.stock ?? '', paused: product?.paused ? 'yes' : 'no' },
@@ -164,7 +165,7 @@ function ProductForm({ product }) {
     const n = (x) => (x === '' || x == null ? null : Number(x));
     const { shop: _, ...old } = product || {};
     const item = { ...old, ...v, name: v.name.trim(), brand: v.brand.trim(), partNo: v.partNo.trim(), price: n(v.price), mrp: n(v.mrp), stock: n(v.stock), paused: v.paused === 'yes', specs: v.specs.split('\n').map((l) => l.split(':')).filter((x) => x.length > 1 && x[0].trim()).map(([a, ...b]) => [a.trim(), b.join(':').trim()]), photos, rules: universal ? [] : rules, universal, id: product?.id || newId('sp'), sellerId: mine.find((x) => x.id === v.shopId).sellerId, at: product?.at || Date.now() };
-    delete item.shop;
+    delete item.shop; if (product && !LIVE) item.was = was;
     try { await put('products', item); toast('Product published', { label: 'See my shop', to: `/shops/${mine.find((x) => x.id === item.shopId)?.slug}` }); nav('/seller/products'); } catch (err) { setProblem(err.message); }
   };
   return (
@@ -175,7 +176,7 @@ function ProductForm({ product }) {
         <Field label="Genuine or aftermarket" name="kind" as="select" form={form} hint="Choose genuine only when the box carries the vehicle maker’s own label."><option value="Aftermarket">Aftermarket</option><option value="OEM">Genuine OEM</option></Field>
         <div className="stack-s"><span className="legend">Photos</span><p className="small soft">Photograph the actual part or its box. Without a photo we show a picture of the part type, marked as typical.</p><PhotoUpload photos={photos} onChange={setPhotos} label="photo" max={6} /></div></div>
       <div className="sheet form"><h2>Vehicles it fits</h2><label className="check"><input type="checkbox" checked={universal} onChange={(e) => setUniversal(e.target.checked)} />Universal, not tied to a vehicle (oils, tools, some accessories)</label>{!universal && <FitEditor rules={rules} onChange={(r) => { setRules(r); setProblem(''); }} />}</div>
-      <div className="sheet form"><h2>Price and stock</h2><div className="cols"><Field label="Selling price (₹)" name="price" inputMode="decimal" form={form} hint="Leave empty to show “Price unavailable”." /><Field label="MRP on the box (₹)" name="mrp" inputMode="decimal" form={form} /><Field label="Quantity in stock" name="stock" inputMode="numeric" form={form} hint="Leave empty to show “Check availability”." /></div><div className="cols"><Field label="Shop" name="shopId" as="select" form={form}>{mine.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Field><Field label="Availability" name="paused" as="select" form={form}><option value="no">Available</option><option value="yes">Not available right now</option></Field></div></div>
+      <div className="sheet form"><h2>Price and stock</h2><div className="cols"><Field label="Selling price (₹)" name="price" inputMode="decimal" form={form} hint="Needed before anyone can buy it." /><Field label="MRP on the box (₹)" name="mrp" inputMode="decimal" form={form} /><Field label="Quantity in stock" name="stock" inputMode="numeric" form={form} hint="Needed before anyone can buy it. It goes down with every order." /></div><div className="cols"><Field label="Shop" name="shopId" as="select" form={form}>{mine.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Field><Field label="Availability" name="paused" as="select" form={form}><option value="no">Available</option><option value="yes">Not available right now</option></Field></div></div>
       <div className="sheet form"><h2>More details</h2><Field label="Description" name="about" as="textarea" form={form} /><Field label="Specifications" name="specs" as="textarea" form={form} hint="One per line, like “Diameter: 252 mm”." /><div className="cols"><Field label="Warranty (optional)" name="warranty" form={form} /><Field label="In the box (optional)" name="contents" form={form} /><Field label="Fitting notes (optional)" name="fitting" form={form} /></div></div>
       {problem && <Note kind="bad">{problem}</Note>}<div className="row"><button className="btn">Save product</button><Link className="btn quiet" to="/seller/products">Cancel</Link></div></form>
   );
@@ -195,20 +196,20 @@ function StockRow({ p }) {
 }
 
 function OrderList({ orders }) {
-  const { account, shop } = useSeller(), { moveOrder: move } = useStore();
-  return <div className="rows">{orders.map((o) => { const next = STATUSES[STATUSES.indexOf(o.status) + 1]; return <div key={o.id} className="stack-s" style={{ paddingBlock: 16 }}><div className="between"><span><b className="code">{o.id}</b> <span className="small soft">{dateText(o.at)}, {o.customer}</span></span><span className="row"><span className="tag">{o.status}</span><b className="num">{inr(lineTotal(o, account.id, shop?.id))}</b></span></div>{o.lines.filter((l) => l.sellerId === account.id && (!shop || l.shopId === shop.id)).map((l) => <p key={l.productId}>{l.qty} × {l.name} <span className="code soft">{l.partNo}</span> <span className="small soft">for {l.vehicle}</span></p>)}{o.status === 'Cancelled' ? o.reason && <p className="small">Cancelled by the customer: {o.reason}</p> : <AddressLines a={o.address} go />}{next && o.status !== 'Cancelled' && <div className="row"><button className="btn sm" onClick={() => move(o, next)}>Mark {next.toLowerCase()}</button>{o.status === 'Placed' && <button className="btn line sm" onClick={() => move(o, 'Cancelled')}>Decline order</button>}</div>}</div>; })}</div>;
+  const { shop } = useSeller();
+  return <div className="rows">{orders.map((o) => <div key={o.id} className="stack-s" style={{ paddingBlock: 16 }}><OrderWork o={o} shops={[shop.id]} /></div>)}</div>;
 }
-export function SellerOrders() { const { orders } = useSeller(); useSeo('Seller orders', '', { index: false }); return <div className="stack"><div><h1>Orders</h1><p className="soft">Demo orders placed in this browser for the selected shop.</p></div>{orders.length ? <div className="sheet" style={{ paddingBlock: 4 }}><OrderList orders={orders} /></div> : <Empty title="No orders yet">When a demo customer orders one of your parts, it will appear here.</Empty>}</div>; }
+export function SellerOrders() { const { orders } = useSeller(), { online } = useStore(); useSeo('Seller orders', '', { index: false }); return <div className="stack"><div><h1>Orders</h1><p className="soft">{online ? 'Orders with parts of the selected shop. New ones show up here within a minute.' : 'Demo orders placed in this browser for the selected shop.'}</p></div>{orders.length ? <div className="sheet" style={{ paddingBlock: 4 }}><OrderList orders={orders} /></div> : <Empty title="No orders yet">When a customer orders one of your parts, it will appear here.</Empty>}</div>; }
 export function SellerReviews() { const { shop } = useSeller(), { reviews, productById } = useStore(); useSeo('Customer reviews', '', { index: false }); const list = reviews.filter((r) => r.shopId === shop?.id); return <div className="stack"><h1>Customer reviews</h1>{list.length ? <div className="sheet rows">{list.map((r) => <div key={r.id} style={{ paddingBlock: 12 }}><div className="row"><Stars value={r.stars} /><b>{r.name}</b><span className="small faint">{dateText(r.at)}, {productById.get(r.productId)?.name}</span></div><p>{r.text}</p></div>)}</div> : <Empty title="Not yet rated">Customers can review a part after you mark their order delivered.</Empty>}</div>; }
 export function Analytics() {
   const { shop, own, orders, account } = useSeller();
   useSeo('Shop analytics', '', { index: false });
   if (!shop) return <NeedShop />;
-  const done = orders.filter((o) => o.status !== 'Cancelled'), units = new Map(), cats = new Map();
+  const done = orders.filter((o) => stateOf(o, shop.id) !== 'Cancelled'), units = new Map(), cats = new Map();
   for (const o of done) for (const l of o.lines) if (l.sellerId === account.id && l.shopId === shop.id) units.set(l.name, (units.get(l.name) || 0) + l.qty);
   for (const p of own) cats.set(categoryOf(p.cat).name, (cats.get(categoryOf(p.cat).name) || 0) + 1);
   const bars = (m) => { const list = [...m].sort((a, b) => b[1] - a[1]).slice(0, 8), top = list[0]?.[1]; return <div className="bars">{list.map(([k, n]) => <div key={k}><span>{k}</span><i style={{ width: `${(n / top) * 100}%` }} /><span className="num">{n}</span></div>)}</div>; };
-  return <div className="stack"><div><h1>Shop analytics</h1><p className="soft">Counted from demo orders and products in this browser. Visits are not tracked yet.</p></div><div className="stats"><div><b>{done.length}</b>Demo orders</div><div><b>{inr(done.reduce((n, o) => n + lineTotal(o, account.id, shop.id), 0))}</b>Demo order value</div><div><b>{own.reduce((n, p) => n + (p.stock || 0), 0)}</b>Units in stock</div></div>
+  return <div className="stack"><div><h1>Shop analytics</h1><p className="soft">Counted from this shop’s orders and products. Visits are not tracked yet.</p></div><div className="stats"><div><b>{done.length}</b>Orders</div><div><b>{inr(done.reduce((n, o) => n + lineTotal(o, account.id, shop.id), 0))}</b>Order value</div><div><b>{own.reduce((n, p) => n + (p.stock || 0), 0)}</b>Units in stock</div></div>
     <div className="cols" style={{ gap: 16 }}><section className="sheet stack"><h2>Units ordered</h2>{units.size ? bars(units) : <p className="soft">No orders yet.</p>}</section><section className="sheet stack"><h2>Products by category</h2>{cats.size ? bars(cats) : <p className="soft">No products yet.</p>}</section></div></div>;
 }
 export function SellerSettings() {

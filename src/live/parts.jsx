@@ -42,10 +42,12 @@ export async function save(server, path, name) {
   a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+// The bill of one shop's part of an order.
+export const Invoice = ({ p, className = 'btn line sm' }) => { const { server, live } = useStore(); return p.invoice ? <Do className={className} run={() => save(server, `/invoices/${encodeURIComponent(p.ref)}`, `${p.invoice.replaceAll('/', '-')}.${live ? 'pdf' : 'html'}`)}>Download {live ? 'invoice' : 'bill'}</Do> : null; };
 const TONE = { delivered: 'ok', completed: 'ok', replaced: 'ok', confirmed: 'ok', approved: 'ok', processed: 'ok', paid: 'ok', captured: 'ok', collected: 'ok', answered: 'ok', cancelled: 'bad', declined: 'bad', rejected: 'bad', failed: 'bad', suspended: 'bad', placed: 'warn', requested: 'warn', payment_pending: 'warn', pending: 'warn', open: 'warn', return_requested: 'warn' };
 export const Status = ({ is, children }) => <span className={`tag ${TONE[is] || ''}`}>{children || is[0].toUpperCase() + is.slice(1).replaceAll('_', ' ')}</span>;
 // While the shop is not open for real orders, every page about money says so.
-export const TestNote = () => { const { site, live } = useStore(); if (!live) return <Note kind="warn">This is a demo shop. Orders are kept only in this browser: no one will call, no payment is taken and nothing is delivered.</Note>; return site.ordersOpen === false && <Note kind="warn">Test mode. Sparefixer is not open for real orders yet: nothing is delivered{site.online && site.paymentTest ? ' and Razorpay takes no real money' : ''}.</Note>; };
+export const TestNote = () => { const { site, live, online } = useStore(); if (!live && !online) return <Note kind="warn">This is a demo shop. Orders are kept only in this browser: no one will call, no payment is taken and nothing is delivered.</Note>; return site.ordersOpen === false && <Note kind="warn">Test mode. Sparefixer is not open for real orders yet: your order is saved and the shop sees it, but nothing is delivered{site.online && site.paymentTest ? ' and Razorpay takes no real money' : ' and no money is taken'}.</Note>; };
 
 // Two sides writing to each other: questions to a shop, and support.
 export function Talk({ messages, mine, names, onSend, closed, price }) {

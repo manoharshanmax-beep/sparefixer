@@ -1,44 +1,45 @@
 // One store for everything the visitor can change.
 //   data   -> cart, vehicles and so on of the signed-in account (or the guest), kept in localStorage
-//   shops, products, the admin's edits -> kept online by the Sparefixer server, or in IndexedDB on a copy without it
-//   orders, notices, reviews -> a demo, kept in this browser only
+//           and online, for an account, also on the Sparefixer server, so it is the same on every device
+//   shops, products, orders, notices, reviews, the admin's edits -> kept by the Sparefixer server, or in IndexedDB on a copy without it
 import { flushSync } from 'react-dom';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
 import * as db from '../services/storage.js';
 import { loadParts, partKey, typeItem, useData } from '../services/catalogue.js';
 import { categoryOf, subOf } from '../data/categories.js';
 import { PART_TYPES, partTypeByName } from '../data/partTypes.js';
-import { canBuy, fitFor, priceFor, soldOut, vehicleName } from '../services/fitment.js';
+import { canBuy, fitFor, lacks, vehicleName } from '../services/fitment.js';
 import { addVehicle, dropVehicle, editVehicle } from '../services/account.js';
 import { metres } from '../services/location.js';
 import { answer } from '../services/demo.js';
 import { tellNews } from '../services/news.js';
-import { moved } from '../services/orders.js';
+import { cancelled, lineWith, moved, orderShops } from '../services/orders.js';
 
 const { api } = db;
 export const Store = createContext(null);
 export const useStore = () => useContext(Store);
 
-const BLANK = { vehicles: [], vehicleId: null, mainId: null, cart: [], later: [], wishlist: [], compare: [], addresses: [], savedShops: [], recent: [], searches: [] };
-const loadUser = (id) => { const d = { ...BLANK, ...db.load('user:' + id, {}) }; return { ...d, mainId: d.vehicles.some((v) => v.id === d.mainId) ? d.mainId : null }; };
+const BLANK = { vehicles: [], vehicleId: null, mainId: null, cart: [], later: [], wishlist: [], compare: [], addresses: [], savedShops: [], recent: [], searches: [], at: 0 };
+// `web` is the copy the server has. The newer one counts, so a change made right before the page was closed is not lost.
+const loadUser = (id, web) => { const own = db.load('user:' + id, {}), d = { ...BLANK, ...(web && !(own.at > web.at) ? web : own) }; return { ...d, mainId: d.vehicles.some((v) => v.id === d.mainId) ? d.mainId : null }; };
 const GUEST = 'guest';
 // Opens an account's own data. What a guest collected comes along.
-function enter(s, acc) {
-  const next = loadUser(acc.id);
+function enter(s, acc, web) {
+  const next = loadUser(acc.id, web);
   next.vehicleId ||= next.mainId;
   if (s.id === GUEST) {
     const g = s.data;
     const join = (a, b, k) => [...a, ...b.filter((x) => !a.some((y) => (k ? y[k] === x[k] : y === x)))];
     Object.assign(next, {
       cart: join(g.cart, next.cart, 'key'), later: join(next.later, g.later, 'key'), wishlist: join(g.wishlist, next.wishlist), compare: join(g.compare, next.compare).slice(0, 4),
-      vehicles: join(g.vehicles, next.vehicles, 'id'), vehicleId: g.vehicleId || next.vehicleId, mainId: next.mainId || g.mainId, savedShops: join(next.savedShops, g.savedShops), recent: join(g.recent, next.recent),
+      vehicles: join(g.vehicles, next.vehicles, 'id'), vehicleId: g.vehicleId || next.vehicleId, mainId: next.mainId || g.mainId, savedShops: join(next.savedShops, g.savedShops), recent: join(g.recent, next.recent), addresses: join(next.addresses, g.addresses, 'id'), at: Date.now(),
     });
     db.save('user:' + GUEST, BLANK);
   }
   db.save('session', acc.id);
   return { id: acc.id, data: next };
 }
-const SITE = { cod: true, online: false }, NOTHING = async () => {};
+const SITE = { cod: true, online: false };
 const SHARED = ['shops', 'products', 'orders', 'notices', 'reports', 'reviews', 'overrides'];
 
 export function StoreProvider({ children }) {
@@ -56,13 +57,13 @@ export function StoreProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   const [dialog, setDialog] = useState(null); // 'login' or 'vehicle', with an optional next step
   const catalogue = useData(loadParts);
-  const { id: accountId, data } = session;
+  const { id: accountId, data } = session, now = useRef(null);
   const [web, setWeb] = useState(null); // what the server sent, null without a server
   const online = !!web, me = web?.me || null;
-  const latest = useRef(data);
+  const latest = useRef(data), saved = useRef(null), sending = useRef(Promise.resolve());
   latest.current = data;
-  // Online, sellers and admins have real accounts. Customers do too once SMS codes are switched on, until then theirs are a demo in this browser.
-  const known = useMemo(() => (web ? [...accounts.filter((a) => a.role === 'customer'), ...(web.accounts || (web.me ? [web.me] : []))] : accounts), [accounts, web]);
+  // Online every account is on the server. A copy without one keeps demo accounts in this browser.
+  const known = useMemo(() => (web ? web.accounts || (web.me ? [web.me] : []) : accounts), [accounts, web]);
   const account = known.find((a) => a.id === accountId) || null;
 
   const toast = useCallback((text, action) => {
@@ -85,16 +86,22 @@ export function StoreProvider({ children }) {
     setShared(lists); setWeb(web);
     if (web) {
       setSettingsState({ deliveryFee: '', notice: '', ...web.settings });
-      setSession((s) => (web.me ? (s.id === web.me.id ? s : enter(s, web.me)) : s.id === GUEST || db.load('accounts', []).some((a) => a.id === s.id && a.role === 'customer') ? s : { id: GUEST, data: loadUser(GUEST) }));
+      setSession((s) => {
+        if (web.me) { if (s.id === web.me.id && !(web.mine?.at > s.data.at)) return s; const next = s.id === web.me.id ? { id: s.id, data: loadUser(s.id, web.mine) } : enter(s, web.me, web.mine); if (next.data.at === web.mine?.at) saved.current = next.data; return next; }
+        if (s.id === GUEST) return s;
+        // A demo customer from before the accounts moved online keeps their cart and vehicles as a guest. A real one who was signed out leaves nothing.
+        const old = db.load('accounts', []).some((a) => a.id === s.id && a.role === 'customer'); db.save('session', GUEST);
+        return { id: GUEST, data: loadUser(old ? s.id : GUEST) };
+      });
     }
   }, [toast]);
   useEffect(() => { reload().finally(() => setReady(true)); }, [reload]);
   // Someone who manages shops always works on fresh data, also when the tab was left open.
   useEffect(() => {
     if (!me) return;
-    const back = () => document.visibilityState === 'visible' && reload(true);
+    const back = () => document.visibilityState === 'visible' && reload(true).then(() => tellNews({ kind: 'order' })), often = me.role !== 'customer' && setInterval(back, 60000); // new orders show up by themselves
     document.addEventListener('visibilitychange', back);
-    return () => document.removeEventListener('visibilitychange', back);
+    return () => { document.removeEventListener('visibilitychange', back); clearInterval(often); };
   }, [me?.id, reload]); // eslint-disable-line
   const warned = useRef(false);
   useEffect(() => {
@@ -102,12 +109,16 @@ export function StoreProvider({ children }) {
   }, [session, toast]);
 
   // update({ cart: [...] }) or update((data) => ({ cart: [...] }))
-  const update = useCallback((change) => setSession((s) => ({ ...s, data: { ...s.data, ...(typeof change === 'function' ? change(s.data) : change) } })), []);
+  const update = useCallback((change) => setSession((s) => ({ ...s, data: { ...s.data, ...(typeof change === 'function' ? change(s.data) : change), at: Math.max(Date.now(), s.data.at + 1) } })), []);
+  // Sends the cart, vehicles and addresses of a signed-in person to the server, one after another, a moment after the last change.
+  const send = useCallback(() => { const { data: d, real } = now.current; return (sending.current = sending.current.catch(() => {}).then(async () => { if (!real || saved.current === d) return; await api('PUT', 'mine', d); saved.current = d; })); }, []);
+  useEffect(() => { if (!me || session.id !== me.id || saved.current === session.data) return; const t = setTimeout(() => send().catch(() => {}), 700); return () => clearTimeout(t); }, [session, me?.id, send]); // eslint-disable-line
 
   // Anything the server refuses is shown, also where the page itself does not handle the error.
   const ask = useCallback(async (work) => { try { return await work; } catch (e) { toast(e.message); if (e.status === 401 && db.server.me) reload(true); throw e; } }, [toast, reload]);
+  const seen = useRef([]); seen.current = shared.products;
   const put = useCallback(async (store, sent) => {
-    const item = await ask(db.put(store, sent));
+    const item = await ask(db.put(store, store === 'products' && db.server.on ? { was: seen.current.find((p) => p.id === sent.id)?.stock, ...sent } : sent));
     setShared((s) => ({ ...s, [store]: [...s[store].filter((x) => x.id !== item.id), item] }));
     if (store === 'orders' || store === 'reviews') tellNews({ kind: 'order' });
     return item;
@@ -156,9 +167,10 @@ export function StoreProvider({ children }) {
     searched: (q) => update((d) => ({ searches: [q, ...d.searches.filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 8) })),
   }), [update]);
 
-  // The shop to buy a part from: with a price and stock, the lowest price first, then the nearest.
-  const offers = useMemo(() => { const m = new Map(); for (const p of published) if (p.shop && p.partNo && canBuy(p)) (m.get(partKey(p)) || m.set(partKey(p), []).get(partKey(p))).push(p); return m; }, [published]);
-  const offersFor = useCallback((p) => (p.shopId ? (canBuy(p) ? [p] : []) : [...(offers.get(partKey(p)) || [])].sort((a, b) => a.price - b.price || (place ? metres(place, a.shop.point) - metres(place, b.shop.point) : 0))), [offers, place]);
+  // The shops that have a part, and those to buy it from: with a price and stock, the lowest price first, then the nearest.
+  const offers = useMemo(() => { const m = new Map(); for (const p of published) if (p.shop && p.partNo) (m.get(partKey(p)) || m.set(partKey(p), []).get(partKey(p))).push(p); return m; }, [published]);
+  const everyOffer = useCallback((p) => (p.shopId ? [p] : offers.get(partKey(p)) || []), [offers]);
+  const offersFor = useCallback((p) => everyOffer(p).filter(canBuy).sort((a, b) => a.price - b.price || (place ? metres(place, a.shop.point) - metres(place, b.shop.point) : 0)), [everyOffer, place]);
   const bestOffer = useCallback((p) => (p.shopId ? p : offersFor(p)[0]), [offersFor]);
 
   // Every "Add to cart" button on the site calls this one function.
@@ -167,7 +179,7 @@ export function StoreProvider({ children }) {
     if (fitFor(part, forVehicle).state === 'no') { toast(`This part is not compatible with your ${vehicleName(forVehicle)}, so it was not added.`); return; }
     const product = bestOffer(part);
     // No price or no stock count means the shop has to be asked first.
-    if (!product || !canBuy(product)) { if (product && soldOut(product)) toast('This part is out of stock.'); else setDialog({ name: 'ask', product: product || part, vehicle: forVehicle }); return; }
+    if (!product || !canBuy(product)) { setDialog({ name: 'ask', product: product || part, vehicle: forVehicle, about: lacks(everyOffer(part)) }); return; }
     const key = product.id + '@' + (product.universal ? '' : forVehicle.id);
     update((d) => {
       const old = d.cart.find((l) => l.key === key);
@@ -176,34 +188,25 @@ export function StoreProvider({ children }) {
     });
     toast(`Added to cart from ${product.shop.name}`, { label: 'View cart', to: '/cart' });
     return true;
-  }, [vehicle, update, toast, bestOffer]);
+  }, [vehicle, update, toast, bestOffer, everyOffer]);
 
-  const lineOf = useCallback((line) => {
-    const product = productById.get(line.id);
-    const price = product ? priceFor(product, line.vehicle) : { state: 'gone' };
-    return { ...line, product, price, total: price.amount && product.price ? price.amount * line.qty : null };
-  }, [productById]);
+  const lineOf = useCallback((line) => lineWith(productById.get(line.id), line), [productById]);
 
   // ---- Addresses. The first one is the default, and there is always exactly one default. One that was not to be saved (`once`) is kept only for the order being made. ----
   const setAddresses = useCallback((change) => flushSync(() => update((d) => { const list = change(d.addresses), own = list.filter((a) => !a.once), main = own.find((a) => a.isDefault) || own[0]; return { addresses: list.map((a) => ({ ...a, isDefault: a === main })) }; })), [update]);
   const saveAddress = useCallback(async (id, a) => { const saved = { ...a, id: id || db.newId('addr'), line: [a.house, a.street, a.area].filter(Boolean).join(', ') || a.line }; setAddresses((l) => { const rest = saved.isDefault ? l.map((x) => ({ ...x, isDefault: false })) : l; return id ? rest.map((x) => (x.id === id ? { ...x, ...saved } : x)) : [saved, ...rest.filter((x) => !saved.once || !x.once)]; }); return saved; }, [setAddresses]);
   const dropAddress = useCallback(async (id) => setAddresses((l) => l.filter((x) => x.id !== id)), [setAddresses]);
 
-  // Cancelling puts seller stock back. Demo orders never change the real stock kept online.
-  const cancelOrder = useCallback(async (order) => {
-    if ((await db.get('orders', order.id))?.status === 'Cancelled') return; // cancelled elsewhere already, so the stock is not counted twice
-    await put('orders', moved(order, 'Cancelled'));
-    if (!online) for (const l of order.lines) {
-      const item = shared.products.find((p) => p.id === l.productId);
-      if (item?.stock != null) await put('products', { ...item, stock: item.stock + l.qty });
+  // A shop and the admin move their part of an order along. The customer is told each time. `shop` is one shop of the order, or all of them.
+  const moveOrder = useCallback(async (order, status, { shop, reason, day } = {}) => {
+    if (online) { const r = await ask(api('POST', `shop/orders/${order.id}/move`, { status, shop, reason, day })); setShared((s) => ({ ...s, orders: s.orders.map((o) => (o.id === order.id ? r.order : o)) })); if (status === 'Cancelled') reload(true); } else {
+      const shops = shop ? [shop] : orderShops(order), back = status === 'Cancelled' && cancelled(order, shops, reason || 'The shop cannot supply it');
+      await put('orders', back ? back.order : moved(order, status, shops));
+      if (back) for (const l of back.gone) { const item = shared.products.find((p) => p.id === l.productId); if (item?.stock != null) await put('products', { ...item, stock: item.stock + l.qty }); }
+      await notify(order.accountId, `Test order ${order.id} is now ${status.toLowerCase()}`, `/account/orders/${order.id}`);
     }
-  }, [put, shared.products, online]);
-  // Sellers and the admin move orders along. The customer is told each time.
-  const moveOrder = useCallback(async (order, status) => {
-    await (status === 'Cancelled' ? cancelOrder(order) : put('orders', moved(order, status)));
-    await notify(order.accountId, `Demo order ${order.id} is now ${status.toLowerCase()}`, `/account/orders/${order.id}`);
     toast(`Order marked ${status.toLowerCase()}`);
-  }, [cancelOrder, notify, put, toast]);
+  }, [online, ask, reload, put, notify, shared.products, toast]);
 
   // ---- Real accounts, for sellers and the admin. The password goes to the server and is never kept here. ----
   const login = useCallback(async (path, fields) => { const { me } = await api('POST', path, fields); await reload(true); setDialog(null); return me; }, [reload]);
@@ -227,20 +230,31 @@ export function StoreProvider({ children }) {
     try { localStorage.removeItem('sparefixer:user:' + id); } catch { /* storage is blocked */ }
   }, [web, ask, reload]);
   const signOut = useCallback(() => {
+    // The last changes go to the server first, then nothing of this person stays on the device.
+    const last = db.server.me && send().catch(() => {});
     db.forget();
     db.save('session', GUEST); setSession({ id: GUEST, data: loadUser(GUEST) });
-    if (db.server.me) { setWeb((w) => ({ ...w, me: null, accounts: null })); api('POST', 'logout').catch((e) => toast(e.message)).finally(() => reload(true)); }
-  }, [toast, reload]);
+    if (last) { setWeb((w) => ({ ...w, me: null, accounts: null })); setShared((s) => ({ ...s, orders: [], notices: [], reports: [] })); last.then(() => api('POST', 'logout')).catch((e) => toast(e.message)).finally(() => reload(true)); }
+  }, [toast, reload, send]);
 
   const setPlace = useCallback((p) => { setPlaceState(p); db.save('place', p); }, []);
   const setSettings = useCallback(async (s) => { if (db.server.on) await ask(api('PUT', 'records/settings/site', s)); else db.save('settings', s); setSettingsState(s); }, [ask]);
 
-  const now = useRef(null), server = useCallback((method, path, body) => answer(() => now.current, method, path, body), []);
+  // The checkout and the orders: asked from the site's server, which gets the newest cart and addresses first, or from the demo desk in this browser.
+  const server = useCallback(async (method, path, body) => {
+    if (!db.server.on) return answer(() => now.current, method, path, body);
+    await send();
+    const r = await api(method, 'shop' + path, body).catch((e) => { if (e.status === 401 && db.server.me) reload(true); throw e; });
+    return r.html ? new Blob([r.html], { type: 'text/html' }) : r;
+  }, [send, reload]);
+  // After an order the bought parts are gone from the cart, and the stock on the pages is right again.
+  const loadMe = useCallback(() => (db.server.on ? reload(true) : Promise.resolve()), [reload]);
+  const site = useMemo(() => (web ? { cod: true, online: !!web.pay, paymentTest: web.pay === 'test', ordersOpen: !!settings.open } : SITE), [web, settings.open]);
   const value = {
     ready, catalogue, ...shared, products, published, productById, shopById, visibleShops, edits, put, drop, notify,
-    accounts: known, account, accountId, online, setup: !!web?.setup, sms: !!web?.sms, real: !!me && accountId === me.id, byCode: !!me?.byCode, refresh: reload, login, saveAccount, data, vehicle, update, ...actions, addToCart, bestOffer, offersFor, lineOf, cancelOrder, moveOrder,
+    accounts: known, account, accountId, online, setup: !!web?.setup, sms: !!web?.sms, real: !!me && accountId === me.id, byCode: !!me?.byCode, refresh: reload, login, saveAccount, data, vehicle, update, ...actions, addToCart, bestOffer, offersFor, everyOffer, lineOf, moveOrder,
     signIn, register, signOut, editAccount, removeAccount, place, setPlace, settings, setSettings, theme, setTheme, toast, toasts, dialog, setDialog,
-    server, site: SITE, saveAddress, dropAddress, loadMe: NOTHING,
+    server, site, saveAddress, dropAddress, loadMe,
   };
   now.current = value;
   return <Store.Provider value={value}>{children}</Store.Provider>;

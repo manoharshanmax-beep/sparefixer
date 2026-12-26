@@ -4,6 +4,7 @@ import { useStore } from '../context/Store.jsx';
 import { LogoStamp, longEnough, WHO } from '../components/LoginDialog.jsx';
 import Otp from '../components/Otp.jsx';
 import { Dialog, Field, isEmail, isPhone, Loading, need, Note, useForm } from '../components/ui.jsx';
+import { incorrect } from '../services/otp.js';
 import { save } from '../services/storage.js';
 import { auth, ways } from './api.js';
 
@@ -15,22 +16,27 @@ function useSend(work) { const [busy, setBusy] = useState(false), [problem, setP
 
 // The same floating window as before: who are you, then an email and password, a code by SMS, or Google.
 export default function SignIn({ onClose, onDone, reason, start, step: first }) {
-  const { account, toast } = useStore(), [who, setWho] = useState(start || (reason || first ? 'customer' : '')), [step, setStep] = useState(first || 'in'), [code, setCode] = useState(null), [can, setCan] = useState(null), shown = useRef(null);
+  const { account, toast } = useStore(), [who, setWho] = useState(start || (reason || first ? 'customer' : '')), [step, setStep] = useState(first || 'in'), [code, setCode] = useState(null), [can, setCan] = useState(null), [over, setOver] = useState(''), shown = useRef(null), tries = useRef(0);
   useEffect(() => { ways().then(setCan); }, []);
   // The account arrives a moment after signing in. Then the window closes and the page carries on where it was.
   useEffect(() => { if (!account || step === 'new' || code?.type === 'recovery' && step === 'code') return; let on = true; Promise.resolve(shown.current).then(() => { if (on) { toast(`Signed in as ${account.name}`); onDone({ ...account, role: who === 'admin' && account.role !== 'admin' ? 'customer' : who === 'seller' && account.role === 'customer' ? 'seller' : account.role }); } }); return () => { on = false; }; }, [account?.id, step]); // eslint-disable-line
   const google = async () => { try { save('live:next', location.pathname + location.search); ok(await auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname + location.search } })); } catch (e) { toast(e.message); } };
-  const sent = (c) => { setCode({ ...c, at: Date.now() }); setStep('code'); };
-  const check = async (token) => ok(await auth.verifyOtp(code.phone ? { phone: '+91' + code.phone, token, type: 'sms' } : { email: code.email, token, type: code.type }));
+  const sent = (c) => { tries.current = 0; setOver(''); setCode({ ...c, at: Date.now() }); setStep('code'); };
+  // shortcut: three tries are counted here, Supabase itself limits by time. Count them on the server if codes are ever guessed.
+  const check = async (token) => {
+    const r = await auth.verifyOtp(code.phone ? { phone: '+91' + code.phone, token, type: 'sms' } : { email: code.email, token, type: code.type });
+    if (r.error && /expired|invalid/i.test(r.error.message)) incorrect(3 - ++tries.current);
+    return ok(r);
+  };
   const right = async (_r, wait) => { shown.current = wait; if (code.type === 'recovery') { await wait; setStep('new'); } };
   const again = () => (code.phone ? auth.signInWithOtp({ phone: '+91' + code.phone }) : code.type === 'recovery' ? auth.resetPasswordForEmail(code.email) : auth.resend({ type: 'signup', email: code.email })).then(ok).then(() => setCode((c) => ({ ...c, at: Date.now() })), (e) => toast(e.message));
   const title = step === 'new' ? 'Choose a new password' : step === 'code' ? 'Enter the code' : !who ? 'Who is signing in?' : { in: `${WHO[who][1]} sign-in`, up: 'Create your account', forgot: 'Forgot your password?', phone: `${WHO[who][1]} sign-in` }[step];
   const link = (to, text) => <button className="link small" onClick={() => setStep(to)}>{text}</button>;
   const body = step === 'new' ? <NewPassword onDone={() => { toast('Password changed'); setStep('in'); }} />
-    : step === 'code' ? <><p className="soft" style={{ textAlign: 'center' }}>Sent to <b>{code.phone ? `+91 ${code.phone}` : code.email}</b>. <button className="link" onClick={() => setStep(code.phone ? 'phone' : 'in')}>Change</button></p><Otp key={code.at} check={check} onRight={right} onResend={again} />{!code.phone && <p className="small soft" style={{ textAlign: 'center' }}>Nothing there? Look in the spam folder.</p>}</>
+    : step === 'code' ? <><p className="soft" style={{ textAlign: 'center' }}>Sent to <b>{code.phone ? `+91 ${code.phone}` : code.email}</b>. <button className="link" onClick={() => setStep(code.phone ? 'phone' : 'in')}>Change</button></p><Otp key={code.at} check={check} onRight={right} onResend={again} left={3 - tries.current} onLocked={(m) => { setOver(m); setStep(code.phone ? 'phone' : 'in'); }} />{!code.phone && <p className="small soft" style={{ textAlign: 'center' }}>Nothing there? Look in the spam folder.</p>}</>
     : !who ? <div className="who">{Object.entries(WHO).map(([k, [I, name, what]]) => <button key={k} onClick={() => setWho(k)}><I size={22} aria-hidden="true" /><span><b>{name}</b><span className="small soft">{what}</span></span><ChevronRight size={18} aria-hidden="true" /></button>)}</div>
     : !can ? <Loading rows={2} />
-    : <>{reason && <p className="soft">{reason}</p>}
+    : <>{over && <Note kind="bad">{over}</Note>}{reason && <p className="soft">{reason}</p>}
         {step === 'phone' ? <Phone sent={sent} /> : step === 'up' ? <Create sent={sent} /> : step === 'forgot' ? <Forgot sent={sent} /> : <Password sent={sent} />}
         <div className="between">{step === 'in' ? <>{who !== 'admin' ? link('up', 'Create an account') : <span />}{link('forgot', 'Forgot password?')}</> : link('in', 'Sign in with email and password')}</div>
         {(can.phone || can.google) && <div className="stack-s">{can.phone && step !== 'phone' && <button className="btn line" onClick={() => setStep('phone')}>Get a code by SMS</button>}{can.google && <button className="btn line" onClick={google}>Continue with Google</button>}</div>}</>;

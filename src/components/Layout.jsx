@@ -98,7 +98,7 @@ export default function Layout() {
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
-      <div className="bar"><div className="wrap">{offline ? 'You are offline. Saved pages still work, but maps and new photos may not load.' : s.settings.notice || (s.live && s.site.ordersOpen) ? s.settings.notice || `Delivery in the ${AREA} area. Pick up at the shop anywhere.` : s.live ? 'Test mode: Sparefixer is not open for real orders yet. Part numbers and printed MRPs come from makers’ lists.' : 'Demo store: orders and payments are not real yet. Part numbers and printed MRPs come from makers’ lists.'}</div></div>
+      <div className="bar"><div className="wrap">{offline ? 'You are offline. Saved pages still work, but maps and new photos may not load.' : s.settings.notice || s.site.ordersOpen ? s.settings.notice || `Delivery in the ${AREA} area.${s.live ? ' Pick up at the shop anywhere.' : ''}` : s.live || s.online ? 'Test mode: Sparefixer is not open for real orders yet. Part numbers and printed MRPs come from makers’ lists.' : 'Demo store: orders and payments are not real yet. Part numbers and printed MRPs come from makers’ lists.'}</div></div>
       <header className="top">
         <div className="wrap">
           <div className="top-1">
@@ -128,12 +128,12 @@ export default function Layout() {
       <Tabs cartCount={cartCount} menu={menu} setMenu={setMenu} />
       {menu === 'drawer' && <Drawer close={() => setMenu('')} />}
       {menu === 'place' && <Dialog title="Where are you?" onClose={() => setMenu('')}><PlacePicker onDone={() => setMenu('')} /></Dialog>}
-      {s.ready && account && !dialog && !/^\/sell/.test(pathname) && missing(account).length > 0 && <ProfileDialog key={account.id} />}
+      {s.ready && account && !dialog && !/^\/(sell|checkout|payment|order\/)/.test(pathname) && missing(account).length > 0 && <ProfileDialog key={account.id} />}
       {dialog?.name === 'vehicle' && <VehicleDialog />}
       {dialog?.name === 'login' && <LoginDialog reason={dialog.reason} step={dialog.step} start={dialog.who} forgot={dialog.forgot} onClose={() => { setDialog(null); dialog.onCancel?.(); }} onDone={(a) => { setDialog(dialog.then || null); if (dialog.next) nav(dialog.next); else if (!dialog.reason && a.role !== 'customer') nav(a.role === 'admin' ? '/admin' : '/seller'); }} />}
       {dialog?.name === 'sellers' && <Sellers {...dialog} onClose={() => setDialog(null)} />}
       {!LIVE && dialog?.name === 'ask' && <AskStock product={dialog.product} vehicle={dialog.vehicle} about={dialog.about} onClose={() => setDialog(null)} />}
-      {LIVE && dialog?.name === 'ask' && <Suspense fallback={null}><Ask product={dialog.product} shop={dialog.shop} vehicle={dialog.vehicle} about={dialog.about} onClose={() => setDialog(null)} /></Suspense>}
+      {LIVE && dialog?.name === 'ask' && <Suspense fallback={null}><Ask product={dialog.product} shop={dialog.shop} vehicle={dialog.vehicle} about={dialog.about === 'quote' || dialog.about === 'price' ? 'quote' : 'stock'} onClose={() => setDialog(null)} /></Suspense>}
       {LIVE && dialog?.name === 'book' && <Suspense fallback={null}><Book shop={dialog.shop} onClose={() => setDialog(null)} /></Suspense>}
       <div className="toasts" role="status" aria-live="polite">{toasts.map((t) => <div key={t.id} className="toast"><span>{t.text}</span>{t.action && <Link to={t.action.to}>{t.action.label}</Link>}</div>)}</div>
     </>

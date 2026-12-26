@@ -1,0 +1,84 @@
+// Orders on the site's own server: the shared desk (src/services/desk.js) working on this database, plus what only a server can do.
+import { subOf } from '../src/data/categories.js';
+import { cancelParts, desk, moveParts, no, tellPlaced } from '../src/services/desk.js';
+import { linesOf, orderJson, orderShops, stateOf, sumOf, UNPAID } from '../src/services/orders.js';
+import { hold, look, payBack, payMethods, payMode, signed, startPay } from './pay.js';
+import { cleanAddress } from './rules.js';
+
+// What the desk works on. Everything is read at this moment and written at once, so it is made right before it is used.
+export function deskFor(site, me) {
+  const settings = site.read('settings', 'site') || {}, shopById = new Map(site.list('shops').filter((s) => !s.hidden).map((s) => [s.id, s]));
+  const productById = new Map(site.list('products').filter((p) => shopById.has(p.shopId)).map((p) => [p.id, { ...p, sub: p.sub || subOf(p), shop: shopById.get(p.shopId) }])), mine = me && site.read('mine', me.id)?.data;
+  return {
+    account: me && { ...me, guess: !!site.one('SELECT account FROM unproven WHERE account = ?', me.id) }, data: { addresses: mine?.addresses || [], vehicles: me ? mine?.vehicles || [] : undefined }, settings, shopById, productById, reviews: site.list('reviews'), test: !settings.open, bills: true, online: !!payMode(site.env, settings.open), checkAddress: cleanAddress, newId: site.newId,
+    orders: () => site.ordersOf(me.id), checkout: (id) => site.read('checkouts', id), keep: (c) => { site.sql.exec("DELETE FROM records WHERE store = 'checkouts' AND json_extract(body, '$.at') < ?", Date.now() - 3 * 864e5); site.write('checkouts', c); return c; },
+    put: (store, item) => { site.write(store, item); return item; }, notify: (to, text, link) => site.tell(to, text, link),
+    stock(lines, sign) { for (const l of lines) { const p = site.read('products', l.productId); if (p?.stock != null) site.restock(p, { ...p, stock: p.stock + sign * l.qty }); } },
+    bought(id, gone) { const m = site.read('mine', id); if (m?.data?.cart) site.write('mine', { ...m, data: { ...m.data, cart: m.data.cart.filter((x) => !gone(x)), at: Math.max(Date.now(), (m.data.at || 0) + 1) } }); },
+  };
+}
+const ORDER = (site, me, id) => { const o = site.read('orders', id); return o && o.accountId === me.id ? o : no('We could not find that order', 404); };
+
+export async function orders(site, me, method, path, body, ip) {
+  const [, what, id, step] = path.split('?')[0].split('/').map(decodeURIComponent), here = () => deskFor(site, me);
+  if (what === 'payment-methods') return { online: here().online ? await payMethods(site.env) : null };
+  if (me && what === 'checkout' && step === 'order') {
+    if (!site.read('checkouts', id)?.order) { site.limit('order ' + me.id, 20, 60); site.limit('order ip ' + ip, 40, 60); }
+    const r = await desk(here(), method, path, body), o = site.read('orders', r.order.id);
+    if (o.status !== UNPAID) return r;
+    if (!o.payBy) hold(site, o.id);
+    return { ...r, pay: await startPay(site, o.id) };
+  }
+  if (me && what === 'orders' && id) {
+    if (step === 'move') return move(site, me, id, body);
+    const o = ORDER(site, me, id);
+    if (step === 'pay') return startPay(site, id);
+    if (step === 'paid') {
+      if (!o.rzp || body.razorpay_order_id !== o.rzp || !(await signed(site.env.RAZORPAY_KEY_SECRET, `${o.rzp}|${body.razorpay_payment_id}`, body.razorpay_signature))) no('This payment could not be confirmed. If money left your account, it will be matched or returned.', 400, 'bad_signature');
+      if ((await look(site, id)) !== 'paid') no('The payment is not finished yet. We update the order when it is.', 409, 'not_captured');
+      return orderJson(site.read('orders', id), here());
+    }
+    if (step === 'payment' && o.payment === 'online') {
+      const at = o.status === UNPAID ? await look(site, id).catch(() => 'pending') : '', now = site.read('orders', id);
+      return { id, status: now.status === 'Cancelled' ? 'cancelled' : now.status !== UNPAID ? 'paid' : at, reason: now.payments?.[0]?.error || '', total: now.total, until: now.payBy };
+    }
+    if (step === 'cash') { // “Pay in cash instead”
+      if (o.status === UNPAID && o.rzp) await look(site, id);
+      const now = site.read('orders', id);
+      if (now.status === 'Cancelled') no('The time to pay for this order is over. Place it again from your cart.', 409, 'not_pending');
+      if (now.status === UNPAID) { const placed = { ...now, payment: 'cod', status: 'Placed', payBy: null, payments: [], log: [...now.log, { status: 'Placed', at: Date.now() }] }; site.write('orders', placed); tellPlaced(here(), placed); }
+      return orderJson(site.read('orders', id), here());
+    }
+    if (step === 'cancel') { const r = await desk(here(), method, path, body); if (r.refunds.length) await payBack(site, id); return orderJson(site.read('orders', id), here()); }
+  }
+  if (what === 'invoices') return { html: bill(site, me, decodeURIComponent(path.split('/').slice(2).join('/'))) };
+  return desk(here(), method, path, body);
+}
+// A shop moves its own part of an order, the admin any part.
+async function move(site, me, id, { status, shop, reason, day }) {
+  const o = site.read('orders', id) || no('We could not find that order', 404), shops = shop ? [String(shop)] : orderShops(o);
+  if (shops.some((x) => !orderShops(o).includes(x)) || (me.role !== 'admin' && shops.some((x) => linesOf(o, x).some((l) => l.sellerId !== me.id)))) no('This order belongs to another shop', 403);
+  const s = deskFor(site, me), who = me.role === 'admin' ? 'Sparefixer' : site.read('shops', shops[0])?.name || 'The shop';
+  if (status === 'Cancelled') { await cancelParts(s, o, shops, String(reason || '').trim().slice(0, 300) || `${who} cannot supply it`, me.id).done; await payBack(site, id); } else await moveParts(s, o, shops, status, day).done;
+  site.note(me.name, `marked order ${id} ${status.toLowerCase()}`);
+  return { order: forShop(site.read('orders', id), me) };
+}
+// What a shop sees of an order: its own parts. The admin sees everything.
+export function forShop(o, me) {
+  if (me.role === 'admin') return o;
+  const { rzp, checkout, refunds, payments, ...rest } = o, lines = o.lines.filter((l) => l.sellerId === me.id), shops = [...new Set(lines.map((l) => l.shopId))];
+  return { ...rest, lines, states: Object.fromEntries(shops.map((x) => [x, stateOf(o, x)])), log: o.log.filter((e) => !e.shop || shops.includes(e.shop)) };
+}
+
+// A bill to print, for one shop's part of an order, once the shop has confirmed it.
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), rs = (n) => '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2 });
+function bill(site, me, ref) {
+  const [id, shopId] = ref.split(':'), o = me && site.read('orders', id), own = o ? linesOf(o, shopId) : [], part = own.length && orderJson(o, { ...deskFor(site, me) }).parts.find((p) => p.shop.id === shopId);
+  if (!part?.invoice || !(me.role === 'admin' || o.accountId === me.id || own.every((l) => l.sellerId === me.id))) no('We could not find that bill', 404);
+  const shop = site.read('shops', shopId) || { name: own[0].shop }, a = o.address, first = orderShops(o)[0] === shopId, fee = first ? o.fee || 0 : 0;
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${esc(part.invoice)}</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:760px;margin:32px auto;padding:0 20px;color:#111}table{width:100%;border-collapse:collapse;margin:20px 0}td,th{padding:8px 6px;border-bottom:1px solid #ccc;text-align:left}td:last-child,th:last-child,.n{text-align:right}header{display:flex;justify-content:space-between;gap:24px}small{color:#555}</style>
+<header><div><h1>Bill</h1><b>${esc(shop.name)}</b><br>${esc([shop.address, shop.city, shop.state, shop.pin].filter(Boolean).join(', '))}<br>${esc(shop.phone)}${shop.gst ? `<br>GSTIN ${esc(shop.gst)}` : ''}</div><div><b>${esc(part.invoice)}</b><br>Order ${esc(o.id)}<br>${new Date(o.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' })}<br>${o.payment === 'cod' ? 'Cash on delivery' : 'Paid online'}</div></header>
+${o.demo ? '<p><b>Test order. Nothing was sold.</b></p>' : ''}<p>For <b>${esc(a.name)}</b><br>${esc([a.line, a.landmark, a.city, a.state, a.pin].filter(Boolean).join(', '))}<br>${esc(a.phone)}</p>
+<table><tr><th>Part</th><th>Number</th><th class="n">Quantity</th><th class="n">Price</th><th>Amount</th></tr>${own.map((l) => `<tr><td>${esc(l.name)}<br><small>${esc(l.brand)}, for ${esc(l.vehicle)}</small></td><td>${esc(l.partNo)}</td><td class="n">${l.qty}</td><td class="n">${rs(l.price)}</td><td>${rs(l.price * l.qty)}</td></tr>`).join('')}${fee ? `<tr><td colspan="4">Delivery</td><td>${rs(fee)}</td></tr>` : ''}<tr><th colspan="4">Total</th><th>${rs(sumOf(own) + fee)}</th></tr></table>
+<small>GST is included in the price where it applies. Ask the shop for its own tax invoice if you need one for your business.</small></html>`;
+}

@@ -1,6 +1,5 @@
-// The only file that saves anything. Shops, products, the admin's edits and photos go to the Sparefixer
-// server (worker/) when the site runs on it. Orders, carts and customer accounts stay in this browser.
-// A copy without the server, like `npm run dev`, keeps everything in this browser.
+// The only file that saves anything. When the site runs on the Sparefixer server (worker/), shops, parts, photos, orders, messages and
+// accounts are kept there, and this browser holds a copy of the cart. A copy without the server, like `npm run dev`, keeps everything here.
 import { LIVE } from './live.js';
 
 const PREFIX = 'sparefixer:';
@@ -12,7 +11,7 @@ export function save(key, value) {
   try { localStorage.setItem(PREFIX + key, JSON.stringify(value)); return true; } catch { return false; }
 }
 // What this device noted for the person who just left: their PIN code, what they were buying and what they unticked in the cart.
-export function forget() { try { localStorage.removeItem(PREFIX + 'pin'); ['buy', 'skip', 'later'].forEach((k) => sessionStorage.removeItem(PREFIX + k)); } catch { /* storage is blocked */ } }
+export function forget() { try { localStorage.removeItem(PREFIX + 'pin'); if (server.me) localStorage.removeItem(PREFIX + 'user:' + server.me.id); ['buy', 'skip', 'later'].forEach((k) => sessionStorage.removeItem(PREFIX + k)); } catch { /* storage is blocked */ } }
 
 export const STORES = ['shops', 'products', 'photos', 'orders', 'notices', 'reports', 'reviews', 'overrides'];
 let opening;
@@ -46,13 +45,13 @@ export const get = (store, id) => run(store, 'readonly', (s) => s.get(id));
 
 // ---- The server ----
 export const server = { on: false, me: null };
-const ONLINE = ['shops', 'products', 'overrides', 'reports'];
+const ONLINE = ['shops', 'products', 'overrides', 'reports', 'orders', 'notices', 'reviews'];
 export async function api(method, path, body) {
   const file = body instanceof Blob;
   const answer = await fetch('/api/' + path, { method, body: file ? body : body && JSON.stringify(body), headers: body && { 'content-type': file ? body.type : 'application/json' }, signal: AbortSignal.timeout(30000) })
     .catch(() => { throw Error('No connection to Sparefixer. Check your internet and try again.'); });
   const data = await answer.json().catch(() => null);
-  if (!answer.ok || !data) throw Object.assign(Error(data?.error || 'Sparefixer is not answering. Try again in a minute.'), { status: answer.status, missing: !data && (answer.ok || answer.status === 404) });
+  if (!answer.ok || !data) throw Object.assign(Error(data?.error || 'Sparefixer is not answering. Try again in a minute.'), { status: answer.status, code: data?.code, left: data?.left, missing: !data && (answer.ok || answer.status === 404) });
   return data;
 }
 let loading;

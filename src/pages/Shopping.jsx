@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { LoaderCircle, Trash2 } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { inr, productPath } from '../services/catalogue.js';
-import { lineProblem, plain, stockText, vehicleName } from '../services/fitment.js';
+import { lacks, lineProblem, plain, stockText, vehicleName } from '../services/fitment.js';
 import { plural } from '../services/text.js';
 import { categoryOf } from '../data/categories.js';
 import { partTypeByName } from '../data/partTypes.js';
@@ -57,7 +57,7 @@ export function Line({ line, children }) {
 }
 const SKIP = 'sparefixer:skip'; // the lines someone unticked, for this tab
 export function Cart() {
-  const { data, lineOf, setQty, dropLine, saveForLater, backToCart, settings, catalogue, ready, live, site, account, server, toggle, toast, pickVehicle, vehicle } = useStore(), checkout = useCheckout(), buy = useBuy();
+  const { data, lineOf, setQty, dropLine, saveForLater, backToCart, settings, catalogue, ready, live, online, site, account, server, toggle, toast, pickVehicle, vehicle } = useStore(), checkout = useCheckout(), buy = useBuy();
   const [skip, setSkipState] = useState(() => { try { return JSON.parse(sessionStorage.getItem(SKIP)) || []; } catch { return []; } }), [typed, setTyped] = useState(''), [coupon, setCoupon] = useState(''), [quote, setQuote] = useState(null), [going, setGoing] = useState(false), asked = useRef(0);
   const setSkip = (l) => { setSkipState(l); sessionStorage.setItem(SKIP, JSON.stringify(l)); };
   useSeo('Cart', '', { index: false });
@@ -75,7 +75,7 @@ export function Cart() {
   // What can be done about a part that cannot be ordered. Nothing is taken out or swapped by itself.
   const fix = (l) => { const gone = l.vehicle && !garage.includes(l.vehicle.id), p = l.product, type = p && partTypeByName(p.sub); return <Note kind="warn"><b>{why.get(l.key)}.</b> It stays in your cart but cannot be ordered.<span className="row-s" style={{ gap: 14, marginTop: 6, flexWrap: 'wrap' }}>
     {gone && <button className="link small" onClick={() => { const was = vehicle; pickVehicle(l.vehicle); if (was) pickVehicle(was); }}>Add the {l.vehicle.model} back</button>}
-    {p && !gone && l.price.state !== 'unlisted' && !(p.price > 0 && p.stock > 0) && <button className="link small" onClick={() => buy(p.price > 0 ? 'stock' : 'quote', p, l.qty, l.vehicle)}>{p.price > 0 ? 'Ask about stock' : 'Request quote'}</button>}
+    {p && !gone && l.price.state !== 'unlisted' && !(p.price > 0 && p.stock > 0) && <button className="link small" onClick={() => buy(lacks([p]) === 'price' ? 'quote' : lacks([p]), p, l.qty, l.vehicle)}>{{ stock: 'Check availability', back: 'Notify me' }[lacks([p])] || 'Request price'}</button>}
     {p && type && <Link className="link small" to={`/part/${type.id}`}>Replace it</Link>}<button className="link small" onClick={() => dropLine(l.key)}>Remove</button></span></Note>; };
   return (
     <div className="wrap page stack-l"><h1>Cart</h1>
@@ -93,7 +93,7 @@ export function Cart() {
             {quote ? <QuoteTotals q={quote} /> : <Totals lines={chosen} fee={live ? null : settings.deliveryFee} unknown={live ? 'Shown at checkout' : undefined} />}{live && !account && <p className="small soft">Sign in at checkout to use a coupon and see delivery and GST.</p>}
             {quote?.lines.filter((l) => l.problem).map((l) => <Note key={l.key} kind="warn"><b>{l.name}</b>: {l.problem}</Note>)}
             {stuck > 0 && <Note kind="warn">{plural(stuck, 'item')} cannot be ordered yet and will stay in your cart.</Note>}
-            <Next total={total}><button className="btn full" disabled={!chosen.length || going} onClick={() => { setGoing(true); checkout({ source: 'cart', items, ...(quote?.coupon && { coupon }) }); }}>{going && <LoaderCircle size={16} className="wheel" aria-hidden="true" />}Proceed to checkout</button></Next><p className="small faint">{!live ? 'Demo checkout. No money is taken.' : site.ordersOpen ? 'Prices and stock are checked again at checkout.' : 'Test mode. Orders are not real yet and nothing is delivered.'}</p></aside>
+            <Next total={total}><button className="btn full" disabled={!chosen.length || going} onClick={() => { setGoing(true); checkout({ source: 'cart', items, ...(quote?.coupon && { coupon }) }); }}>{going && <LoaderCircle size={16} className="wheel" aria-hidden="true" />}Proceed to checkout</button></Next><p className="small faint">{!live && !online ? 'Demo checkout. No money is taken.' : site.ordersOpen ? 'Prices and stock are checked again at checkout.' : 'Test mode. Orders are not real yet and nothing is delivered.'}</p></aside>
         </div>)}
       {later.length > 0 && <section><h2>Saved for later</h2><div className="sheet rows" style={{ marginTop: 16, paddingBlock: 4 }}>{later.map((l) => <Line key={l.key} line={l}><button className="btn line sm" onClick={() => backToCart(l.key)}>Move to cart</button><button className="link small" onClick={() => dropLine(l.key)}>Remove</button></Line>)}</div></section>}
     </div>

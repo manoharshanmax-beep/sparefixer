@@ -155,7 +155,7 @@ export function LiveStoreProvider({ children }) {
   const vehicle = data.vehicles.find((v) => v.id === data.vehicleId) || null;
   // The shop to buy a part from: with a price and stock, the lowest price first, then the nearest.
   const offersFor = useCallback((p) => (p.shopId ? (canBuy(p) ? [p] : []) : (offersOf.get(p.id) || []).filter(canBuy).sort((a, b) => a.price - b.price || (place ? metres(place, a.shop.point) - metres(place, b.shop.point) : 0))), [offersOf, place]);
-  const bestOffer = useCallback((p) => (p.shopId ? p : offersFor(p)[0]), [offersFor]);
+  const bestOffer = useCallback((p) => (p.shopId ? p : offersFor(p)[0]), [offersFor]), everyOffer = useCallback((p) => (p.shopId ? [p] : offersOf.get(p.id) || []), [offersOf]);
 
   const actions = useMemo(() => ({
     pickVehicle: (v) => update((d) => addVehicle(d, v, 20)),
@@ -219,7 +219,7 @@ export function LiveStoreProvider({ children }) {
   const none = useMemo(() => [], []), noEdits = useMemo(() => new Map(), []);
 
   return <Store.Provider value={{
-    live: true, site: site || {}, call: ask, server: call, saveAddress, dropAddress, can, bestOffer, offersFor, offersOf, loadReviews, loadMe, loadMine, loadSite, loadShops, loadOffers, loadEveryShop, openShop, mineShops: mine.shops,
+    live: true, site: site || {}, call: ask, server: call, saveAddress, dropAddress, can, bestOffer, offersFor, everyOffer, offersOf, loadReviews, loadMe, loadMine, loadSite, loadShops, loadOffers, loadEveryShop, openShop, mineShops: mine.shops,
     ready, catalogue, shops: allShops, products, published, productById, shopById, visibleShops, orders: none, notices, reports: none, reviews, overrides, edits: noEdits, put, drop, notify: async () => {},
     accounts: me ? [me] : none, account: me, accountId: me?.id || 'guest', online: true, setup: false, sms: false, real: true, byCode: false, refresh: loadMe, data, vehicle, update, ...actions, addToCart, lineOf,
     signOut, editAccount, place, setPlace, settings, theme, setTheme, toast, toasts, dialog, setDialog,

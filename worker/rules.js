@@ -1,5 +1,5 @@
 // What may be saved online, and by whom. Pure functions, covered by `npm test`.
-export class Refused extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
+export class Refused extends Error { constructor(message, status = 400, more = {}) { super(message); this.status = status; this.more = more; } }
 export const ROLES = ['seller', 'mechanic', 'provider', 'centre', 'admin'];
 export const isId = (id) => /^[\w:.-]{3,80}$/.test(id);
 
@@ -49,6 +49,21 @@ export function mobile(v) {
   const n = String(v ?? '').replace(/[\s-]/g, '').replace(/^(\+?91|0)(?=\d{10}$)/, '');
   if (!/^[6-9]\d{9}$/.test(n)) throw new Refused('Enter a 10-digit Indian mobile number');
   return n;
+}
+// Where an order goes. A customer can write anything into a saved address, so it is checked once more when it is used.
+export function cleanAddress(a) {
+  const out = { ...Object.fromEntries(['id', 'kind', 'house', 'street', 'line', 'area', 'landmark', 'city', 'district', 'state', 'pin', 'instructions'].map((k) => [k, text(300)(a[k], 'The address')])), name: text(80, 2)(a.name, 'the name of the person who gets the parts'), phone: mobile(a.phone), altPhone: a.altPhone ? mobile(a.altPhone) : '', point: a.point ? point(a.point) : null, country: 'India' };
+  if (a.kind === 'roadside') { if (!out.point) throw new Refused('Place the pin for the delivery first', 422); return { ...out, details: Object.fromEntries(['colour', 'plate', 'handover'].map((k) => [k, text(60)(a.details?.[k], 'That')])) }; }
+  if (!out.line || !out.city || !/^\d{6}$/.test(out.pin)) throw new Refused('The address is not complete. Edit it, then try again.', 422);
+  return out;
+}
+// A customer's own cart, vehicles, addresses and lists.
+export function cleanMine(d) {
+  const out = { at: Number(d?.at) || Date.now() };
+  for (const k of ['vehicles', 'cart', 'later', 'addresses', 'savedShops']) out[k] = (Array.isArray(d?.[k]) ? d[k] : []).filter((x) => x && (typeof x === 'object' || k === 'savedShops')).slice(0, 100);
+  for (const k of ['wishlist', 'compare', 'recent', 'searches']) out[k] = list(300, 200)(d?.[k]);
+  for (const k of ['vehicleId', 'mainId']) out[k] = typeof d?.[k] === 'string' ? d[k].slice(0, 300) : null;
+  return out;
 }
 export function cleanAccount(a, old) {
   const out = { name: text(80, 2)(a.name, 'the name'), email: text(120, 5)(a.email, 'the email').toLowerCase(), phone: a.phone ? mobile(a.phone) : '', role: a.role };

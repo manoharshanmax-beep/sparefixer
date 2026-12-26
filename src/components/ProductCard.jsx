@@ -63,7 +63,7 @@ export default function ProductCard({ product: p, model }) {
       <div className="buy"><Price product={p} vehicle={vehicle} /></div>
       {!p.shop && offer && <p className="small soft">{price.state !== 'locked' && price.state !== 'unlisted' && `${inr(offer.price)} `}at {offer.shop.name}, {offer.shop.city}</p>}
       {p.shop && <p className="small soft">{stockText(p)} at {p.shop.name}, {p.shop.city}</p>}
-      <div className="card-buy">{price.state === 'unlisted' ? <Link className="btn line sm" to={to}>View part</Link> : <BuyButtons product={p} />}</div>
+      <div className="card-buy"><BuyButtons product={p} /></div>
     </article>
   );
 }

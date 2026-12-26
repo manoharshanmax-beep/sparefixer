@@ -1,0 +1,157 @@
+// Checks the site's own server (worker/) without Cloudflare: its real code, on Node's SQLite, with a stand-in for the SMS service and Razorpay.
+import assert from 'node:assert/strict';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { registerHooks } from 'node:module';
+import { DatabaseSync } from 'node:sqlite';
+
+registerHooks({ resolve: (name, at, next) => (name === 'cloudflare:workers' ? { url: 'data:text/javascript,export class DurableObject{constructor(s,e){this.ctx=s;this.env=e}}', shortCircuit: true } : next(name, at)) });
+crypto.subtle.timingSafeEqual = (a, b) => timingSafeEqual(a, b);
+const { SiteData } = await import('../worker/index.js');
+
+let ahead = 0; const real = Date.now; Date.now = () => real() + ahead; // time can be moved on
+const sms = {}, rzp = { orders: {}, payments: {}, refunds: {}, n: 0, down: false }, id = (k) => `${k}_${++rzp.n}`, SECRET = 'test-secret';
+globalThis.fetch = async (url, o = {}) => {
+  const u = new URL(url), body = o.body && JSON.parse(o.body), say = (d, status = 200) => Response.json(d, { status });
+  if (u.hostname === 'sms') { if (sms.fail) return say({}, 500); sms[body.phoneNumber] = body.variables.otp; sms.n = (sms.n || 0) + 1; return say({}); }
+  if (rzp.down) throw Error('no connection');
+  const [, , what, ref, step, sub] = u.pathname.split('/');
+  if (what === 'methods') return say({ upi: true, card: true, netbanking: { HDFC: 'x' }, wallet: {} });
+  if (what === 'orders' && !ref) { const x = { id: id('order'), amount: body.amount, notes: body.notes }; rzp.orders[x.id] = x; return say(x); }
+  if (what === 'orders') return say({ items: Object.values(rzp.payments).filter((p) => p.order_id === ref).map((p) => ({ ...p })) });
+  if (step === 'capture') { rzp.payments[ref].status = 'captured'; return say(rzp.payments[ref]); }
+  if (step === 'refund') { const key = o.headers['x-refund-idempotency']; return say(rzp.refunds[key] ||= { id: id('rfnd'), amount: body.amount, status: 'pending', payment_id: ref }); }
+  if (step === 'refunds') return say(Object.values(rzp.refunds).find((r) => r.id === sub));
+  return say({}, 404);
+};
+const pay = (order, more = {}) => { const p = { id: id('pay'), order_id: order.orderId, amount: order.amount, currency: 'INR', status: 'captured', method: 'upi', ...more }; rzp.payments[p.id] = p; return { razorpay_order_id: p.order_id, razorpay_payment_id: p.id, razorpay_signature: createHmac('sha256', SECRET).update(`${p.order_id}|${p.id}`).digest('hex') }; };
+
+function start(env = {}) {
+  const db = new DatabaseSync(':memory:'), store = { alarm: null };
+  const sql = { exec(q, ...v) { const many = q.trim().split(';').filter((x) => x.trim()).length > 1; if (many) { db.exec(q); return { toArray: () => [] }; } const s = db.prepare(q), rows = s.all(...v.map((x) => (x === undefined ? null : x))); return { toArray: () => rows.map((r) => ({ ...r })) }; } };
+  const site = new SiteData({ storage: { sql, getAlarm: async () => store.alarm, setAlarm: async (t) => { store.alarm = t; } } }, { SETUP_CODE: 'SETUP-CODE-FOR-TESTS', ...env });
+  // One browser: it keeps its cookies.
+  const visitor = (ip = '10.0.0.' + Math.floor(Math.random() * 250)) => { const jar = {}; const ask = async (method, path, body, headers = {}) => { const r = await site.fetch(new Request('https://x.test/api/' + path, { method, body: body && (typeof body === 'string' ? body : JSON.stringify(body)), headers: { origin: 'https://x.test', 'cf-connecting-ip': ip, cookie: Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; '), ...headers } })); for (const c of r.headers.getSetCookie()) { const [k, v] = c.split(';')[0].split('='); jar[k] = v; } const d = await r.json(); return { http: r.status, ...d }; }; ask.jar = jar; return ask; };
+  return { site, visitor, store, alarm: async () => { store.alarm = null; await site.alarm(); } };
+}
+const sixOther = (code) => String((+code + 1) % 1e6).padStart(6, '0'), third = (code) => String((+code + 2) % 1e6).padStart(6, '0');
+const PHONE = '9812300001', E164 = '+91' + PHONE;
+
+// ---- 1. Codes ----
+{
+  const { visitor } = start({ SMS_KEY: 'k', SMS_URL: 'https://sms/' }), a = visitor(), ask = () => a('POST', 'code', { phone: PHONE, role: 'customer' }), tryCode = (code) => a('POST', 'verify', { phone: PHONE, role: 'customer', code });
+  let r = await ask(); assert.deepEqual([r.http, r.left, r.wait, r.shown], [200, 3, 30, undefined], 'the code never comes back in the answer');
+  const n = sms.n; r = await ask(); assert.equal(sms.n, n, 'no second SMS within 30 seconds'); assert.equal(r.left, 3);
+  const code = sms[E164];
+  r = await tryCode(sixOther(code)); assert.deepEqual([r.http, r.code, r.left, r.error], [401, 'wrong', 2, 'Incorrect OTP. You have 2 attempts remaining.']);
+  r = await tryCode(sixOther(code)); assert.equal(r.left, 2, 'the same wrong code sent again after a lost connection is not another attempt');
+  r = await tryCode(third(code)); assert.equal(r.error, 'Incorrect OTP. You have 1 attempt remaining.');
+  ahead += 31e3; r = await ask(); assert.equal(r.left, 1, 'a new code does not give new attempts'); assert.equal(sms.n, n + 1);
+  r = await tryCode(sixOther(sms[E164])); assert.deepEqual([r.code, r.error], ['locked', 'Too many incorrect attempts. Please log in again.']);
+  r = await tryCode(sms[E164]); assert.equal(r.code, 'locked', 'the right code is of no use after three wrong ones');
+  r = await ask(); assert.equal(r.left, 3, 'a new sign-in starts over, with a new code');
+  r = await tryCode(sms[E164]); assert.equal(r.http, 200); assert.equal(r.me.phone, PHONE);
+  r = await tryCode(sms[E164]); assert.equal(r.code, 'expired', 'a code works once');
+  ahead += 31 * 6e4; await ask(); ahead += 11 * 6e4; r = await tryCode(sms[E164]); assert.deepEqual([r.http, r.code], [410, 'expired']);
+  sms.fail = true; ahead += 31 * 6e4; r = await ask(); assert.equal(r.http, 502); sms.fail = false;
+  // guesses sent at the same moment
+  ahead += 31 * 6e4; await ask(); const all = await Promise.all(['1', '2', '3', '4', '5', '6'].map((x) => tryCode(x.repeat(6)))); assert.equal(all.filter((x) => x.code === 'wrong').length, 2);
+  let sent = 0; for (let i = 0; i < 8; i++) { ahead += 31e3; if ((await ask()).http === 200) sent++; } assert.ok(sent <= 4, 'few codes in half an hour');
+}
+// ---- 2. Without SMS a number is only typed, so it opens nothing on another device ----
+const boss = async (w) => { const a = w.visitor(); const r = await a('POST', 'setup', { code: 'SETUP-CODE-FOR-TESTS', name: 'Boss', email: 'boss@x.in', phone: '9626700001', password: 'a long password' }); assert.equal(r.http, 200, r.error); return a; };
+const enter = async (w, phone = PHONE, a = w.visitor()) => { const { shown } = await a('POST', 'code', { phone, role: 'customer' }), r = await a('POST', 'verify', { phone, role: 'customer', code: shown }); assert.equal(r.http, 200, r.error); a.me = r.me; return a; };
+const ADDRESS = { id: 'addr-1', kind: 'home', name: 'Asha Raj', phone: PHONE, house: '4', street: 'Main Road', line: '4, Main Road', city: 'Kovilpatti', district: 'Thoothukudi', state: 'Tamil Nadu', pin: '628501', isDefault: true };
+const SWIFT = { type: 'car', make: 'Maruti Suzuki', model: 'Swift', year: 2022, gen: 'g', fuel: 'Petrol', engine: '', trans: 'MT', variant: '', generation: '' };
+const shop = (n, owner) => ({ name: 'Shop ' + n, owner: 'O', kinds: ['parts'], groups: ['parts'], phone: '9876500000', opens: '09:00', closes: '20:00', days: ['Mon'], address: '1 Bazaar', city: 'Kovilpatti', state: 'Tamil Nadu', pin: '628501', point: { lat: 9.17, lng: 77.87 }, gst: '33AAAAA0000A1Z5', sellerId: owner });
+const part = (n, more) => ({ name: 'Oil filter', brand: 'Bosch', partNo: 'P' + n, cat: 'filters', sub: 'Oil filters', price: 250, mrp: 300, stock: 5, rules: [], universal: true, shopId: 'shop-1', ...more });
+async function world(env) {
+  const w = start(env), b = await boss(w);
+  const add = async (email) => (await b('POST', 'accounts', { name: 'Seller ' + email[0], email, phone: '', role: 'seller', password: 'seller password' })).account.id, s1 = await add('a@x.in'), s2 = await add('b@x.in');
+  for (const [n, owner] of [[1, s1], [2, s2]]) assert.equal((await b('PUT', 'records/shops/shop-' + n, shop(n, owner))).http, 200);
+  for (const [n, more] of [[1], [2, { price: null }], [3, { stock: null }], [4, { stock: 0 }], [5, { shopId: 'shop-2', price: 100 }], [6, { universal: false, rules: [{ k: 'bike|Hero|Splendor Plus' }] }]]) assert.equal((await b('PUT', 'records/products/sp-' + n, part(n, more))).http, 200);
+  const seller = async (email) => { const a = w.visitor(); assert.equal((await a('POST', 'login', { email, password: 'seller password' })).http, 200); return a; };
+  const stock = (n) => w.site.read('products', 'sp-' + n).stock;
+  const cart = async (a, items, more = {}) => { await a('PUT', 'mine', { at: Date.now(), addresses: [ADDRESS], vehicles: [], cart: items.map(([n, qty]) => ({ key: `sp-${n}@`, id: 'sp-' + n, qty, vehicle: null })) }); return a('POST', 'shop/checkout', { source: 'cart', items: items.map(([n, qty]) => ({ offerId: 'sp-' + n, qty, vehicle: null })), ...more }); };
+  return { ...w, b, s1: await seller('a@x.in'), s2: await seller('b@x.in'), stock, cart };
+}
+{
+  const w = await world(), one = await enter(w), two = await enter(w);
+  assert.notEqual(one.me.id, two.me.id, 'the same number on another device is another account'); assert.equal((await enter(w, PHONE, one)).me.id, one.me.id, 'and on the same device the same one');
+  assert.equal((await w.visitor()('POST', 'code', { phone: '9626700001', role: 'admin' })).http, 503, 'a code is never shown for the admin');
+
+  // ---- 3. Buying ----
+  let c = await w.cart(one, [[1, 2], [5, 1]]); assert.equal(c.quote.total, 600); assert.equal(c.addressId, 'addr-1');
+  const press = () => one('POST', `shop/checkout/${c.id}/order`, { payment: 'cod' }), all = await Promise.all([press(), press(), press()]); // three quick presses
+  assert.equal(new Set(all.map((r) => r.order.id)).size, 1); assert.equal(w.site.list('orders').length, 1); assert.deepEqual([w.stock(1), w.stock(5)], [3, 4]);
+  const id = all[0].order.id; let o = await one('GET', 'shop/orders/' + id); assert.deepEqual([o.status, o.total, o.parts.length, o.demo], ['placed', 600, 2, true]);
+  assert.equal((await one('GET', 'data')).mine.cart.length, 0, 'the bought parts left the cart'); assert.equal((await one('GET', 'data')).notices.length, 1);
+  assert.equal((await two('GET', 'shop/orders/' + id)).http, 404, 'nobody else can read it'); assert.equal((await two('POST', `shop/orders/${id}/cancel`, { reason: 'Ordered by mistake' })).http, 404);
+  assert.equal((await w.b('GET', 'data')).orders.length, 1); const seen = (await w.s1('GET', 'data')).orders[0]; assert.deepEqual([seen.lines.length, seen.lines[0].productId, seen.unproven], [1, 'sp-1', true], 'a shop sees only its own part, and that nobody checked the number');
+  assert.equal((await w.s1('POST', `shop/orders/${id}/move`, { status: 'Confirmed', shop: 'shop-2' })).http, 403); assert.equal((await one('POST', `shop/orders/${id}/move`, { status: 'Confirmed' })).http, 403);
+  assert.equal((await w.s1('POST', `shop/orders/${id}/move`, { status: 'Delivered', shop: 'shop-1' })).http, 409, 'no step is skipped');
+  assert.equal((await w.s1('POST', `shop/orders/${id}/move`, { status: 'Confirmed', shop: 'shop-1', day: '2027-01-02' })).http, 200);
+  o = await one('GET', 'shop/orders/' + id); assert.deepEqual(o.parts.map((p) => p.status), ['accepted', 'placed']); assert.deepEqual([o.status, o.parts[0].expected], ['placed', '2027-01-02']);
+  assert.match((await one('GET', `shop/invoices/${encodeURIComponent(o.parts[0].ref)}`)).html, /33AAAAA0000A1Z5/); assert.equal((await two('GET', `shop/invoices/${encodeURIComponent(o.parts[0].ref)}`)).http, 404);
+  o = await one('POST', `shop/orders/${id}/cancel`, { reason: 'Ordered by mistake', parts: [o.parts[1].ref] }); assert.deepEqual([o.status, o.total, w.stock(5), w.stock(1)], ['accepted', 500, 5, 3], 'one part cancelled, the other goes on');
+  assert.equal((await one('POST', `shop/orders/${id}/cancel`, { reason: 'Ordered by mistake' })).http, 200); assert.equal((await one('POST', `shop/orders/${id}/cancel`, { reason: 'Ordered by mistake' })).http, 409); assert.equal(w.stock(1), 5, 'stock goes back once');
+  assert.equal((await one('POST', `shop/orders/${id}/cancel`, { reason: 'nonsense' })).http, 422);
+
+  // ---- 4. What cannot be bought ----
+  for (const [n, why] of [[2, /price/], [3, /stock/], [4, /Out of stock/], [6, /vehicle/]]) { const x = await w.cart(one, [[n, 1]]); assert.match(x.quote.lines[0].problem, why); assert.equal((await one('POST', `shop/checkout/${x.id}/order`, { payment: 'cod' })).http, 409); }
+  const bike = await one('POST', 'shop/checkout', { items: [{ offerId: 'sp-6', qty: 1, vehicle: SWIFT }] }); assert.match(bike.quote.lines[0].problem, /Not compatible/);
+  c = await w.cart(one, [[1, 9]]); assert.match(c.quote.lines[0].problem, /Only 5 left/);
+  c = await one('POST', 'shop/checkout', { items: [{ offerId: 'sp-1', qty: 3 }, { offerId: 'sp-1', qty: 3 }] }); assert.match(c.quote.lines[1].problem, /Only 5 left/, 'the same part twice counts together');
+  c = await one('POST', 'shop/checkout', { items: [{ offerId: 'sp-1', qty: 1, price: 1 }], total: 1, order: { id: 'x' }, accountId: 'x' }); assert.equal(c.quote.total, 250, 'a price from outside is ignored'); assert.equal(c.order, null);
+  assert.equal((await one('POST', `shop/checkout/${c.id}/order`, { payment: 'online' })).http, 409, 'no payment that is not switched on');
+  // a price that changes on the payment page is asked again, and a shop that edits its price does not bring sold parts back
+  c = await w.cart(one, [[1, 1]]); await w.b('PUT', 'records/products/sp-1', part(1, { price: 260, was: 5 })); let late = await one('POST', `shop/checkout/${c.id}/order`, { payment: 'cod', total: 250 }); assert.deepEqual([late.http, late.code], [409, 'price_changed']);
+  late = await one('POST', `shop/checkout/${c.id}/order`, { payment: 'cod', total: 260 }); assert.equal(late.http, 200); assert.equal(w.stock(1), 4);
+  await w.b('PUT', 'records/products/sp-1', part(1, { price: 250, was: 5 })); assert.equal(w.stock(1), 4, 'an old stock count is not written back'); await w.b('PUT', 'records/products/sp-1', part(1, { stock: 9, was: 5 })); assert.equal(w.stock(1), 9, 'a new count is');
+  // the last one goes to one of two
+  w.site.write('products', { ...w.site.read('products', 'sp-1'), stock: 1 }); const [x, y] = [await w.cart(one, [[1, 1]]), await w.cart(two, [[1, 1]])], both = await Promise.all([one('POST', `shop/checkout/${x.id}/order`, { payment: 'cod' }), two('POST', `shop/checkout/${y.id}/order`, { payment: 'cod' })]);
+  assert.deepEqual(both.map((r) => r.http).sort(), [200, 409]); assert.equal(w.stock(1), 0);
+  // someone waits for it, and hears once when it is back
+  await two('POST', 'reports', { kind: 'back', ref: 'sp-1', label: 'Oil filter', reason: 'Tell me', text: 'Call 9812300001' }); const before = (await two('GET', 'data')).notices.length;
+  for (const stock of [0, 4, 0, 6]) await w.b('PUT', 'records/products/sp-1', part(1, { stock })); assert.equal((await two('GET', 'data')).notices.length, before + 1);
+  // a visitor without an account asks a shop for a visit: that shop reads it, nobody else, and an unknown reader gets nothing
+  const ask = (id, to) => w.visitor()('PUT', 'records/notices/' + id, { to, text: 'Visit request for Shop 1: Oil change. Asha, 9812300001', link: 'https://bad.example' }), owner = w.site.read('shops', 'shop-1').sellerId, heard = (to) => w.site.all("SELECT body FROM records WHERE store = 'notices'").map((r) => JSON.parse(r.body)).filter((n) => n.to === to && n.text.startsWith('Visit request'));
+  const asked = await ask('note-visit1', owner); assert.equal(asked.http, 200, asked.error); assert.deepEqual(heard(owner).map((n) => n.link), ['/seller']); assert.equal((await ask('note-visit2', one.me.id)).http, 404); assert.equal(heard(one.me.id).length, 0);
+  // the roadside, without a house number, and addresses that lead nowhere
+  const road = { id: 'addr-2', kind: 'roadside', name: 'Asha Raj', phone: PHONE, line: 'NH44', city: '', state: '', pin: '', point: { lat: 9.2, lng: 77.86 }, details: { handover: 'call' } }, order = async (address) => { await one('PUT', 'mine', { at: Date.now(), addresses: [address] }); const k = await one('POST', 'shop/checkout', { items: [{ offerId: 'sp-1', qty: 1 }], addressId: address.id }); return one('POST', `shop/checkout/${k.id}/order`, { payment: 'cod' }); };
+  const r = await order(road); assert.equal(r.http, 200, r.error); assert.deepEqual(w.site.read('orders', r.order.id).address.point, road.point);
+  for (const bad of [{ ...road, point: { lat: 13.08, lng: 80.27 } }, { ...ADDRESS, phone: '12' }, { ...ADDRESS, pin: '600001' }, { ...ADDRESS, city: '' }]) assert.ok((await order(bad)).http >= 400);
+  // a review needs a delivered part, once
+  const done = r.order.id; assert.equal((await one('POST', 'shop/reviews', { itemId: done + ':0', stars: 5 })).http, 409);
+  for (const status of ['Confirmed', 'Processing', 'Packed', 'Shipped', 'Out for delivery', 'Delivered']) assert.equal((await w.s1('POST', `shop/orders/${done}/move`, { status, shop: 'shop-1' })).http, 200);
+  assert.equal((await one('POST', `shop/orders/${done}/cancel`, { reason: 'Ordered by mistake' })).http, 409); assert.equal((await one('POST', 'shop/reviews', { itemId: done + ':0', stars: 5 })).http, 200); assert.equal((await one('POST', 'shop/reviews', { itemId: done + ':0', stars: 5 })).http, 409);
+  assert.equal((await w.visitor()('GET', 'data')).reviews[0].accountId, undefined); assert.equal((await w.visitor()('GET', 'data')).orders, undefined);
+}
+// ---- 5. Online payment ----
+{
+  const env = { RAZORPAY_KEY_ID: 'rzp_test_1', RAZORPAY_KEY_SECRET: SECRET, RAZORPAY_WEBHOOK_SECRET: 'hook' }, w = await world(env), a = await enter(w); assert.equal((await a('GET', 'data')).pay, 'test');
+  const buy = async (n = 1) => { const c = await w.cart(a, [[1, n]]), r = await a('POST', `shop/checkout/${c.id}/order`, { payment: 'online' }); assert.equal(r.http, 200, r.error); return r; }, now = async (id) => a('GET', 'shop/orders/' + id), money = (id) => a('GET', `shop/orders/${id}/payment`);
+  let r = await buy(); const id = r.order.id; assert.deepEqual([r.pay.amount, w.stock(1), (await now(id)).status], [25000, 4, 'payment_pending']); assert.equal((await w.b('GET', 'data')).orders.length, 0, 'nobody packs an unpaid order');
+  assert.equal((await a('POST', `shop/orders/${id}/paid`, { razorpay_order_id: r.pay.orderId, razorpay_payment_id: 'pay_x', razorpay_signature: 'a'.repeat(64) })).http, 400, 'a made-up answer is refused');
+  const forged = { id: 'pay_none' }; assert.equal((await a('POST', `shop/orders/${id}/paid`, { razorpay_order_id: r.pay.orderId, razorpay_payment_id: forged.id, razorpay_signature: createHmac('sha256', SECRET).update(`${r.pay.orderId}|${forged.id}`).digest('hex') })).http, 409, 'and one that Razorpay does not know');
+  pay(r.pay, { status: 'failed', error_description: 'The bank said no' }); assert.deepEqual([(await money(id)).status, (await money(id)).reason], ['failed', 'The bank said no']);
+  assert.equal((await a('POST', `shop/orders/${id}/pay`)).orderId, r.pay.orderId, 'another try uses the same Razorpay order');
+  const good = pay(r.pay, { status: 'authorized' }), two = await Promise.all([a('POST', `shop/orders/${id}/paid`, good), a('POST', `shop/orders/${id}/paid`, good)]); assert.deepEqual(two.map((x) => x.status), ['placed', 'placed']); assert.equal((await now(id)).log.filter((e) => e.status === 'placed').length, 1);
+  assert.equal((await a('GET', 'data')).mine.cart.length, 0); assert.equal((await w.s1('GET', 'data')).orders.length, 1);
+  pay(r.pay); await w.site.fetch(new Request('https://x.test/api/razorpay', { method: 'POST', body: JSON.stringify({ payload: { payment: { entity: { notes: { order: id } } } } }), headers: { 'x-razorpay-signature': createHmac('sha256', 'hook').update(JSON.stringify({ payload: { payment: { entity: { notes: { order: id } } } } })).digest('hex') } }));
+  let o = await now(id); assert.deepEqual([o.status, o.refunds.length, o.refunds[0].amount, o.refunds[0].status], ['placed', 1, 250, 'processing'], 'paid twice goes back');
+  assert.equal((await w.visitor()('POST', 'razorpay', { payload: {} })).http, 401);
+  o = await a('POST', `shop/orders/${id}/cancel`, { reason: 'Ordered by mistake' }); assert.deepEqual([o.status, o.refunds.length, w.stock(1)], ['cancelled', 2, 5]); assert.equal(o.refunds[1].status, 'processing', 'not “paid back” before Razorpay says so');
+  for (const x of Object.values(rzp.refunds)) x.status = 'processed'; await w.alarm(); assert.deepEqual((await now(id)).refunds.map((x) => x.status), ['processed', 'processed']); assert.equal(Object.keys(rzp.refunds).length, 2);
+  // never paid: closed after 15 minutes, the parts are on sale again, and late money goes back
+  r = await buy(2); assert.equal(w.stock(1), 3); ahead += 16 * 6e4; await w.alarm(); assert.deepEqual([(await now(r.order.id)).status, w.stock(1), (await money(r.order.id)).status], ['cancelled', 5, 'cancelled']);
+  pay(r.pay); await w.site.wake(1); w.site.write('orders', { ...w.site.read('orders', r.order.id) }); assert.equal((await a('POST', `shop/orders/${r.order.id}/pay`)).http, 409);
+  await w.site.fetch(new Request('https://x.test/api/razorpay', { method: 'POST', body: JSON.stringify({ payload: { payment: { entity: { notes: { order: r.order.id } } } } }), headers: { 'x-razorpay-signature': createHmac('sha256', 'hook').update(JSON.stringify({ payload: { payment: { entity: { notes: { order: r.order.id } } } } })).digest('hex') } })); assert.equal((await now(r.order.id)).refunds.length, 1);
+  // cash instead, a wrong amount, and Razorpay not answering
+  r = await buy(); assert.equal((await a('POST', `shop/orders/${r.order.id}/cash`)).payment, 'cod'); assert.equal((await now(r.order.id)).status, 'placed');
+  r = await buy(); const cheap = pay({ ...r.pay, amount: 100 }); assert.equal((await a('POST', `shop/orders/${r.order.id}/paid`, cheap)).http, 409); assert.equal((await now(r.order.id)).status, 'payment_pending');
+  rzp.down = true; const c = await w.cart(a, [[1, 1]]); let fail = await a('POST', `shop/checkout/${c.id}/order`, { payment: 'online' }); assert.equal(fail.http, 503); rzp.down = false; const again = await a('POST', `shop/checkout/${c.id}/order`, { payment: 'online' }); assert.equal(again.http, 200); assert.equal(w.site.list('orders').filter((x) => x.checkout === c.id).length, 1, 'trying again does not make a second order');
+  // test keys and real orders never mix
+  await w.b('PUT', 'records/settings/site', { open: true }); assert.equal((await a('GET', 'data')).pay, '');
+  const { payMode } = await import('../worker/pay.js'), live = { RAZORPAY_KEY_ID: 'rzp_live_1', RAZORPAY_KEY_SECRET: 's' }; assert.deepEqual([payMode(live, true), payMode(live, false), payMode({ ...live, RAZORPAY_LIVE_APPROVED: 'yes' }, true), payMode({ ...live, RAZORPAY_LIVE_APPROVED: 'yes' }, false)], ['', '', 'live', '']);
+}
+console.log('All server checks passed: codes, accounts, orders, stock, payments and refunds.');

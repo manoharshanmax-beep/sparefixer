@@ -7,7 +7,7 @@
 - **No shop price or stock means no order.** Such parts show “Request quote” and “Ask about stock” in place of “Buy now” and “Add to cart”. Both send a real question that waits in Admin, Reports. As soon as a shop adds the part with its price and stock, the buying buttons appear.
 - **The address form asks for eight things**: name, mobile number, house, street, PIN code, town, district and state. The rest (second number, area, landmark, delivery instructions, type) is under “More details (optional)”.
 - **Roadside delivery reaches 25 km** around Madurai, Sattur and Kovilpatti. This number is a guess, `ROADSIDE_KM` in `src/data/delivery.js`.
-- **Orders are still a demonstration.** The notice at the top stays until the marketplace server and Razorpay are set up and tested.
+- **Orders were still a demonstration** on that day. Since then they are saved on the server, see [REPORT-LOGIN-AND-BUYING.md](REPORT-LOGIN-AND-BUYING.md).
 
 ## Faults found and repaired
 

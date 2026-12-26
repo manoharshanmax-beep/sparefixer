@@ -12,7 +12,7 @@ export const addressText = (a) => [a.line, a.landmark && (a.kind === 'roadside' 
 // An address for the people who read it on an order. `go` adds the button that opens the way there, for the shop and the delivery partner.
 export function AddressLines({ a, go }) {
   const d = a.details || {};
-  return <div className="stack-s"><p className="soft"><b>{a.name}</b>{a.kind === 'roadside' ? <> <span className="tag warn">Roadside</span></> : KINDS[a.kind] && <> <span className="tag">{KINDS[a.kind]}</span></>}<br />{addressText(a)}<br />{a.phone}{a.altPhone && `, ${a.altPhone}`}</p>
+  return <div className="stack-s"><p className="soft"><b>{a.name}</b>{a.kind === 'roadside' ? <> <span className="tag warn">{d.handover === 'here' ? 'Live location' : 'Roadside'}</span></> : KINDS[a.kind] && <> <span className="tag">{KINDS[a.kind]}</span></>}<br />{addressText(a)}<br />{a.phone}{a.altPhone && `, ${a.altPhone}`}</p>
     {a.kind === 'roadside' && <p className="small soft">{HANDOVER[d.handover]}{(d.colour || d.plate) && <><br />Vehicle: {[d.colour, d.plate].filter(Boolean).join(', ')}</>}{a.point && <><br />Pin at <span className="num">{a.point.lat.toFixed(5)}, {a.point.lng.toFixed(5)}</span></>}</p>}
     {a.instructions && <p className="small soft">Instructions: {a.instructions}</p>}
     {go && a.point && <a className="btn line sm" style={{ justifySelf: 'start' }} href={directionsUrl(a.point)} target="_blank" rel="noopener noreferrer"><Navigation size={16} aria-hidden="true" />Navigate</a>}</div>;
@@ -20,11 +20,12 @@ export function AddressLines({ a, go }) {
 
 const BLANK = { name: '', phone: '', altPhone: '', pin: '', house: '', street: '', area: '', landmark: '', city: '', district: '', state: 'Tamil Nadu', country: 'India', kind: 'home', instructions: '', isDefault: false, point: null };
 const TAMIL_NADU = /^6[0-4]/, AUTO = ['street', 'area', 'city', 'district', 'state', 'pin'], maybePhone = (v) => (v ? isPhone(v) : '');
-const known = (account) => ({ name: isName(account?.name) ? '' : account.name, phone: account?.phone || '' });
+// The name comes from the profile, or from the last address of someone who has not filled in the profile yet.
+const known = (account, data) => ({ name: isName(account?.name) ? data.addresses[0]?.name || '' : account.name, phone: account?.phone || '' });
 
 // An address with a house number. The questions that are not needed for a delivery are under “More details”.
 export default function AddressForm({ start = {}, action = 'Save address', onSave, onCancel, once }) {
-  const { account } = useStore(), from = { ...BLANK, ...known(account), ...start, street: start.street || start.line || '' };
+  const { account, data } = useStore(), from = { ...BLANK, ...known(account, data), ...start, street: start.street || start.line || '' };
   const form = useForm(from, { name: need('the full name'), phone: isPhone, house: (v, a) => (start.line && !start.house && a.street ? '' : need('the house, flat or building')(v)), street: need('the street'), pin: isPin, city: need('the town'), district: need('the district'), altPhone: maybePhone });
   const v = form.values, latest = useRef(v), [map, setMap] = useState(false), [more, setMore] = useState(!!(start.altPhone || start.area || start.landmark || start.instructions)), [keep, setKeep] = useState(true), [busy, setBusy] = useState(false), [note, setNote] = useState(null);
   latest.current = v;
@@ -77,10 +78,11 @@ export default function AddressForm({ start = {}, action = 'Save address', onSav
   );
 }
 
-// A spot on the road: no house number, no street number and no PIN code are asked for. The confirmed pin is where the parts go.
-export function RoadsideForm({ start = {}, onSave, onCancel }) {
-  const { account, vehicle } = useStore(), d = start.details || {};
-  const form = useForm({ ...known(account), street: '', landmark: '', instructions: '', colour: '', plate: '', handover: 'call', point: null, accuracy: null, source: '', ...start, ...d }, { name: need('the full name'), phone: isPhone, plate: (v) => (!v || /^[A-Z0-9]{5,11}$/i.test(v.replace(/[\s-]/g, '')) ? '' : 'Enter it as on the number plate, like TN 69 AB 1234') });
+// Where someone is right now, or with `road` a vehicle that broke down: no house number, no street number and no PIN code are asked for.
+// The confirmed pin is where the parts go.
+export function RoadsideForm({ start = {}, road = true, onSave, onCancel }) {
+  const { account, vehicle, data } = useStore(), d = start.details || {};
+  const form = useForm({ ...known(account, data), street: '', landmark: '', instructions: '', colour: '', plate: '', handover: road ? 'call' : 'here', point: null, accuracy: null, source: '', ...start, ...d }, { name: need('the full name'), phone: isPhone, plate: (v) => (!v || /^[A-Z0-9]{5,11}$/i.test(v.replace(/[\s-]/g, '')) ? '' : 'Enter it as on the number plate, like TN 69 AB 1234') });
   const v = form.values, [at, setAt] = useState(start.point ? start : {}), auto = useRef({}), latest = useRef(v), [busy, setBusy] = useState(false), [problem, setProblem] = useState('');
   latest.current = v;
   const read = (got) => { // the road follows the pin, unless it was typed
@@ -104,8 +106,8 @@ export function RoadsideForm({ start = {}, onSave, onCancel }) {
       <Field label="Road or area" name="street" form={form} hint="Read from the map. Correct it if it is wrong." />
       <Field label="Nearby landmark (optional)" name="landmark" form={form} placeholder="Petrol bunk, toll gate, bus stop" />
       <div className="cols pair"><Field label="Recipient’s name" name="name" form={form} autoComplete="name" /><Field label="Mobile number" name="phone" form={form} type="tel" autoComplete="tel" /></div>
-      <div className="cols pair"><Field label="Vehicle colour (optional)" name="colour" form={form} maxLength={30} /><Field label="Registration number (optional)" name="plate" form={form} maxLength={14} placeholder="TN 69 AB 1234" /></div>
-      <fieldset className="stack-s"><legend className="legend" style={{ marginBottom: 8 }}>{vehicle ? `How should we find you and your ${vehicle.model}?` : 'How should we find you?'}</legend>{Object.entries(HANDOVER).map(([k, name]) => <label key={k} className="pick"><input type="radio" name="handover" checked={v.handover === k} onChange={() => form.set('handover', k)} /><span>{name}</span></label>)}</fieldset>
+      {road && <><div className="cols pair"><Field label="Vehicle colour (optional)" name="colour" form={form} maxLength={30} /><Field label="Registration number (optional)" name="plate" form={form} maxLength={14} placeholder="TN 69 AB 1234" /></div>
+      <fieldset className="stack-s"><legend className="legend" style={{ marginBottom: 8 }}>{vehicle ? `How should we find you and your ${vehicle.model}?` : 'How should we find you?'}</legend>{Object.entries(HANDOVER).filter(([k]) => k !== 'here').map(([k, name]) => <label key={k} className="pick"><input type="radio" name="handover" checked={v.handover === k} onChange={() => form.set('handover', k)} /><span>{name}</span></label>)}</fieldset></>}
       <Field label="Delivery instructions (optional)" name="instructions" form={form} maxLength={300} placeholder={/mechanic|workshop/.test(v.handover) ? 'Name and number of the mechanic or workshop' : 'Parked on the left, hazard lights on'} />
       {problem && <Note kind="bad">{problem}</Note>}
       <div className="row"><button className="btn" disabled={busy}>{busy && <LoaderCircle size={16} className="wheel" aria-hidden="true" />}Confirm delivery location</button>{onCancel && <button type="button" className="btn quiet" onClick={onCancel}>Cancel</button>}</div>

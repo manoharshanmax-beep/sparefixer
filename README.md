@@ -4,7 +4,7 @@ The website sparefixer.com and the server that makes it a marketplace: find spar
 
 The project has two parts that work together or apart:
 
-- **The website** (`src/`, React and Vite). On its own it works as sparefixer.com does today, with the small server in `worker/` that keeps shops, parts, photos and accounts. Orders and customer accounts are then a demo in the visitor's browser.
+- **The website** (`src/`, React and Vite). On its own it works as sparefixer.com does today, with the small server in `worker/` that keeps shops, parts, photos, accounts, carts and orders, and takes payments through Razorpay once its keys are there.
 - **The marketplace server** (`backend/`, Node, Express and TypeScript, with Supabase). Set `VITE_API_URL` when building and the same website uses it: real accounts, orders, payment, deliveries, bookings and dashboards.
 
 ## Try the whole marketplace on your computer
@@ -23,6 +23,7 @@ No account is needed anywhere. The terminal shows the website's address and an a
 |---|---|
 | [docs/SETUP.md](docs/SETUP.md) | Running it on your computer, all commands |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Putting it online: Supabase, Render, DNS, Google, Razorpay, emails, backups, going back |
+| [docs/REPORT-LOGIN-AND-BUYING.md](docs/REPORT-LOGIN-AND-BUYING.md) | Sign-in codes and buying: every fault with its cause, repair and test, 26 December 2026 |
 | [docs/REPORT.md](docs/REPORT.md) | The changes of 26 December 2026: faults, repairs, pictures, tests, limits, going back |
 | [docs/TESTING.md](docs/TESTING.md) | What was tested, what was not, and known limits |
 | [docs/AUDIT.md](docs/AUDIT.md) | What was a demo before, the faults found, how it is built |
@@ -65,14 +66,30 @@ Open `/admin` on sparefixer.com. The first time, it asks for the setup code and 
 - Admin, Shops: add, edit, hide or remove any shop, and open its parts and prices. Signed in as admin, every shop in the lists and on the map also has a Remove button, public map listings included. Those can be put back from Admin, Shops.
 - Admin, Activity: who changed what. Admin, Import and export: download a backup.
 
+## Selling (today's website)
+
+A part can be bought as soon as a shop has it with a **price and a stock count**. Nothing else is needed:
+
+1. Admin, Shops, **Add shop**. Your own shop is fine.
+2. Seller dashboard, **Add parts**: find the part, type your price and stock, press Publish. On a part's own page, “Sell this part” goes straight there. “Buy now” and “Add to cart” are on the part at once.
+3. Orders arrive in Admin, Orders, and in the shop's own Orders page. Press Confirm order and move it along. The customer sees every step.
+
+**Test or real.** Admin, Website settings has the switch “The shop is open for real orders”. While it is off, every page says “Test mode”. Orders are saved and stock goes down either way.
+
+**Online payment.** In Cloudflare open the Worker that runs sparefixer.com, then Settings, Variables and Secrets, and add two **Secrets** from your Razorpay dashboard: `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET`. UPI, cards and net banking then show at checkout.
+
+- Test keys (`rzp_test_…`) work only while the shop is in test mode. Live keys work only when the shop is open **and** a variable `RAZORPAY_LIVE_APPROVED` is `yes`. So test money never buys a real part, and a test order never takes real money.
+- Optional: in Razorpay add a webhook to `https://sparefixer.com/api/razorpay` for `payment.captured`, `payment.failed` and `refund.processed`, and save its secret as `RAZORPAY_WEBHOOK_SECRET`. Without it the site asks Razorpay itself when the customer comes back, and after 15 minutes.
+- An order nobody paid for is closed after 15 minutes and its parts are on sale again. Refunds are sent to Razorpay, and called “paid back” only once Razorpay says so.
+
 ## Sign-in with a code by SMS (today's website)
 
-The sign-in window (`src/components/LoginDialog.jsx`, the code form is `Otp.jsx`) asks who you are: customer, seller or admin. Until an SMS service is connected, customers get a demo code on the screen and sellers use email and password. To send real codes:
+The sign-in window (`src/components/LoginDialog.jsx`, the code form is `Otp.jsx`) asks who you are: customer, seller or admin. Until an SMS service is connected, a customer's code is shown on their own screen, the account opens only on that device, and orders are marked “number not checked”. Sellers use email and password. To send real codes:
 
 1. Make an account at [StartMessaging](https://startmessaging.com), add money and create an API key.
 2. In Cloudflare open the Worker that runs sparefixer.com, then Settings, Variables and Secrets, and add a **Secret** named `SMS_KEY` with that key. Never put the key in this project.
 
-That is all: customers then have real accounts, and sellers can use the mobile number on their account. The admin signs in with the password, or with a code to the registered mobile number (at most 5 a day) and can then set a new password. Another service can be used by changing the one `fetch` in `sendCode` in `worker/index.js`. A number gets at most 4 codes in 30 minutes, a visitor 10 an hour, and the whole site 300 a day.
+That is all: customers can then sign in on every device, and sellers can use the mobile number on their account. The admin signs in with the password, or with a code to the registered mobile number (at most 5 a day) and can then set a new password. Another service can be used by changing the one `fetch` in `sendCode` in `worker/index.js`. A code works for 10 minutes and has 3 tries, counted on the server. A new code or a refresh keeps the count. A number gets at most 4 codes in 30 minutes and one every 30 seconds, a visitor 10 an hour, and the whole site 300 a day.
 
 ## Where things are
 
@@ -89,8 +106,9 @@ That is all: customers then have real accounts, and sellers can use the mobile n
 | “Add to cart” and “Buy now” | `src/components/BuyButtons.jsx` |
 | Address, summary, payment, confirmation | `src/pages/Checkout.jsx`, the address form in `src/components/AddressForm.jsx` |
 | My orders, tracking, cancel, return, refund | `src/pages/Orders.jsx` |
-| Demo orders (without the marketplace server) | `src/services/demo.js`, rules in `src/services/orders.js` |
-| Order steps and phone-confirmed prices | `src/services/orders.js`, shown in Admin, Orders |
+| What may be ordered, and what happens to an order | `src/services/desk.js` and `orders.js`, on the server through `worker/orders.js`, without a server through `demo.js` |
+| Razorpay | `worker/pay.js` |
+| Orders for shops and the admin | `src/components/OrderWork.jsx` |
 | Search | `src/services/search.js` |
 | Distance, GPS, map listings | `src/services/location.js` |
 | Policy, FAQ, contact text | `src/pages/Info.jsx` |
@@ -136,10 +154,10 @@ Every kind of part is also a real 3D model. It is drawn by three.js, which is do
 
 ## What is real and what is a demo, without the marketplace server
 
-Real: part numbers, printed MRPs, maker fitment wording, public shop listings, distances, search, filters. On sparefixer.com also the shops, parts and photos that owners add, their accounts and passwords, reports, and everything the admin changes.
-Demo, inside one browser only: customer accounts, orders, payments, reviews and notifications.
+Real: part numbers, printed MRPs, maker fitment wording, public shop listings, distances, search, filters. On sparefixer.com also the shops, parts and photos that owners add, their accounts and passwords, customer accounts, carts, orders, stock, reviews, messages, reports, and everything the admin changes.
+A copy without a server (`npm run dev`, GitHub Pages, Vercel) keeps all of that in one browser and says that it is a demo.
 
-To make all of this real, use the marketplace server: [docs/DEPLOY.md](docs/DEPLOY.md).
+Delivery partners with live tracking, bookings, coupons, returns online, GST invoices and payouts to sellers need the marketplace server: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Outside services
 

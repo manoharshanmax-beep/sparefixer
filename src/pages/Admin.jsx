@@ -3,11 +3,11 @@ import { Link, NavLink, useParams } from 'react-router-dom';
 import { useStore } from '../context/Store.jsx';
 import { CATEGORIES, categoryOf } from '../data/categories.js';
 import { logoFile, TYPES, typeOf } from '../data/types.js';
-import { addModel, inr, loadVehicles, normPart, productPath, useData } from '../services/catalogue.js';
+import { addModel, loadVehicles, normPart, productPath, useData } from '../services/catalogue.js';
+import { canBuy } from '../services/fitment.js';
 import { api, get, local, newId } from '../services/storage.js';
-import { orderTotal, STATUSES, withPrices } from '../services/orders.js';
-import { cost, dateText, download, inSentence, plural, toCsv } from '../services/text.js';
-import { AddressLines } from '../components/AddressForm.jsx';
+import OrderWork from '../components/OrderWork.jsx';
+import { dateText, download, inSentence, plural, toCsv } from '../services/text.js';
 import { ChangePassword, DemoNote, isSeller, longEnough, PasswordForm, ROLES, SetupForm } from '../components/LoginDialog.jsx';
 import { RemoveShop, kindLabel } from '../components/Shops.jsx';
 import PhotoUpload from '../components/PhotoUpload.jsx';
@@ -40,38 +40,22 @@ const Find = ({ q, setQ, label }) => <input className="input" type="search" styl
 function Overview() {
   const { accounts, shops, published, orders, reports, products, online, account, byCode } = useStore();
   const by = CATEGORIES.map((c) => [c.name, published.filter((p) => p.cat === c.id).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
-  return <><p className="soft">{online ? 'Shops, accounts, parts and reports are live on the site. Orders are a demo from this browser.' : 'Counted from this browser’s demo data and the bundled catalogue.'}</p>
+  return <><p className="soft">{online ? 'Shops, accounts, parts, orders and reports are live on the site.' : 'Counted from this browser’s demo data and the bundled catalogue.'}</p>
     {byCode && <Note>You signed in with a code. <Link className="link" to="/admin/settings">Set a new password</Link> now, while the old one is not needed.</Note>}
     {online && !account.phone && <Note kind="warn">No mobile number is registered for you. <Link className="link" to="/account">Add it</Link>, so a code by SMS can let you in if you forget the password.</Note>}
-    <div className="row"><Link className="btn" to="/admin/shops/new">Add shop</Link><Link className="btn line" to="/admin/accounts">Manage accounts</Link></div><div className="stats"><div><b>{shops.length}</b>Shops</div><div><b>{accounts.filter(isSeller).length}</b>Shop accounts</div><div><b>{published.length}</b>Published products</div><div><b>{orders.length}</b>Demo orders</div><div><b>{reports.length}</b>Open reports</div></div>
+    {!published.some((p) => p.shopId && canBuy(p)) && <Note kind="warn"><b>Nothing on the site can be bought yet.</b> “Buy now” and “Add to cart” appear on a part as soon as a shop has it with a price and a stock count. {shops.length ? <><Link className="link" to="/seller/products/quick">Set prices and stock</Link></> : <>First <Link className="link" to="/admin/shops/new">add a shop</Link>, your own is fine, then set prices and stock for its parts.</>}</Note>}
+    <div className="row"><Link className="btn" to="/admin/shops/new">Add shop</Link><Link className="btn line" to="/admin/accounts">Manage accounts</Link></div><div className="stats"><div><b>{shops.length}</b>Shops</div><div><b>{accounts.filter(isSeller).length}</b>Shop accounts</div><div><b>{published.length}</b>Published products</div><div><b>{orders.length}</b>Orders</div><div><b>{reports.length}</b>Open reports</div></div>
     <Note kind="warn">{plural(products.filter((p) => !p.img && !p.photos?.length).length, 'part')} still use our picture of the part type instead of a real photo. <Link className="link" to="/admin/images">See what is missing</Link></Note><section className="sheet stack"><h2>Published products by category</h2><div className="bars">{by.map(([k, n]) => <div key={k}><span>{k}</span><i style={{ width: `${(n / by[0][1]) * 100}%` }} /><span className="num">{n}</span></div>)}</div></section></>;
 }
 function Orders() {
-  const { orders } = useStore();
+  const { orders, online, site } = useStore();
   if (!orders.length) return <Empty title="No orders yet" action="Browse parts" to="/products">Place an order as a customer and it will appear here.</Empty>;
-  return <><p className="soft measure">Call the customer, then confirm the order. These are demo orders from this browser only.</p>{[...orders].sort((a, b) => b.at - a.at).map((o) => <OrderCard key={o.id} o={o} />)}</>;
-}
-function OrderCard({ o }) {
-  const { moveOrder } = useStore(), [prices, setPrices] = useState(() => o.lines.map((l) => l.price || '')), [problem, setProblem] = useState('');
-  const fresh = o.status === 'Placed', next = STATUSES[STATUSES.indexOf(o.status) + 1];
-  const go = () => {
-    if (!fresh) return moveOrder(o, next);
-    if (!prices.every((p) => +p > 0 && +p < 1e7)) return setProblem('Enter a price above zero for every part.');
-    moveOrder(withPrices(o, prices), next);
-  };
-  return (
-    <section className="sheet stack-s"><div className="between"><span><b className="code">{o.id}</b> <span className="small soft">{dateText(o.at)}</span></span><span className="row"><span className="tag">{o.status}</span><b className="num">{orderTotal(o)}</b></span></div>
-      <AddressLines a={o.address} go />{o.reason && <p className="small">Cancelled: {o.reason}</p>}
-      <div className="rows">{o.lines.map((l, i) => <div key={l.productId + l.vehicle} className="between" style={{ paddingBlock: 10 }}><span>{l.qty} × {l.name} <span className="code soft">{l.partNo}</span><br /><span className="small soft">{l.brand}, for {l.vehicle}. {l.shop}</span></span>
-        {fresh && !l.price ? <label className="row-s small">Price each (₹)<input className="input" style={{ width: 110 }} inputMode="decimal" value={prices[i]} onChange={(e) => { setPrices(prices.map((p, j) => (j === i ? e.target.value.trim() : p))); setProblem(''); }} aria-label={`Price of ${l.name}`} /></label> : <span className="num">{cost(l.price * l.qty)}</span>}</div>)}</div>
-      {problem && <Note kind="bad">{problem}</Note>}
-      {next && <div className="row"><button className="btn sm" onClick={go}>{fresh ? 'Confirm order' : `Mark ${next.toLowerCase()}`}</button>{fresh && <button className="btn line sm" onClick={() => moveOrder(o, 'Cancelled')}>Decline order</button>}</div>}</section>
-  );
+  return <><p className="soft measure">Call the customer, then confirm the order. {!online ? 'These are demo orders from this browser only.' : !site.ordersOpen && 'These are test orders until you open the shop in Website settings.'}</p>{[...orders].sort((a, b) => b.at - a.at).map((o) => <section key={o.id} className="sheet stack-s"><OrderWork o={o} /></section>)}</>;
 }
 function Customers() {
   const { accounts, orders, removeAccount, toast, online, sms } = useStore(), [ask, setAsk] = useState(null), list = accounts.filter((a) => a.role === 'customer');
-  return <>{online && !sms && <p className="soft measure">Customer accounts are still a demo, so you only see the ones made in this browser. They go online once codes by SMS are switched on.</p>}
-    {list.length ? <Table head={['Name', 'Created', 'Orders', '']}>{list.map((a) => <tr key={a.id}><td>{a.name}<br /><span className="small soft">{a.email || a.phone}</span></td><td>{dateText(a.at)}</td><td>{orders.filter((o) => o.accountId === a.id).length}</td><td className="r"><button className="link" onClick={() => setAsk(a)}>Remove</button></td></tr>)}</Table> : <Empty title="No customers yet">Demo accounts created in this browser will be listed here.</Empty>}
+  return <>{online && !sms && <p className="soft measure">Codes by SMS are not switched on, so these mobile numbers are only typed and not checked. Call a customer before you send anything.</p>}
+    {list.length ? <Table head={['Name', 'Created', 'Orders', '']}>{list.map((a) => <tr key={a.id}><td>{a.name}<br /><span className="small soft">{a.email || a.phone}{a.guess && ', number not checked'}</span></td><td>{dateText(a.at)}</td><td>{orders.filter((o) => o.accountId === a.id).length}</td><td className="r"><button className="link" onClick={() => setAsk(a)}>Remove</button></td></tr>)}</Table> : <Empty title="No customers yet">People who sign in to buy are listed here.</Empty>}
     {ask && <Confirm title={`Remove ${ask.name}?`} text="The account will be deleted and signed out. Its orders stay." action="Remove account" onClose={() => setAsk(null)} onYes={async () => { await removeAccount(ask.id); toast('Account removed'); }} />}</>;
 }
 // Under the name, so a phone shows them without scrolling sideways.
@@ -185,9 +169,13 @@ function Transfer() {
     <section className="sheet stack-s"><h2>{online ? 'Backup' : 'This browser’s data'}</h2><p className="soft">Shops, seller products, orders, reviews and edits. Photos and accounts are not included.</p><div className="row"><button className="btn line" onClick={() => download('sparefixer-data.json', JSON.stringify({ app: 'sparefixer', at: Date.now(), ...Object.fromEntries(SAVED.map((s) => [s, store[s === 'products' ? 'products' : s].filter((x) => s !== 'products' || x.sellerId).map(({ shop, ...x }) => (s === 'products' ? x : { ...x, ...(shop && { shop }) }))])) }), 'application/json')}>Export JSON</button><label className="btn line" style={{ cursor: 'pointer' }}>Import JSON<input type="file" accept=".json" className="sr" onChange={(e) => { load(e.target.files[0]); e.target.value = ''; }} /></label></div>{error && <p className="err" role="alert">{error}</p>}</section></>;
 }
 function Settings() {
-  const { settings, setSettings, toast, online } = useStore();
-  const form = useForm({ notice: '', deliveryFee: '', ...settings }, { deliveryFee: (v) => (v === '' || (+v >= 0 && +v < 1e5) ? '' : 'Enter zero or more, or leave it empty') });
-  return <><form className="sheet form" onSubmit={async (e) => { e.preventDefault(); if (!form.check()) return; try { await setSettings({ notice: form.values.notice, deliveryFee: form.values.deliveryFee }); toast('Settings saved'); } catch { /* the store has shown why */ } }}><Field label="Notice above the header" name="notice" form={form} hint="Leave empty to use the standard demo notice." /><Field label="Delivery charge per order (₹)" name="deliveryFee" inputMode="numeric" form={form} hint="Empty shows “Not set yet”. Zero shows “Free”." /><button className="btn" style={{ justifySelf: 'start' }}>Save settings</button></form>{online && <ChangePassword />}</>;
+  const { settings, setSettings, toast, online, sms, site } = useStore(), [open, setOpen] = useState(!!settings.open);
+  const form = useForm({ notice: '', deliveryFee: '', deliveryDays: '', ...settings }, { deliveryFee: (v) => (v === '' || (+v >= 0 && +v < 1e5) ? '' : 'Enter zero or more, or leave it empty'), deliveryDays: (v) => (v === '' || (Number.isInteger(+v) && +v > 0 && +v < 60) ? '' : 'Enter whole days, or leave it empty') });
+  const save = async (e) => { e.preventDefault(); if (!form.check()) return; const { notice, deliveryFee, deliveryDays } = form.values; try { await setSettings({ ...settings, notice, deliveryFee, deliveryDays, open }); toast('Settings saved'); } catch { /* the store has shown why */ } };
+  return <><form className="sheet form" onSubmit={save}><Field label="Notice above the header" name="notice" form={form} hint="Leave empty to use the standard notice." /><div className="cols"><Field label="Delivery charge per order (₹)" name="deliveryFee" inputMode="numeric" form={form} hint="Empty shows “Agreed by phone”. Zero shows “Free”." /><Field label="Delivery takes (days)" name="deliveryDays" inputMode="numeric" form={form} hint="Customers see the expected date. A shop can change it when it confirms an order." /></div>
+      {online && <div className="stack-s"><label className="check"><input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} />The shop is open for real orders</label><p className="small soft measure">Off: orders are saved and shops see them, but every page says that this is a test. On: the test notice goes away, and shops have to deliver what is ordered.{!sms && ' Codes by SMS are not switched on, so call each customer before you send anything.'}</p>
+        <p className="small soft measure">Online payment: {site.online ? (site.paymentTest ? 'on, with Razorpay’s test keys. No real money is taken.' : 'on.') : open ? 'off. Real orders need live Razorpay keys and your approval, see “Selling” in README.md. Until then customers pay cash on delivery.' : 'off. Add your Razorpay test keys in Cloudflare to try it, see “Selling” in README.md.'}</p></div>}
+      <button className="btn" style={{ justifySelf: 'start' }}>Save settings</button></form>{online && <ChangePassword />}</>;
 }
 // Who changed what, newest first.
 function Activity() {

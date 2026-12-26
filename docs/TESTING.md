@@ -1,13 +1,13 @@
 # Tests
 
-Results are from 24 to 26 December 2026, on test data that was thrown away afterwards. The 18 tests of 26 December are in [REPORT.md](REPORT.md).
+Results are from 24 to 26 December 2026, on test data that was thrown away afterwards. The tests of 26 December are in [REPORT.md](REPORT.md) and, for sign-in and buying, in [REPORT-LOGIN-AND-BUYING.md](REPORT-LOGIN-AND-BUYING.md). `npm test` runs the rules and the real code of `worker/` with stand-ins for SMS and Razorpay.
 
 | What | How | Result |
 |---|---|---|
 | Server | `npm test` in `backend/`: 76 tests on a real PostgreSQL 16 with PostGIS, as a database user without special rights | 76 of 76 pass |
 | Whole journeys | Real Chrome browsers for customer, seller, delivery partner and admin at the same time, on phone (390), tablet (768) and desktop (1366) | all pass |
 | Every page of the marketplace | Opened as guest, customer, seller, mechanic, delivery partner and admin at 360, 390, 768, 1024 and 1920 pixels: errors, broken pictures, things that stick out, buttons without a name | no problems |
-| Today’s website without the server (demo orders) | 79 steps on phone and desktop. The whole purchase, 66 steps, at 390, 768, 1366 and 1920. The admin, SMS, every page at 360, 1024 and 1920 | all pass |
+| The copy without a server (demo orders) | 79 steps on phone and desktop. The whole purchase, 66 steps, at 390, 768, 1366 and 1920. The admin, SMS, every page at 360, 1024 and 1920 | all pass |
 | Speed (24 December) | 40 visitors at once for 20 seconds, on the test computer | 2,935 answers, no errors, middle 40 to 90 ms, slowest 5% under 0.21 s |
 | `npm run local` | Fresh start, restart, sign-up, shop, approval, order | passes on Linux. Not tried on Windows |
 

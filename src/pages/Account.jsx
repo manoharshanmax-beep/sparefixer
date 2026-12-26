@@ -24,9 +24,9 @@ export function AccountLayout() {
   return <div className="wrap page"><div className="dash"><nav className="dash-nav" aria-label="Account">{links.map(([to, I, label]) => <NavLink key={to} to={to} end>{<I size={17} />}{label}</NavLink>)}{account && <button onClick={() => { signOut(); nav('/'); }}>Sign out</button>}</nav><Outlet /></div></div>;
 }
 export function NeedAccount({ children }) {
-  const { account, setDialog, ready, live } = useStore();
+  const { account, setDialog, ready, live, online } = useStore();
   if (!ready) return <Loading />;
-  if (!account) return <Empty top title="Sign in to see this" action="Sign in" onClick={() => setDialog({ name: 'login' })}>{live ? 'Your orders, addresses and saved things are in your account, on every device.' : 'Each demo account keeps its own orders, addresses and saved items on this device.'}</Empty>;
+  if (!account) return <Empty top title="Sign in to see this" action="Sign in" onClick={() => setDialog({ name: 'login' })}>{live || online ? 'Your orders, addresses and saved things are in your account, on every device.' : 'Each demo account keeps its own orders, addresses and saved items on this device.'}</Empty>;
   return children;
 }
 // The form is only built once the account is here, or it would start out empty.

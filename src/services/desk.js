@@ -1,0 +1,95 @@
+// The checkout and the order desk: what may be ordered, what it costs, and what happens to an order afterwards.
+// It runs on the site's own server (worker/), and in the browser for a copy of the site that has no server. `s` is the place it works on:
+//   account, data { addresses, vehicles }, settings, productById, shopById, reviews     what is there right now
+//   test          orders are only tried out, nothing is delivered
+//   orders()      this customer's orders            checkout(id), keep(c)     the open checkouts
+//   put, stock(lines, sign), notify, bought(lines)  what an order changes
+import { cancelReason } from '../data/delivery.js';
+import { isName } from './account.js';
+import { plain, vehicleName, withId } from './fitment.js';
+import { canStillCancel, cancelled, moved, orderJson, quote, stateOf, STATUSES, UNPAID } from './orders.js';
+
+export const no = (message, status = 409, code = '') => { throw Object.assign(Error(message), { status, code }); };
+const GROUP = { pending: ['payment_pending', 'placed'], confirmed: ['accepted'], processing: ['processing', 'packed'], shipped: ['shipped'], out_for_delivery: ['out_for_delivery'], delivered: ['delivered'], cancelled: ['cancelled'] };
+const tidy = (items) => (Array.isArray(items) ? items : []).slice(0, 50).map((i) => ({ offerId: String(i?.offerId), qty: Math.min(99, Math.max(1, Math.round(+i?.qty) || 1)), vehicle: plain(i?.vehicle) || null }));
+// Only these can be changed from outside.
+const wish = ({ items, addressId, methods, note }) => ({ ...(items && { items: tidy(items) }), ...(addressId !== undefined && { addressId: addressId && String(addressId) }), ...(methods && { methods: Object.fromEntries(Object.entries(methods).filter(([, m]) => m === 'pickup' || m === 'delivery')) }), ...(note !== undefined && { note: String(note).slice(0, 500) }) });
+const view = (c, s) => ({ id: c.id, source: c.source, addressId: s.data.addresses.some((a) => a.id === c.addressId) ? c.addressId : null, methods: c.methods, coupon: '', payment: c.payment, note: c.note, order: c.order ? { id: c.order.id, status: c.order.status } : null, quote: c.order || !c.items.length ? null : quote(s, c) });
+const word = (s) => (s.test ? 'Test order' : 'Order'), sellers = (lines) => new Set(lines.map((l) => l.sellerId).filter(Boolean));
+
+// From the last look at price and stock to the saved order nothing is waited for, so two people never get the same last part.
+function place(s, c, { payment, checked, total }) {
+  const q = quote(s, c), address = s.data.addresses.find((a) => a.id === c.addressId), bad = q.lines.filter((l) => l.problem), stuck = q.shops.find((x) => x.problem), online = payment === 'online';
+  if (bad.length) no(bad.length === 1 && bad[0].name ? `${bad[0].name}: ${bad[0].problem}` : 'Some parts cannot be ordered. Check your cart.', 409, 'cart_changed');
+  if (stuck) no(stuck.problem, 409, 'delivery');
+  if (!address) no('Choose an address first', 422, 'address');
+  if (total != null && total !== q.total) no(`A price changed while you were here. The total is now ₹${q.total.toLocaleString('en-IN')}. Press again if you agree.`, 409, 'price_changed');
+  if (q.lines.some((l) => l.fit === 'check') && !checked) no('Match the part number with your old part first, then tick the box', 409, 'unchecked');
+  const at = Date.now(), id = 'SF' + at.toString(36).toUpperCase() + String(crypto.getRandomValues(new Uint16Array(1))[0] % 1000).padStart(3, '0'), product = (l) => s.productById.get(l.offerId);
+  const lines = q.lines.map((l) => ({ productId: l.offerId, name: l.name, brand: l.brand, partNo: l.partNo, qty: l.qty, price: l.price, fit: l.fit, sellerId: product(l).sellerId || null, shopId: product(l).shopId || null, shop: l.shop, method: q.shops.find((x) => x.id === l.shopId).method, vehicle: l.vehicle ? vehicleName(l.vehicle) : 'Universal', car: l.vehicle })), status = online ? UNPAID : 'Placed';
+  const order = { id, accountId: s.account.id, customer: isName(s.account.name) ? address.name : s.account.name, address: s.checkAddress ? s.checkAddress(address) : address, payment: online ? 'online' : 'cod', fee: q.shippingNote ? null : q.shipping, note: c.note, ...(s.account.guess && { unproven: true }), at, status, log: [{ status, at }], demo: !!s.test, total: q.total, expected: Object.fromEntries(q.shops.filter((x) => x.expected).map((x) => [x.id, x.expected])), checkout: c.id, source: c.source, lines };
+  const work = [s.put('orders', order), s.stock(lines, -1), s.keep({ ...c, payment: order.payment, order: { id, status: online ? 'payment_pending' : 'placed' } })];
+  if (!online) work.push(...tellPlaced(s, order));
+  return { order, done: Promise.all(work) };
+}
+// Once an order is certain: the customer and every shop are told, and the parts leave the cart.
+export function tellPlaced(s, o) {
+  const work = [s.notify(o.accountId, `${word(s)} ${o.id} placed`, `/account/orders/${o.id}`), ...[...sellers(o.lines)].map((to) => s.notify(to, `New ${word(s).toLowerCase()} ${o.id} from ${o.customer}`, '/seller/orders'))];
+  if (o.source === 'cart') work.push(s.bought(o.accountId, (x) => o.lines.some((l) => l.productId === x.id && withId(l.car)?.id === withId(x.vehicle)?.id)));
+  return work;
+}
+// For the customer, a shop, the admin, or a payment that never came. Stock goes back once, because a part is cancelled only once.
+export function cancelParts(s, o, shops, reason, by) {
+  const open = shops.filter((id) => canStillCancel(stateOf(o, id)));
+  if (!open.length) no(o.status === 'Cancelled' ? 'This order is already cancelled' : 'This order has already been sent');
+  const { order, gone } = cancelled(o, open, reason), work = [s.put('orders', order), s.stock(gone, 1), s.notify(o.accountId, by === 'customer' ? `${word(s)} ${o.id} is cancelled` : `${word(s)} ${o.id} was cancelled: ${reason}`, `/account/orders/${o.id}`)];
+  if (o.status !== UNPAID) for (const to of sellers(gone)) if (to !== by) work.push(s.notify(to, `Order ${o.id} was cancelled${by === 'customer' ? ' by the customer' : ''}: ${reason}`, '/seller/orders'));
+  return { order, done: Promise.all(work) };
+}
+// A shop or the admin moves its part one step on, never back and never past a step.
+export function moveParts(s, o, shops, status, day) {
+  const from = stateOf(o, shops[0]);
+  if (shops.some((id) => stateOf(o, id) !== from) || STATUSES.indexOf(status) !== STATUSES.indexOf(from) + 1 || from === UNPAID) no(`This order is ${from.toLowerCase()} by now. Load the page again.`);
+  const order = { ...moved(o, status, shops), ...(/^\d{4}-\d\d-\d\d$/.test(day) && { expected: { ...o.expected, ...Object.fromEntries(shops.map((id) => [id, day])) } }) };
+  return { order, done: Promise.all([s.put('orders', order), s.notify(o.accountId, `${word(s)} ${o.id} is now ${status.toLowerCase()}`, `/account/orders/${o.id}`)]) };
+}
+
+export async function desk(s, method, path, body = {}) {
+  const url = new URL(path, 'http://desk'), [, what, id, step] = url.pathname.split('/').map(decodeURIComponent);
+  if (url.pathname === '/checkout/quote') return body.items?.length ? quote(s, { ...body, items: tidy(body.items) }) : no('There is nothing to check out', 400, 'empty');
+  if (!s.account) no('Sign in first', 401);
+  if (what === 'checkout') {
+    if (!id) return view(await s.keep({ id: s.newId('checkout'), accountId: s.account.id, addressId: (s.data.addresses.find((a) => a.isDefault) || s.data.addresses[0])?.id || null, payment: '', note: '', methods: {}, items: [], source: body.source === 'cart' ? 'cart' : 'now', at: Date.now(), ...wish(body) }), s);
+    const c = s.checkout(id) || no('We could not find that checkout', 404);
+    if (c.accountId !== s.account.id) no('We could not find that checkout', 404);
+    if (step === 'order') { // pressed twice still makes one
+      if (body.payment !== 'cod' && !(body.payment === 'online' && s.online)) no('Online payment is not switched on yet', 409, 'payment');
+      if (c.order) return { order: { id: c.order.id }, pay: null };
+      const { order, done } = place(s, c, body); await done;
+      return { order: { id: order.id }, pay: null };
+    }
+    return view(method === 'PATCH' && !c.order ? await s.keep({ ...c, ...wish(body) }) : c, s);
+  }
+  if (what === 'orders') {
+    const mine = (await s.orders()).filter((o) => o.accountId === s.account.id);
+    if (!id) { const show = url.searchParams.get('show'), size = Math.min(100, +url.searchParams.get('size') || 20), all = mine.sort((a, b) => b.at - a.at).map((o) => orderJson(o, s)).filter((o) => !show || GROUP[show]?.includes(o.status)); return { total: all.length, items: all.slice(0, size) }; }
+    const o = mine.find((x) => x.id === id) || no('We could not find that order', 404);
+    if (step === 'payment') return { id, status: o.status === 'Cancelled' ? 'cancelled' : 'cash', reason: '', total: o.total, until: null };
+    if (step === 'cancel') {
+      const { reason, error } = cancelReason(body.reason, body.text), parts = orderJson(o, s).parts.filter((p) => !Array.isArray(body.parts) || body.parts.includes(p.ref));
+      if (error) no(error, 422, 'reason');
+      const { order, done } = cancelParts(s, o, parts.map((p) => p.shop.id), reason, 'customer'); await done;
+      return orderJson(order, s);
+    }
+    if (method === 'GET' && !step) return orderJson(o, s);
+  }
+  if (what === 'reviews' && method === 'POST') {
+    const [order, i] = String(body.itemId).split(':'), o = (await s.orders()).find((x) => x.id === order && x.accountId === s.account.id), l = o?.lines[+i], stars = Math.round(+body.stars);
+    if (!l || stateOf(o, l.shopId) !== 'Delivered') no('You can review a part after it is delivered');
+    if (!(stars >= 1 && stars <= 5)) no('Choose 1 to 5 stars', 422);
+    if (s.reviews.some((r) => r.productId === l.productId && r.accountId === s.account.id)) no('You reviewed this part already');
+    return s.put('reviews', { id: s.newId('review'), productId: l.productId, shopId: l.shopId, accountId: s.account.id, name: s.account.name.split(' ')[0], at: Date.now(), stars, text: String(body.text || '').slice(0, 2000) });
+  }
+  if (what === 'payment-methods') return { online: null };
+  return no('This opens once the marketplace server is switched on', 404, 'demo');
+}

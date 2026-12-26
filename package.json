@@ -8,7 +8,7 @@
     "local": "npm --prefix backend run local",
     "build": "vite build && node tools/after-build.mjs",
     "preview": "vite preview",
-    "test": "node tools/check.mjs",
+    "test": "node tools/check.mjs && node tools/server.mjs",
     "coverage": "node tools/coverage.mjs"
   },
   "dependencies": {

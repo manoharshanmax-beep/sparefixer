@@ -7,6 +7,7 @@ import { MARK, WORD } from '../data/logo.js';
 import { Dialog, Field, Loading, Note, isEmail, isPhone, need, useForm } from './ui.jsx';
 import Otp from './Otp.jsx';
 import { LIVE } from '../services/live.js';
+import { demoCheck, demoCode } from '../services/otp.js';
 
 const SignIn = LIVE ? lazy(() => import('../live/SignIn.jsx')) : null;
 
@@ -92,38 +93,35 @@ const spaced = (n, at) => `${n.slice(0, at)} ${n.slice(at)}`;
 export default function LoginDialog(props) { return LIVE ? <Suspense fallback={null}><SignIn {...props} /></Suspense> : <Window {...props} />; }
 function Window({ onClose, onDone, reason, start, forgot }) {
   const { ready, online, sms, setup, accounts, signIn, register, refresh, toast } = useStore();
-  const [who, setWho] = useState(start || (reason ? 'customer' : '')), [sent, setSent] = useState(null), [way, setWay] = useState(forgot ? 'code' : '');
+  const [who, setWho] = useState(start || (reason ? 'customer' : '')), [sent, setSent] = useState(null), [way, setWay] = useState(forgot ? 'code' : ''), [over, setOver] = useState('');
   // Sellers start with a code by SMS, the admin with the password. Both can switch.
   const byCode = sms && (way || (who === 'seller' ? 'code' : 'password')) === 'code';
   const swap = sms ? <button className="btn quiet" onClick={() => setWay(byCode ? 'password' : 'code')}>{byCode ? 'Use email and password instead' : 'Forgot password? Get a code by SMS'}</button>
     : <p className="small soft">Forgot your password? Signing in with a code by SMS will work here once SMS is switched on.</p>;
-  const send = async (phone) => {
-    if (sms) await api('POST', 'code', { phone, role: who });
-    // Without an SMS service a customer account is a demo in this browser, so its code is simply shown.
-    setSent({ phone, role: who, at: Date.now(), demo: sms ? '' : String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0') });
-  };
+  // The server makes and checks the code. Until SMS is switched on it also sends it back, to be shown here.
+  const send = async (phone) => { const r = online ? await api('POST', 'code', { phone, role: who }) : demoCode(phone); setOver(''); setSent({ ...r, phone, role: who, at: Date.now() }); };
   const check = async (code) => {
-    if (sms) return (await api('POST', 'verify', { phone: sent.phone, role: who, code })).me;
-    if (code !== sent.demo) throw Error('Wrong code. Check it and type it again.');
+    if (online) return (await api('POST', 'verify', { phone: sent.phone, role: who, code })).me;
+    demoCheck(sent.phone, code);
     return accounts.find((a) => a.role === 'customer' && ten(a.phone) === sent.phone) || { name: 'Customer ' + sent.phone.slice(-4), phone: sent.phone, role: 'customer' };
   };
   const enter = async (a, shown) => {
-    if (sms) await Promise.all([refresh(true), shown]);
+    if (online) await Promise.all([refresh(true), shown]);
     else { await shown; if (a.id) signIn(a); else a = register(a); }
     toast(`Signed in as ${a.name}`); onDone?.(a);
   };
-  const back = () => (sent ? setSent(null) : setWho('')), mine = accounts.filter((a) => a.role === 'customer' && !a.phone); // the others sign in with their number
+  const back = () => (sent ? setSent(null) : setWho('')), mine = online ? [] : accounts.filter((a) => a.role === 'customer' && !a.phone); // the others sign in with their number
   const body = !ready ? <Loading rows={2} />
     : !who ? <div className="who">{Object.entries(WHO).map(([k, [I, name, what]]) => <button key={k} onClick={() => setWho(k)}><I size={22} aria-hidden="true" /><span><b>{name}</b><span className="small soft">{what}</span></span><ChevronRight size={18} aria-hidden="true" /></button>)}</div>
-    : sent ? <><p className="soft" style={{ textAlign: 'center' }}>{sms ? 'Sent by SMS to' : 'For'} <b className="num">+91 {spaced(sent.phone, 5)}</b>. <button className="link" onClick={back}>Change number</button></p>
-        {sent.demo && <Note>SMS is not switched on yet, so here is your demo code: <b className="num">{spaced(sent.demo, 3)}</b></Note>}
-        <Otp key={sent.at} check={check} onRight={enter} onResend={() => send(sent.phone).catch((e) => toast(e.message))} /></>
-    : who === 'customer' ? <>{reason && <p className="soft">{reason}</p>}<PhoneForm send={send} demo={!sms} />
-        {!sms && mine.length > 0 && <div className="stack-s"><p className="small soft">Or use an account already in this browser</p>{mine.map((a) => <button key={a.id} className="pick" onClick={() => { signIn(a); toast(`Signed in as ${a.name}`); onDone?.(a); }}><span><b>{a.name}</b><br /><span className="small soft">{a.email || a.phone}</span></span></button>)}</div>}</>
+    : sent ? <><p className="soft" style={{ textAlign: 'center' }}>{sms ? 'Sent by SMS to' : 'For'} <b className="num">+91 {spaced(sent.phone, 5)}</b>. <button className="link" onClick={back}>Change mobile number</button></p>
+        {sent.shown && <Note>SMS is not switched on yet, so your code is shown here: <b className="num">{spaced(sent.shown, 3)}</b></Note>}
+        <Otp key={sent.at} check={check} onRight={enter} lasts={sent.lasts} again={sent.wait} left={sent.left} onResend={() => send(sent.phone).catch((e) => toast(e.message))} onLocked={(m) => { setSent(null); setOver(m); }} /></>
+    : who === 'customer' ? <>{reason && <p className="soft">{reason}</p>}<PhoneForm send={send} over={over} demo={!sms} />
+        {mine.length > 0 && <div className="stack-s"><p className="small soft">Or use an account already in this browser</p>{mine.map((a) => <button key={a.id} className="pick" onClick={() => { signIn(a); toast(`Signed in as ${a.name}`); onDone?.(a); }}><span><b>{a.name}</b><br /><span className="small soft">{a.email || a.phone}</span></span></button>)}</div>}</>
     : who === 'seller' ? (!online ? <LoginForm role="seller" roles={['seller', 'mechanic', 'provider', 'centre']} onDone={onDone} />
-      : <>{byCode ? <PhoneForm send={send} /> : <PasswordForm onDone={onDone} />}{swap}
+      : <>{byCode ? <PhoneForm send={send} over={over} /> : <PasswordForm onDone={onDone} />}{swap}
         <p className="small soft">No shop account yet? <Link className="link" to="/sell" onClick={onClose}>See how to join</Link></p></>)
-    : online ? <>{byCode ? <PhoneForm send={send} hint="Use the mobile number registered for the admin." /> : <PasswordForm onDone={onDone} />}{swap}{setup && <p className="small soft">First time here? <Link className="link" to="/admin" onClick={onClose}>Create the admin account</Link></p>}</>
+    : online ? <>{byCode ? <PhoneForm send={send} over={over} hint="Use the mobile number registered for the admin." /> : <PasswordForm onDone={onDone} />}{swap}{setup && <p className="small soft">First time here? <Link className="link" to="/admin" onClick={onClose}>Create the admin account</Link></p>}</>
       : <Link className="btn" to="/admin" onClick={onClose}>Open the admin demo</Link>;
   return (
     <Dialog className="glass" top={<LogoStamp />} title={sent ? 'Enter the code' : who ? `${WHO[who][1]} sign-in` : 'Who is signing in?'} onClose={onClose}>
@@ -131,7 +129,7 @@ function Window({ onClose, onDone, reason, start, forgot }) {
     </Dialog>
   );
 }
-function PhoneForm({ send, demo, hint = 'We send a 6-digit code to this number by SMS.' }) {
+function PhoneForm({ send, demo, over, hint = 'We send a 6-digit code to this number by SMS.' }) {
   const form = useForm({ phone: '' }, { phone: isPhone }), [busy, setBusy] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
@@ -139,5 +137,5 @@ function PhoneForm({ send, demo, hint = 'We send a 6-digit code to this number b
     setBusy(true);
     try { await send(ten(form.values.phone)); } catch (err) { form.setErrors({ phone: err.message }); setBusy(false); }
   };
-  return <form className="form" onSubmit={submit} noValidate><Field label="Mobile number" name="phone" type="tel" form={form} autoComplete="tel" placeholder="98765 43210" autoFocus hint={demo ? 'A demo for now: no SMS is sent, the code is shown here.' : hint} /><button className="btn" disabled={busy}>{busy ? 'Sending the code' : 'Get my code'}</button></form>;
+  return <form className="form" onSubmit={submit} noValidate>{over && <Note kind="bad">{over}</Note>}<Field label="Mobile number" name="phone" type="tel" form={form} autoComplete="tel" placeholder="98765 43210" autoFocus hint={demo ? 'SMS is not switched on yet, so the code is shown on the next screen.' : hint} /><button className="btn" disabled={busy}>{busy ? 'Sending the code' : 'Get my code'}</button></form>;
 }
