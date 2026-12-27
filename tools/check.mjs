@@ -1,13 +1,13 @@
 // npm test: checks the rules that decide fit, price, search and import.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { lacks, canBuy, finishVehicle, fitFor, known, lineProblem, nextQuestion, onePerPart, plain, priceFor, withId } from '../src/services/fitment.js';
+import { lacks, canBuy, finishVehicle, fitFor, fromMrp, known, lineProblem, nextQuestion, onePerPart, plain, priceFor, withId } from '../src/services/fitment.js';
 import { distance, findVehicle, searchParts, suggest } from '../src/services/search.js';
 import { parseCsv, toCsv, totalText } from '../src/services/text.js';
 import { missing } from '../src/services/account.js';
 import { cancelReason, delivers, reaches, REASONS } from '../src/data/delivery.js';
 import { inIndia, readFound, readPlace, savedTowns, uniquePlaces } from '../src/services/address.js';
-import { cancelled, moved, orderJson, quote, stateOf, STATUSES } from '../src/services/orders.js';
+import { cancelled, moved, nextStep, orderJson, quote, stateOf, STATUSES } from '../src/services/orders.js';
 import { OSM } from '../src/services/osm.js';
 import { CATEGORIES, subOf } from '../src/data/categories.js';
 import { logoFile, TYPES } from '../src/data/types.js';
@@ -85,6 +85,10 @@ const two = { id: 'SF9', status: 'Placed', fee: 40, total: 640, log: [], lines: 
 assert.deepEqual([ahead.status, stateOf(ahead, 's'), stateOf(ahead, 't'), moved(ahead, STATUSES[1], ['t']).status], ['Placed', 'Confirmed', 'Placed', 'Confirmed']);
 const half = cancelled(ahead, ['t'], 'why').order, none = cancelled(half, ['s'], 'why').order, paidOne = cancelled({ ...two, paid: 'pay_1' }, ['t'], 'why').order;
 assert.deepEqual([half.status, half.total, none.status, none.total, paidOne.total, paidOne.refunds[0].amount, cancelled(paidOne, ['s'], 'why').order.refunds[1].amount], ['Confirmed', 540, 'Cancelled', 540, 640, 100, 540]);
+// A part that is picked up is never “shipped”, and one that is sent never waits at the shop. A price from the MRP is never above it.
+const way = (method) => { const seen = []; let o = { status: 'Placed', log: [], lines: [{ price: 1, qty: 1, shopId: 's', method }] }, at; while ((at = nextStep(o, 's'))) { seen.push(at); o = moved(o, at); } return seen.join(); };
+assert.deepEqual([way('pickup'), way('delivery')], ['Confirmed,Processing,Packed,Ready for pickup,Delivered', 'Confirmed,Processing,Packed,Shipped,Out for delivery,Delivered']);
+assert.deepEqual([fromMrp(290, 0), fromMrp(123.5, 0), fromMrp(290, 10), fromMrp(99, 15), fromMrp(.6, 0)], [290, 123, 261, 84, .6]);
 // What is missing decides which button a part gets.
 assert.deepEqual([[], [{ price: 5, stock: null }], [{ price: null, stock: 4 }], [{ price: 5, stock: 0 }], [{ price: 5, stock: 0 }, { price: 6, stock: null }]].map(lacks), ['quote', 'stock', 'price', 'back', 'stock']);
 assert(['625001', '626203', '628501'].every((p) => delivers(p)) && !['600001', '625531', '', undefined].some((p) => delivers(p)));

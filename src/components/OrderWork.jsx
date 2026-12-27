@@ -1,27 +1,62 @@
 import { useState } from 'react';
 import { useStore } from '../context/Store.jsx';
-import { canStillCancel, linesOf, orderShops, stateOf, STATUSES, sumOf } from '../services/orders.js';
+import { canStillCancel, linesOf, nextStep, orderShops, READY, returnState, stateOf, sumOf } from '../services/orders.js';
 import { inr } from '../services/catalogue.js';
 import { dateText } from '../services/text.js';
-import { rupee, Status, Tell, when } from '../live/parts.jsx';
+import { rupee, Status, Table, Tell, when } from '../live/parts.jsx';
 import { AddressLines } from './AddressForm.jsx';
+import { Dialog, Empty, Field, useForm } from './ui.jsx';
 
-const TONE = { Delivered: 'delivered', Cancelled: 'cancelled', Placed: 'placed' }, BACK = { pending: 'being prepared', processing: 'on its way', processed: 'paid back', failed: 'did not go through, pay it back in Razorpay' };
+const TONE = { Delivered: 'delivered', Cancelled: 'cancelled', Placed: 'placed' }, BACK = { pending: 'being prepared', processing: 'on its way', processed: 'paid back', failed: 'did not go through' };
+export const openReturns = (o) => (o.returns || []).filter((r) => ['requested', 'approved', 'received'].includes(returnState(o, r)));
 // One order for the people who handle it: the admin sees all of it, a shop its own parts. Each shop moves its own part along.
 export default function OrderWork({ o, shops = orderShops(o) }) {
-  const sum = shops.length < orderShops(o).length ? sumOf(shops.flatMap((id) => linesOf(o, id))) : o.total;
+  const { account, paidBack } = useStore(), [hand, setHand] = useState(null), sum = shops.length < orderShops(o).length ? sumOf(shops.flatMap((id) => linesOf(o, id))) : o.total;
   return <><div className="between"><span><b className="code">{o.id}</b> <span className="small soft">{when(o.at)}, {o.customer}</span></span><b className="num">{rupee(sum)}</b></div>
     {o.status !== 'Cancelled' && <AddressLines a={o.address} go />}{o.note && <p className="small">Note: {o.note}</p>}
     <p className="small soft">{o.payment === 'cod' ? 'Cash on delivery' : 'Paid online'}{o.unproven && ['Placed', 'Confirmed'].includes(o.status) && <>. <b>The customer’s number was not checked by SMS, so call before you send anything.</b></>}</p>
     {shops.map((id) => <Part key={id} o={o} id={id} name={orderShops(o).length > 1} />)}
-    {o.refunds?.map((r) => <p key={r.id} className="small">Refund of {rupee(r.amount)}: {BACK[r.status]}</p>)}</>;
+    {(o.returns || []).filter((r) => shops.includes(r.shopId)).map((r) => <Back key={r.id} o={o} r={r} />)}
+    {o.refunds?.map((r) => <p key={r.id} className="small">Refund of {rupee(r.amount)}{r.why && ` (${r.why})`}: {BACK[r.status]}{r.reference && `, ${r.reference}`}{r.status === 'failed' && account.role === 'admin' && <>. <button className="link" onClick={() => setHand(r)}>I paid it back another way</button></>}</p>)}
+    {hand && <Tell title={`Paid back ${rupee(hand.amount)}?`} text="Razorpay could not return this money. Pay it back yourself first, for example by UPI, and write the reference here. The customer sees it." label="Reference" as="input" action="Mark as paid back" onClose={() => setHand(null)} onSend={(v) => paidBack(o, hand.id, v)} />}</>;
 }
 function Part({ o, id, name }) {
-  const { moveOrder } = useStore(), at = stateOf(o, id), next = STATUSES[STATUSES.indexOf(at) + 1], fresh = at === 'Placed', [day, setDay] = useState(o.expected?.[id] || ''), [busy, setBusy] = useState(false), [decline, setDecline] = useState(false), lines = linesOf(o, id);
-  const go = async () => { setBusy(true); try { await moveOrder(o, next, { shop: id, ...(fresh && day && { day }) }); } catch { /* the store has shown why */ } setBusy(false); };
+  const { moveOrder } = useStore(), at = stateOf(o, id), next = nextStep(o, id), fresh = at === 'Placed', lines = linesOf(o, id), pickup = lines[0].method === 'pickup', sent = o.sent?.[id], [day, setDay] = useState(o.expected?.[id] || ''), [busy, setBusy] = useState(false), [decline, setDecline] = useState(false), [ship, setShip] = useState(false);
+  const go = async (how) => { setBusy(true); try { await moveOrder(o, next, { shop: id, ...(fresh && day && { day }), ...how }); return true; } catch { return false; /* the store has shown why */ } finally { setBusy(false); } };
   return <div className="stack-s">{name && <b>{lines[0].shop}</b>}
     <div className="rows">{lines.map((l, i) => <div key={i} className="between" style={{ paddingBlock: 10 }}><span>{l.qty} × {l.name} <span className="code soft">{l.partNo}</span><br /><span className="small soft">{l.brand}, for {l.vehicle}. {l.shop}{l.fit === 'check' && '. The customer matched the number with the old part'}</span></span><span className="num">{l.price ? inr(l.price * l.qty) : ''}</span></div>)}</div>
-    <div className="row"><Status is={TONE[at] || 'shipped'}>{at}</Status>{at === 'Cancelled' ? <span className="small">{o.reasons?.[id] || o.reason}</span> : o.expected?.[id] && !fresh && at !== 'Delivered' && <span className="small soft">Expected by {dateText(o.expected[id])}</span>}</div>
-    {next && at !== 'Cancelled' && <div className="row" style={{ alignItems: 'end' }}>{fresh && <label className="field" style={{ maxWidth: 190 }}><span>Delivery date (optional)</span><input type="date" value={day} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDay(e.target.value)} /></label>}<button className="btn sm" disabled={busy} onClick={go}>{fresh ? 'Confirm order' : `Mark ${next.toLowerCase()}`}</button>{canStillCancel(at) && <button className="btn line sm" disabled={busy} onClick={() => setDecline(true)}>{fresh ? 'Decline order' : 'Cancel order'}</button>}</div>}
+    <div className="row"><Status is={TONE[at] || 'shipped'}>{at}</Status>{pickup && <span className="tag">The customer picks it up</span>}{at === 'Cancelled' ? <span className="small">{o.reasons?.[id] || o.reason}</span> : o.expected?.[id] && !pickup && !fresh && at !== 'Delivered' && <span className="small soft">Expected by {dateText(o.expected[id])}</span>}{sent && <span className="small soft">Sent with {sent.courier}{sent.no && `, ${sent.no}`}</span>}</div>
+    {next && at !== 'Cancelled' && <div className="row" style={{ alignItems: 'end' }}>{fresh && !pickup && <label className="field" style={{ maxWidth: 190 }}><span>Delivery date (optional)</span><input type="date" value={day} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDay(e.target.value)} /></label>}<button className="btn sm" disabled={busy} onClick={() => (next === 'Shipped' ? setShip(true) : go())}>{fresh ? 'Confirm order' : at === READY ? 'Mark picked up' : `Mark ${next.toLowerCase()}`}</button>{canStillCancel(at) && <button className="btn line sm" disabled={busy} onClick={() => setDecline(true)}>{fresh ? 'Decline order' : 'Cancel order'}</button>}</div>}
+    {ship && <Ship onClose={() => setShip(false)} onSend={go} />}
     {decline && <Tell title={`Cancel order ${o.id}?`} text="The parts go back into stock and the customer reads your reason." label="Reason" action="Cancel this order" onClose={() => setDecline(false)} onSend={(reason) => moveOrder(o, 'Cancelled', { shop: id, reason })} />}</div>;
+}
+// Who carries it. The customer sees this on the tracking page.
+function Ship({ onSend, onClose }) {
+  const form = useForm({ courier: '', trackingNo: '', trackingUrl: '' }, { courier: (v, a) => (!v.trim() && (a.trackingNo.trim() || a.trackingUrl.trim()) ? 'Enter the courier' : ''), trackingUrl: (v) => (!v.trim() || /^https?:\/\/\S+$/.test(v.trim()) ? '' : 'The link has to start with https://') }), [busy, setBusy] = useState(false);
+  return <Dialog title="How are you sending it?" onClose={onClose}><form className="form" noValidate onSubmit={async (e) => { e.preventDefault(); if (!form.check()) return; setBusy(true); if (await onSend(form.values)) onClose(); else setBusy(false); }}><p className="soft">The customer follows the parcel with this. Leave it empty when you bring the parts yourself.</p>
+    <Field label="Courier (optional)" name="courier" form={form} placeholder="DTDC, India Post, Professional" /><Field label="Tracking number (optional)" name="trackingNo" form={form} /><Field label="Tracking link (optional)" name="trackingUrl" type="url" form={form} placeholder="https://" /><button className="btn" disabled={busy}>Mark shipped</button></form></Dialog>;
+}
+// One return: accept or refuse it, take the part back, then pay back or send another one.
+function Back({ o, r }) {
+  const { answerReturn } = useStore(), at = returnState(o, r), [ask, setAsk] = useState(''), [again, setAgain] = useState(true), [busy, setBusy] = useState(false), refund = r.want === 'refund';
+  const send = (status, more) => answerReturn(o, r.id, { status, ...more }), go = async (...x) => { setBusy(true); try { await send(...x); } catch { /* the store has shown why */ } setBusy(false); };
+  return <div className="note"><div className="stack-s" style={{ flex: 1 }}><p><b>{refund ? 'Return' : 'Replacement'}: {r.qty} × {r.name}</b> <span className="code soft">{r.partNo}</span>, {rupee(r.amount)} <Status is={at} /></p><p className="small">{r.reason}.{r.details && ` “${r.details}”`}{r.note && <><br />You wrote: {r.note}</>}</p>
+    {at === 'requested' && <div className="row"><button className="btn sm" onClick={() => setAsk('approved')}>Accept return</button><button className="btn line sm" onClick={() => setAsk('rejected')}>Refuse</button></div>}
+    {at === 'approved' && <div className="row"><button className="btn sm" disabled={busy} onClick={() => go('received', { again })}>I have the part back</button><label className="check small"><input type="checkbox" checked={again} onChange={(e) => setAgain(e.target.checked)} />It can be sold again</label></div>}
+    {at === 'received' && !r.refund && <div className="row">{!refund && <button className="btn sm" onClick={() => setAsk('replaced')}>Replacement sent</button>}<button className={`btn sm ${refund ? '' : 'line'}`} disabled={busy} onClick={() => (o.paid ? go('refunded') : setAsk('refunded'))}>{o.paid ? `Pay back ${rupee(r.amount)}` : `I paid back ${rupee(r.amount)}`}</button></div>}
+    {at === 'received' && r.refund && <p className="small soft">Razorpay is paying {rupee(r.amount)} back. This changes by itself once it is done.</p>}</div>
+    {ask === 'approved' && <Tell title="Accept this return?" text="Tell the customer how the part gets back to you." label="What should the customer do?" start="Bring it to the shop, or send it by courier." action="Accept return" onClose={() => setAsk('')} onSend={(note) => send('approved', { note })} />}
+    {ask === 'rejected' && <Tell title="Refuse this return?" text="The customer reads your reason." label="Reason" action="Refuse return" onClose={() => setAsk('')} onSend={(note) => send('rejected', { note })} />}
+    {ask === 'replaced' && <Tell title="Replacement sent?" text="One more leaves your stock." label="How did you send it?" as="input" action="Mark as sent" onClose={() => setAsk('')} onSend={(note) => send('replaced', { note })} />}
+    {ask === 'refunded' && <Tell title={`Paid back ${rupee(r.amount)}?`} text="This order was paid in cash. Pay the customer first, then write how. The customer sees it." label="How did you pay it back?" as="input" placeholder="UPI reference, or cash" action="Mark as paid back" onClose={() => setAsk('')} onSend={(reference) => send('refunded', { reference })} />}</div>;
+}
+
+// What came in, what is still to be collected and what went back. For one shop, or for the admin all of them.
+const paidAs = (o, shops) => { const at = shops.map((id) => stateOf(o, id)), live = shops.filter((id) => stateOf(o, id) !== 'Cancelled'); return o.payment !== 'cod' ? ['paid', 'Paid online'] : !live.length ? ['cancelled', 'Cancelled'] : at.every((x) => ['Delivered', 'Cancelled'].includes(x)) ? ['collected', 'Cash collected'] : ['pending', 'Cash to collect']; };
+export function Payments({ orders, shop }) {
+  if (!orders.length) return <Empty title="No payments yet">Every order is listed here with how it was paid and what was paid back.</Empty>;
+  const rows = [...orders].sort((a, b) => b.at - a.at).map((o) => { const shops = shop ? [shop] : orderShops(o), open = shops.filter((id) => stateOf(o, id) !== 'Cancelled'), [is, text] = paidAs(o, shops), back = (o.refunds || []).reduce((n, r) => n + (r.status === 'processed' ? r.amount : 0), 0); return { o, is, text, back, waits: (o.refunds || []).some((r) => r.status !== 'processed'), sum: shop ? sumOf((open.length ? open : shops).flatMap((id) => linesOf(o, id))) : o.total }; });
+  const add = (is) => rows.reduce((n, r) => n + (r.is === is ? r.sum : 0), 0);
+  return <><div className="stats"><div><b>{rupee(add('paid'))}</b>Paid online</div><div><b>{rupee(add('collected'))}</b>Cash collected</div><div><b>{rupee(add('pending'))}</b>Cash to collect</div><div><b>{rupee(rows.reduce((n, r) => n + r.back, 0))}</b>Paid back</div></div>
+    <Table head={['Order', 'Amount', 'Payment', 'Paid back', 'Customer']}>{rows.map(({ o, is, text, sum, back, waits }) => <tr key={o.id}><td><span className="code">{o.id}</span><br /><span className="small soft">{when(o.at)}</span></td><td className="num">{rupee(sum)}</td><td><Status is={is}>{text}</Status></td><td className="num">{back > 0 && rupee(back)}{waits && <span className="tag warn">On its way</span>}</td><td>{o.customer}</td></tr>)}</Table></>;
 }

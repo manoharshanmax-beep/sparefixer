@@ -30,7 +30,7 @@ function start(env = {}) {
   const sql = { exec(q, ...v) { const many = q.trim().split(';').filter((x) => x.trim()).length > 1; if (many) { db.exec(q); return { toArray: () => [] }; } const s = db.prepare(q), rows = s.all(...v.map((x) => (x === undefined ? null : x))); return { toArray: () => rows.map((r) => ({ ...r })) }; } };
   const site = new SiteData({ storage: { sql, getAlarm: async () => store.alarm, setAlarm: async (t) => { store.alarm = t; } } }, { SETUP_CODE: 'SETUP-CODE-FOR-TESTS', ...env });
   // One browser: it keeps its cookies.
-  const visitor = (ip = '10.0.0.' + Math.floor(Math.random() * 250)) => { const jar = {}; const ask = async (method, path, body, headers = {}) => { const r = await site.fetch(new Request('https://x.test/api/' + path, { method, body: body && (typeof body === 'string' ? body : JSON.stringify(body)), headers: { origin: 'https://x.test', 'cf-connecting-ip': ip, cookie: Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; '), ...headers } })); for (const c of r.headers.getSetCookie()) { const [k, v] = c.split(';')[0].split('='); jar[k] = v; } const d = await r.json(); return { http: r.status, ...d }; }; ask.jar = jar; return ask; };
+  const visitor = (ip = '10.0.0.' + Math.floor(Math.random() * 250)) => { const jar = {}; const raw = async (method, path, body, headers = {}) => { const r = await site.fetch(new Request('https://x.test/api/' + path, { method, body: body && (typeof body === 'string' ? body : JSON.stringify(body)), headers: { origin: 'https://x.test', 'cf-connecting-ip': ip, cookie: Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; '), ...headers } })); for (const c of r.headers.getSetCookie()) { const [k, v] = c.split(';')[0].split('='); jar[k] = v; } return r; }, ask = async (...x) => { const r = await raw(...x), d = await r.json(); return { http: r.status, ...d }; }; ask.jar = jar; ask.raw = raw; return ask; };
   return { site, visitor, store, alarm: async () => { store.alarm = null; await site.alarm(); } };
 }
 const sixOther = (code) => String((+code + 1) % 1e6).padStart(6, '0'), third = (code) => String((+code + 2) % 1e6).padStart(6, '0');
@@ -160,4 +160,63 @@ async function world(env) {
   await w.b('PUT', 'records/settings/site', { open: true }); assert.equal((await a('GET', 'data')).pay, '');
   const { payMode } = await import('../worker/pay.js'), live = { RAZORPAY_KEY_ID: 'rzp_live_1', RAZORPAY_KEY_SECRET: 's' }; assert.deepEqual([payMode(live, true), payMode(live, false), payMode({ ...live, RAZORPAY_LIVE_APPROVED: 'yes' }, true), payMode({ ...live, RAZORPAY_LIVE_APPROVED: 'yes' }, false)], ['', '', 'live', '']);
 }
-console.log('All server checks passed: codes, accounts, orders, stock, payments and refunds.');
+// ---- 6. Sparefixer's own stock: no other shop, no place on the map ----
+{
+  const w = await world(), a = await enter(w), house = { ...shop(9, w.b.me?.id), name: 'Sparefixer', point: null, house: true, pickup: true, deliveryDays: 2 };
+  assert.equal((await w.s1('PUT', 'records/shops/shop-8', { ...house, sellerId: undefined })).http, 400, 'only the admin sells without a place on the map');
+  let r = await w.b('PUT', 'records/shops/shop-9', { ...house, sellerId: undefined }); assert.equal(r.http, 200, r.error); assert.deepEqual([r.item.house, r.item.point, r.item.pickup, r.item.deliveryDays, r.item.delivers], [true, null, true, 2, true]);
+  assert.equal((await w.s1('PUT', 'records/shops/shop-1', { ...shop(1), house: true })).item.house, undefined, 'a seller cannot pass for Sparefixer');
+  // a whole price list in one request: what is wrong is named, the rest is saved, and nobody fills another shop
+  const many = [20, 21, 22].map((n) => ({ ...part(n, { shopId: 'shop-9', price: 90 }), id: 'sp-' + n }));
+  r = await w.b('POST', 'records/products', { items: [...many, { ...many[0], id: 'sp-23', price: -5 }, null] }); assert.deepEqual([r.http, r.saved.length, r.bad.length, r.bad[0].id], [200, 3, 2, 'sp-23']); assert.ok(!w.site.read('products', 'sp-23'));
+  r = await w.s1('POST', 'records/products', { items: many }); assert.deepEqual([r.saved.length, r.bad.length], [0, 3]); assert.equal((await a('POST', 'records/products', { items: many })).saved?.length || 0, 0); assert.equal((await w.visitor()('POST', 'records/products', { items: many })).http, 401);
+  assert.equal(w.site.read('products', 'sp-20').sellerId, w.site.read('shops', 'shop-9').sellerId);
+
+  // picked up at the shop: another way, no delivery charge, no other steps
+  await w.b('PUT', 'records/settings/site', { deliveryFee: '40', returnDays: '7' });
+  let c = await w.cart(a, [[20, 2]]); assert.deepEqual([c.quote.total, c.quote.shops[0].canPickup, !!c.quote.shops[0].expected], [220, true, true]);
+  c = await a('PATCH', 'shop/checkout/' + c.id, { methods: { 'shop-9': 'pickup' } }); assert.deepEqual([c.quote.total, c.quote.shops[0].method], [180, 'pickup']);
+  let id = (await a('POST', `shop/checkout/${c.id}/order`, { payment: 'cod' })).order.id; const now = () => a('GET', 'shop/orders/' + id), step = (status, more) => w.b('POST', `shop/orders/${id}/move`, { status, shop: 'shop-9', ...more });
+  assert.deepEqual([(await now()).total, w.stock(20)], [180, 3]);
+  for (const s of ['Confirmed', 'Processing', 'Packed']) assert.equal((await step(s)).http, 200); assert.equal((await step('Shipped')).http, 409, 'nothing is shipped that is picked up'); assert.equal((await step('Ready for pickup')).http, 200);
+  let o = await now(); assert.deepEqual([o.parts[0].status, o.parts[0].canCancel, o.parts[0].returnUntil], ['ready_for_pickup', true, null]); assert.equal((await step('Delivered')).http, 200);
+
+  // the invoice opens as a page for the customer, the shop and the admin, and for nobody else
+  const page = async (who, ref) => { const x = await who.raw('GET', 'bill/' + encodeURIComponent(ref)); return [x.status, x.headers.get('content-type'), await x.text()]; }, ref = id + ':shop-9';
+  let [http, type, html] = await page(a, ref); assert.equal(http, 200); assert.match(type, /text\/html/); assert.ok(html.includes('Sparefixer') && html.includes('180.00') && html.includes('Test order'));
+  assert.equal((await page(await enter(w), ref))[0], 404); assert.equal((await page(w.s1, ref))[0], 404); assert.equal((await page(w.b, ref))[0], 200); assert.equal((await page(w.visitor(), ref))[0], 404);
+
+  // ---- 7. Returns ----
+  const back = (body) => a('POST', 'shop/returns', { itemId: `${id}:0`, qty: 1, reason: 'It is damaged or broken', details: 'Cracked', want: 'refund', ...body }), answer = (rid, body, who = w.b) => who('POST', `shop/orders/${id}/return`, { id: rid, ...body });
+  assert.equal((await back({ reason: 'made up' })).http, 422); assert.equal((await back({ qty: 3 })).http, 409, 'no more than was bought'); assert.equal((await (await enter(w))('POST', 'shop/returns', { itemId: `${id}:0`, qty: 1, reason: 'It is damaged or broken', details: 'x' })).http, 404);
+  o = await back(); assert.deepEqual([o.http, o.returns.length, o.returns[0].status, o.parts[0].items[0].returned], [200, 1, 'requested', 1]); const one = o.returns[0].id;
+  assert.equal((await answer(one, { status: 'refunded', reference: 'x' })).http, 409, 'no money before the part is back'); assert.equal((await answer(one, { status: 'approved' }, w.s1)).http, 403); assert.equal((await answer(one, { status: 'approved' }, a)).http, 403);
+  assert.equal((await answer(one, { status: 'approved', note: 'Bring it' })).http, 200); assert.equal((await answer(one, { status: 'received', again: true })).http, 200); assert.equal(w.stock(20), 4, 'it can be sold again');
+  assert.deepEqual([(await now()).refunds.length, (await answer(one, { status: 'refunded' })).http], [0, 422], 'a cash refund needs to say how it was paid'); assert.equal((await answer(one, { status: 'refunded', reference: 'UPI 4411' })).http, 200);
+  o = await now(); assert.deepEqual([o.returns[0].status, o.refunds[0].amount, o.refunds[0].status, o.refunds[0].how, o.refunds[0].reference], ['refunded', 90, 'processed', 'hand', 'UPI 4411']); assert.equal((await answer(one, { status: 'refunded', reference: 'again' })).http, 409, 'paid back once');
+  const first = id;
+  // the other piece: taken back by the customer, asked again, refused, then replaced
+  o = await back({ want: 'replacement' }); const two = o.returns[1].id; o = await a('POST', `shop/returns/${two}/cancel`); assert.equal(o.returns[1].status, 'cancelled'); assert.equal((await answer(two, { status: 'approved' })).http, 409);
+  let n = (await back()).returns[2].id; assert.equal((await answer(n, { status: 'rejected' })).http, 422, 'a refusal says why'); assert.equal((await answer(n, { status: 'rejected', note: 'It was used' })).http, 200);
+  n = (await back({ want: 'replacement' })).returns[3].id; for (const s of ['approved', 'received']) await answer(n, { status: s }); assert.equal(w.stock(20), 4, 'a broken part does not go on sale again'); assert.equal((await answer(n, { status: 'replaced', note: 'By bus' })).http, 200); assert.equal(w.stock(20), 3);
+
+  // sent with a courier: the customer sees with whom, and a link that is none is refused
+  const b2 = await enter(w, '9812300077'); c = await w.cart(b2, [[21, 1]]); id = (await b2('POST', `shop/checkout/${c.id}/order`, { payment: 'cod' })).order.id;
+  for (const s of ['Confirmed', 'Processing', 'Packed']) await step(s); assert.equal((await step('Shipped', { courier: 'DTDC', trackingUrl: 'javascript:alert(1)' })).http, 422); assert.equal((await step('Shipped', { courier: 'DTDC', trackingNo: 'D77', trackingUrl: 'https://dtdc.in/D77' })).http, 200);
+  o = await b2('GET', 'shop/orders/' + id); assert.deepEqual([o.parts[0].courier, o.parts[0].trackingNo, o.parts[0].trackingUrl, o.parts[0].canCancel], ['DTDC', 'D77', 'https://dtdc.in/D77', false]);
+  id = first; ahead += 8 * 864e5; assert.equal((await now()).parts[0].returnUntil, null); assert.equal((await back()).http, 409, 'the days are over');
+}
+// ---- 8. A return that was paid online goes back through Razorpay, and by hand only when Razorpay cannot ----
+{
+  const w = await world({ RAZORPAY_KEY_ID: 'rzp_test_1', RAZORPAY_KEY_SECRET: SECRET }), a = await enter(w); await w.b('PUT', 'records/settings/site', { returnDays: '7' });
+  const c = await w.cart(a, [[1, 2]]), r = await a('POST', `shop/checkout/${c.id}/order`, { payment: 'online' }), id = r.order.id; assert.equal((await a('POST', `shop/orders/${id}/paid`, pay(r.pay))).http, 200);
+  for (const status of ['Confirmed', 'Processing', 'Packed', 'Shipped', 'Out for delivery', 'Delivered']) assert.equal((await w.s1('POST', `shop/orders/${id}/move`, { status, shop: 'shop-1' })).http, 200);
+  const ask = async () => (await a('POST', 'shop/returns', { itemId: `${id}:0`, qty: 1, reason: 'It does not work', details: 'Dead', want: 'refund' })).returns.at(-1).id, answer = (rid, status) => w.s1('POST', `shop/orders/${id}/return`, { id: rid, status, note: 'ok' }), now = () => a('GET', 'shop/orders/' + id), old = new Set(Object.keys(rzp.refunds));
+  let rid = await ask(); await answer(rid, 'approved'); assert.equal((await answer(rid, 'received')).http, 200); let o = await now(); assert.deepEqual([o.returns[0].status, o.refunds[0].amount, o.refunds[0].status], ['received', 250, 'processing'], 'not “paid back” before Razorpay says so');
+  assert.equal((await answer(rid, 'refunded')).http, 409, 'and not a second time');
+  const fresh = Object.keys(rzp.refunds).filter((k) => !old.has(k)); assert.equal(fresh.length, 1); rzp.refunds[fresh[0]].status = 'processed'; await w.alarm(); assert.equal((await now()).returns[0].status, 'refunded');
+  rid = await ask(); await answer(rid, 'approved'); await answer(rid, 'received'); const last = Object.keys(rzp.refunds).filter((k) => !old.has(k) && k !== fresh[0]); rzp.refunds[last[0]].status = 'failed'; await w.alarm(); o = await now(); assert.equal(o.refunds[1].status, 'failed');
+  const hand = (who, body) => who('POST', `shop/orders/${id}/repaid`, { refund: o.refunds[1].id, reference: 'UPI 99', ...body }); assert.equal((await hand(w.s1)).http, 403); assert.equal((await hand(w.b, { reference: '' })).http, 422); assert.equal((await hand(w.b, { refund: o.refunds[0].id })).http, 409); assert.equal((await hand(w.b)).http, 200);
+  o = await now(); assert.deepEqual([o.refunds[1].status, o.refunds[1].reference, o.returns[1].status], ['processed', 'UPI 99', 'refunded']); const seen = (await w.s1('GET', 'data')).orders[0]; assert.deepEqual([seen.paid, seen.refunds.length, seen.refunds.some((x) => x.payment)], [true, 2, false], 'the shop sees its refunds, not the payment');
+}
+console.log('All server checks passed: codes, accounts, own stock, orders, stock, payments, returns and refunds.');

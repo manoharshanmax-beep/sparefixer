@@ -11,9 +11,10 @@ import { PART_TYPES, partTypeByName } from '../data/partTypes.js';
 import { canBuy, fitFor, lacks, vehicleName } from '../services/fitment.js';
 import { addVehicle, dropVehicle, editVehicle } from '../services/account.js';
 import { metres } from '../services/location.js';
-import { answer } from '../services/demo.js';
+import { answer, demoDesk } from '../services/demo.js';
+import { cancelParts, moveParts, moveReturn } from '../services/desk.js';
 import { tellNews } from '../services/news.js';
-import { cancelled, lineWith, moved, orderShops } from '../services/orders.js';
+import { lineWith, orderShops } from '../services/orders.js';
 
 const { api } = db;
 export const Store = createContext(null);
@@ -141,7 +142,7 @@ export function StoreProvider({ children }) {
   // Published = has a picture, is not hidden by an admin, and its shop is visible.
   const published = useMemo(() => products.filter((p) => !p.hidden && (p.pic || p.img || p.photos?.length) && (!p.sellerId || (p.shop && !p.shop.hidden && !p.shop.closed))), [products]);
   const productById = useMemo(() => new Map([...PART_TYPES.map(typeItem), ...products].map((p) => [p.id, p])), [products]);
-  const visibleShops = useMemo(() => shared.shops.filter((s) => !s.hidden), [shared.shops]);
+  const visibleShops = useMemo(() => shared.shops.filter((s) => !s.hidden && s.point), [shared.shops]); // Sparefixer's own stock has no place on the map
 
   const vehicle = data.vehicles.find((v) => v.id === data.vehicleId) || null;
   const listed = useMemo(() => onePerPart(published, vehicle), [published, vehicle]); // every part once, for the pages that show parts
@@ -200,15 +201,31 @@ export function StoreProvider({ children }) {
   const dropAddress = useCallback(async (id) => setAddresses((l) => l.filter((x) => x.id !== id)), [setAddresses]);
 
   // A shop and the admin move their part of an order along. The customer is told each time. `shop` is one shop of the order, or all of them.
-  const moveOrder = useCallback(async (order, status, { shop, reason, day } = {}) => {
-    if (online) { const r = await ask(api('POST', `shop/orders/${order.id}/move`, { status, shop, reason, day })); setShared((s) => ({ ...s, orders: s.orders.map((o) => (o.id === order.id ? r.order : o)) })); if (status === 'Cancelled') reload(true); } else {
-      const shops = shop ? [shop] : orderShops(order), back = status === 'Cancelled' && cancelled(order, shops, reason || 'The shop cannot supply it');
-      await put('orders', back ? back.order : moved(order, status, shops));
-      if (back) for (const l of back.gone) { const item = shared.products.find((p) => p.id === l.productId); if (item?.stock != null) await put('products', { ...item, stock: item.stock + l.qty }); }
-      await notify(order.accountId, `Test order ${order.id} is now ${status.toLowerCase()}`, `/account/orders/${order.id}`);
-    }
+  // `how` is a delivery date, or the courier with its tracking number.
+  const work = useCallback(async (order, step, body, inBrowser) => {
+    if (online) { const r = await ask(api('POST', `shop/orders/${order.id}/${step}`, body)); setShared((s) => ({ ...s, orders: s.orders.map((o) => (o.id === order.id ? r.order : o)) })); } else await ask(Promise.resolve().then(() => inBrowser(demoDesk(now.current)).done));
+  }, [online, ask]);
+  const moveOrder = useCallback(async (order, status, { shop, reason, ...how } = {}) => {
+    const shops = shop ? [shop] : orderShops(order);
+    await work(order, 'move', { status, shop, reason, ...how }, (s) => (status === 'Cancelled' ? cancelParts(s, order, shops, reason || 'The shop cannot supply it') : moveParts(s, order, shops, status, how)));
+    if (online && status === 'Cancelled') reload(true);
     toast(`Order marked ${status.toLowerCase()}`);
-  }, [online, ask, reload, put, notify, shared.products, toast]);
+  }, [work, online, reload, toast]);
+  const answerReturn = useCallback(async (order, id, body) => { await work(order, 'return', { ...body, id }, (s) => moveReturn(s, order, id, body)); if (online) reload(true); toast('Return updated'); }, [work, online, reload, toast]);
+  const paidBack = useCallback(async (order, refund, reference) => { await work(order, 'repaid', { refund, reference }); toast('Marked as paid back'); }, [work, toast]);
+  // Many parts of a price list in a few requests. Answers what could not be saved, and why.
+  const putMany = useCallback(async (list) => {
+    if (!online) { for (const p of list) await put('products', p); return []; }
+    const bad = [];
+    for (let i = 0; i < list.length;) {
+      const some = []; let size = 0;
+      while (i < list.length && some.length < 200 && (size += JSON.stringify(list[i]).length) < 15e4) some.push(list[i++]);
+      if (!some.length) some.push(list[i++]);
+      const r = await ask(api('POST', 'records/products', { items: some })), ids = new Set(r.saved.map((p) => p.id)); bad.push(...r.bad);
+      setShared((s) => ({ ...s, products: [...s.products.filter((p) => !ids.has(p.id)), ...r.saved] }));
+    }
+    return bad;
+  }, [online, ask, put]);
 
   // ---- Real accounts, for sellers and the admin. The password goes to the server and is never kept here. ----
   const login = useCallback(async (path, fields) => { const { me } = await api('POST', path, fields); await reload(true); setDialog(null); return me; }, [reload]);
@@ -251,10 +268,10 @@ export function StoreProvider({ children }) {
   }, [send, reload]);
   // After an order the bought parts are gone from the cart, and the stock on the pages is right again.
   const loadMe = useCallback(() => (db.server.on ? reload(true) : Promise.resolve()), [reload]);
-  const site = useMemo(() => (web ? { cod: true, online: !!web.pay, paymentTest: web.pay === 'test', ordersOpen: !!settings.open } : SITE), [web, settings.open]);
+  const site = useMemo(() => ({ ...(web ? { cod: true, online: !!web.pay, paymentTest: web.pay === 'test', ordersOpen: !!settings.open } : SITE), returnDays: +settings.returnDays || 0 }), [web, settings.open, settings.returnDays]);
   const value = {
-    ready, catalogue, ...shared, products, published, listed, productById, shopById, visibleShops, edits, put, drop, notify,
-    accounts: known, account, accountId, online, setup: !!web?.setup, sms: !!web?.sms, real: !!me && accountId === me.id, byCode: !!me?.byCode, refresh: reload, login, saveAccount, data, vehicle, update, ...actions, addToCart, bestOffer, offersFor, everyOffer, lineOf, moveOrder,
+    ready, catalogue, ...shared, products, published, listed, productById, shopById, visibleShops, edits, put, putMany, drop, notify,
+    accounts: known, account, accountId, online, setup: !!web?.setup, sms: !!web?.sms, real: !!me && accountId === me.id, byCode: !!me?.byCode, refresh: reload, login, saveAccount, data, vehicle, update, ...actions, addToCart, bestOffer, offersFor, everyOffer, lineOf, moveOrder, answerReturn, paidBack,
     signIn, register, signOut, editAccount, removeAccount, place, setPlace, settings, setSettings, theme, setTheme, toast, toasts, dialog, setDialog,
     server, site, saveAddress, dropAddress, loadMe,
   };

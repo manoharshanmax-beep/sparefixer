@@ -82,6 +82,7 @@ const ROUTES = (
         <Route path="orders" element={page(seller, 'SellerOrders')} />
         <Route path="reviews" element={page(seller, 'SellerReviews')} />
         <Route path="analytics" element={page(seller, 'Analytics')} />
+        {!LIVE && <Route path="payments" element={page(seller, 'SellerPayments')} />}
         {!LIVE && <Route path="settings" element={page(seller, 'SellerSettings')} />}
         {LIVE && Object.entries({ returns: 'SellerReturns', bookings: 'SellerBookings', enquiries: 'SellerEnquiries', earnings: 'SellerEarnings', staff: 'Staff', papers: 'Papers' }).map(([path, n]) => <Route key={path} path={path} element={page(seller, n)} />)}
       </Route>

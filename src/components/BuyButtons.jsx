@@ -2,9 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, LoaderCircle, ShoppingCart } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
-import { canBuy, fitFor, lacks, plain, priceFor, stockText, sure, vehicleName } from '../services/fitment.js';
+import { canBuy, fitFor, lacks, plain, sure, vehicleName } from '../services/fitment.js';
 import { productPath, samePart } from '../services/catalogue.js';
-import { distanceText, metres } from '../services/location.js';
 import { newId } from '../services/storage.js';
 import { Price } from './ProductCard.jsx';
 import { Dialog, Field, isPhone, need, ProductPhoto, useForm } from './ui.jsx';
@@ -24,7 +23,7 @@ export function insteadOf(s, p, v) {
   const others = v || p.universal ? sellable(s.listed).filter((x) => x.sub === p.sub && !samePart(x, p) && (v || x.universal)).sort((a, b) => sure(fitFor(b, v).state) - sure(fitFor(a, v).state) || price(a, b)) : [];
   return [...sellable(s.everyOffer({ ...p, id: p.from || p.id, shopId: null })).sort(price), ...others].slice(0, 3);
 }
-// All the buttons go through the same questions: which vehicle, does it fit, which shop. Answers false when nothing was bought yet.
+// All the buttons go through the same questions: which vehicle, and does it fit. When several shops sell the part it is the one with the lowest price, then the nearest. Answers false when nothing was bought yet.
 // `act` is 'cart' or 'buy', and 'quote', 'stock' or 'back' to ask about a price or stock, or to hear when it is back.
 export function useBuy() {
   const s = useStore(), checkout = useCheckout(), { vehicle, setDialog, toast, addToCart } = s;
@@ -36,7 +35,6 @@ export function useBuy() {
     if (act === 'back' && s.account?.phone && !s.live) return waitFor(s, p, v, s.account.phone).then(() => { toast('We tell you under Notifications when a shop has it.'); return true; }, () => false);
     const sellers = sellersOf(s, p, v), asking = ['quote', 'stock', 'back'].includes(act);
     if (asking || !sellers.length) { setDialog({ name: 'ask', product: p, vehicle: v, about: asking ? act : lacks(s.everyOffer(p)) }); return false; }
-    if (sellers.length > 1) { setDialog({ name: 'sellers', product: p, vehicle: v, list: sellers, act, onPick: (o) => finish(act, o, qty, v, how, lock) }); return false; }
     return finish(act, sellers[0], qty, v, how, lock);
   };
 }
@@ -78,14 +76,6 @@ export function Instead({ product: p, vehicle: v }) {
 function BuyNow({ product, vehicle }) {
   const go = useBuy(), [busy, setBusy] = useState(false);
   return <button className="btn sm" disabled={busy} onClick={() => go('buy', product, 1, vehicle, '', () => setBusy(true))}>Buy now</button>;
-}
-
-// Several shops sell the same part: the customer chooses. Lowest price first, then the nearest.
-export function Sellers({ product: p, vehicle, list, act, onPick, onClose }) {
-  const { place } = useStore();
-  const rows = list.map((o) => ({ o, price: priceFor(o, vehicle).amount || 0, away: place && o.shop ? metres(place, o.shop.point) : null })).sort((a, b) => (a.price || 1e12) - (b.price || 1e12) || (a.away ?? 1e12) - (b.away ?? 1e12));
-  return <Dialog title="Choose a shop" onClose={onClose}><div className="stack-s"><p className="soft"><b>{p.name}</b> <span className="code">{p.partNo}</span>, for {vehicle ? `your ${vehicleName(vehicle)}` : 'any vehicle'}</p>
-    <div className="rows">{rows.map(({ o, away }) => <div key={o.id} className="between" style={{ paddingBlock: 14 }}><div><b>{o.shop?.name || 'Sparefixer catalogue'}</b><p className="small soft">{[o.shop?.city, away != null && `${distanceText(away)} straight line`, o.shop?.ratings > 0 && `rated ${o.shop.rating} out of 5`].filter(Boolean).join(', ')}{o.shop ? '. ' : ''}{stockText(o)}</p></div><div className="row"><Price product={o} vehicle={vehicle} /><button className={`btn sm ${act === 'cart' ? 'line' : ''}`} onClick={() => { onClose(); onPick(o); }}>{act === 'cart' ? 'Add to cart' : 'Buy now'}</button></div></div>)}</div></div></Dialog>;
 }
 
 // Without the marketplace server a question about price or stock goes to Sparefixer, where the administrator reads it.

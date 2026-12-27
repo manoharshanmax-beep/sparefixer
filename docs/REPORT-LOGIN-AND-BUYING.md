@@ -79,7 +79,7 @@ In Chrome at 390, 768 and 1366 pixels, on Cloudflare’s own runtime (`workerd`)
 
 - **While SMS is off, the code is shown on the customer’s own screen**, so a phone number is typed and not proven. Such an account opens only on the device it was made on, and its orders say “call before you send anything”.
 - Shops and the admin see new orders on the site, within a minute while a page is open. There is no email or SMS about orders on this server.
-- Returns after delivery go by phone. The bill is a page to print, not a GST tax invoice.
+- The invoice is a page that saves as a PDF, not a GST tax invoice. Returns after delivery came later, see REPORT-OWN-STOCK-AND-RETURNS.md.
 - An order for two shops has one delivery charge.
 - The test notice stays until you switch “The shop is open for real orders” on.
 

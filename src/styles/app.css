@@ -167,7 +167,7 @@ h4 { font-size: 15px; font-weight: 600; }
 }
 /* The two buying buttons stay in reach there too. */
 @media (max-width: 640px) { .buy-bar { position: fixed; z-index: 40; inset: auto 0 var(--foot, 0px); display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px var(--pad); background: var(--steel); box-shadow: 0 -10px 24px rgb(0 0 0 / .35); } body:has(.buy-bar) { padding-bottom: calc(68px + var(--foot, 0px)); } body:has(.buy-bar) :is(.toasts, .tray) { bottom: calc(84px + var(--foot, 0px)); } .buy-bar.one { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; } .buy-bar .sum { display: grid; line-height: 1.25; max-width: 46vw; } .buy-bar .sum small { color: var(--ink-2); } .buy-bar.one .btn { width: 100%; } }
-.price b { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; } .price small { font-size: 13px; color: var(--ink-2); } .price.big b { font-size: 40px; font-stretch: 108%; letter-spacing: -.02em; }
+.price b { font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; } .price small { font-size: 13px; color: var(--ink-2); } .price .cut { margin-left: 8px; font-size: 13px; color: var(--ok); } .price.big b { font-size: 40px; font-stretch: 108%; letter-spacing: -.02em; }
 .fit { display: flex; gap: 6px; align-items: start; font-size: 13px; line-height: 1.4; color: var(--ink-2); } .fit svg { flex: none; margin-top: 1px; } .fit.yes, .fit.any { color: var(--ok); } .fit.maybe { color: var(--warn); }
 
 /* Listing layout */

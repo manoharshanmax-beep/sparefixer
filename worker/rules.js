@@ -12,6 +12,7 @@ const text = (max, min = 0) => (v, name) => {
 const list = (max, each = 80) => (v) => (Array.isArray(v) ? v : []).filter((x) => typeof x === 'string' && x.length <= each).slice(0, max);
 const number = (v, name) => { if (v === null || v === undefined || v === '') return null; if (typeof v !== 'number' || !(v >= 0 && v < 1e7)) throw new Refused(`${name} is not a valid number`); return v; };
 const yes = (v) => v === true;
+const days = (v) => (v == null || v === '' ? null : Math.min(60, Math.max(0, Math.round(+v) || 0)));
 const point = (v) => { if (!(Math.abs(v?.lat) <= 90 && Math.abs(v?.lng) <= 180)) throw new Refused('Set the shop’s position on the map'); return { lat: +v.lat, lng: +v.lng }; };
 const photo = (v) => (typeof v === 'string' && /^web-[\w-]+$/.test(v) ? v : '');
 const photos = (v) => list(8)(v).filter(photo);
@@ -21,7 +22,7 @@ const rules = (v) => (Array.isArray(v) ? v : []).filter((r) => typeof r?.k === '
   .map((r) => Object.fromEntries(Object.entries(r).filter(([, x]) => ['string', 'number', 'boolean'].includes(typeof x) && String(x).length < 600)));
 
 const SHAPES = {
-  shops: { name: text(80, 3), owner: text(80), kinds: list(12), groups: list(12), about: text(2000), phone: text(20, 10), email: text(120), gst: text(15), logo: photo, photos, cover: photo, opens: text(5, 4), closes: text(5, 4), days: list(7), services: list(60), types: list(20), brands: text(400), parts: text(400), address: text(300, 3), landmark: text(120), city: text(80, 2), district: text(80), state: text(60, 2), pin: text(6, 6), point, closed: yes },
+  shops: { name: text(80, 3), owner: text(80), kinds: list(12), groups: list(12), about: text(2000), phone: text(20, 10), email: text(120), gst: text(15), logo: photo, photos, cover: photo, opens: text(5, 4), closes: text(5, 4), days: list(7), services: list(60), types: list(20), brands: text(400), parts: text(400), address: text(300, 3), landmark: text(120), city: text(80, 2), district: text(80), state: text(60, 2), pin: text(6, 6), point, closed: yes, delivers: (v) => v !== false, pickup: yes, deliveryDays: days },
   products: { name: text(120, 2), brand: text(80, 1), partNo: text(60, 1), oem: text(80), cat: text(40, 2), sub: text(60), kind: text(20), price: number, mrp: number, stock: number, paused: yes, warranty: text(200), contents: text(300), fitting: text(500), about: text(3000), specs: pairs, photos, rules, universal: yes, shopId: text(80, 3), from: text(80) },
 };
 const kebab = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'shop';
@@ -37,9 +38,12 @@ export function clean(store, id, item, me, old, shop) {
   const owner = store === 'products' ? shop?.sellerId : old?.sellerId ?? me.id;
   if (store === 'products' && !shop) throw new Refused('Choose the shop that sells this part');
   if (!boss && (owner !== me.id || (old && old.sellerId !== me.id))) throw new Refused('This belongs to another account', 403);
-  const out = Object.fromEntries(Object.entries(shape).map(([k, f]) => [k, f(item[k], k === 'partNo' ? 'the part number' : `the ${k}`)]));
+  // Sparefixer's own stock is kept as a shop of the admin. It needs no place on the map.
+  const house = store === 'shops' && boss && item.house === true;
+  const out = Object.fromEntries(Object.entries(shape).map(([k, f]) => [k, house && k === 'point' && !item.point ? null : f(item[k], k === 'partNo' ? 'the part number' : `the ${k}`)]));
   // Only the admin decides who owns a shop and whether something is hidden.
   Object.assign(out, { id, at: old?.at || Date.now(), hidden: boss ? item.hidden === true : !!old?.hidden, sellerId: store === 'shops' && boss ? item.sellerId || owner : owner });
+  if (house) out.house = true;
   if (store === 'shops') out.slug = `${kebab(out.name)}-${id.slice(5)}`;
   return out;
 }

@@ -174,3 +174,6 @@ export function finishVehicle(type, make, model, values) {
   const v = { type, make, model: model.m, gen, ...rest, img: photo, exactPhoto: !!entry?.[3], cutout: !!(model.g.find((g) => g[3] === photo)?.[4] || model.like?.[2]), ev: rest.fuel === 'Electric' || !!model.ev };
   return { ...v, id: [vehicleKey(v), v.year, gen, v.fuel, v.engine, v.trans, v.variant].join('|') };
 }
+
+// A selling price below the printed MRP by so many per cent. Rounded down, because nobody may charge more than the MRP.
+export const fromMrp = (mrp, less) => Math.floor(mrp * (100 - less) / 100 + 1e-6) || mrp;

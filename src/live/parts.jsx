@@ -8,10 +8,12 @@ import { totalText } from '../services/text.js';
 
 // const { data, error, reload } = useLoad('/orders', ['order']) loads again when the server announces an 'order'.
 export function useLoad(path, kinds = '') {
-  const [s, set] = useState({}), { server } = useStore();
+  const [s, set] = useState({}), { server, live, online } = useStore();
   const reload = useCallback(() => (path ? server('GET', path).then((data) => set({ data, path }), (error) => set((x) => (x.path === path ? { ...x, error } : { error, path }))) : Promise.resolve()), [path, server]);
   useEffect(() => { reload(); }, [reload]);
   useEffect(() => { let t; const off = onNews((m) => { if (kinds.split(' ').includes(m.kind) || m.kind === 'again') { clearTimeout(t); t = setTimeout(reload, 300); } }); return () => { off(); clearTimeout(t); }; }, [reload, kinds]);
+  // The site's own server does not call out, so an order that is being looked at is asked for again every half minute.
+  useEffect(() => { if (live || !online || !path?.startsWith('/orders')) return; const t = setInterval(() => document.hidden || reload(), 3e4); return () => clearInterval(t); }, [live, online, path, reload]);
   return { data: s.path === path ? s.data : undefined, error: s.path === path ? s.error : undefined, reload, show: (data) => set({ data, path }) };
 }
 export const Show = ({ of: { data, error, reload }, children, rows }) => (data !== undefined ? children(data) : error ? <Empty title="This did not load" action="Try again" onClick={reload}>{error.message}</Empty> : <Loading rows={rows} />);
@@ -42,8 +44,8 @@ export async function save(server, path, name) {
   a.href = URL.createObjectURL(blob); a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-// The bill of one shop's part of an order.
-export const Invoice = ({ p, className = 'btn line sm' }) => { const { server, live } = useStore(); return p.invoice ? <Do className={className} run={() => save(server, `/invoices/${encodeURIComponent(p.ref)}`, `${p.invoice.replaceAll('/', '-')}.${live ? 'pdf' : 'html'}`)}>Download {live ? 'invoice' : 'bill'}</Do> : null; };
+// The invoice of one shop's part of an order. The site's own server shows it as a page with a button that saves it as a PDF.
+export const Invoice = ({ p, className = 'btn line sm' }) => { const { server, live } = useStore(); return !p.invoice ? null : live ? <Do className={className} run={() => save(server, `/invoices/${encodeURIComponent(p.ref)}`, `${p.invoice.replaceAll('/', '-')}.pdf`)}>Download invoice</Do> : <a className={className} href={`/api/bill/${encodeURIComponent(p.ref)}`} target="_blank" rel="noopener">Download invoice</a>; };
 const TONE = { delivered: 'ok', completed: 'ok', replaced: 'ok', confirmed: 'ok', approved: 'ok', processed: 'ok', paid: 'ok', captured: 'ok', collected: 'ok', answered: 'ok', cancelled: 'bad', declined: 'bad', rejected: 'bad', failed: 'bad', suspended: 'bad', placed: 'warn', requested: 'warn', payment_pending: 'warn', pending: 'warn', open: 'warn', return_requested: 'warn' };
 export const Status = ({ is, children }) => <span className={`tag ${TONE[is] || ''}`}>{children || is[0].toUpperCase() + is.slice(1).replaceAll('_', ' ')}</span>;
 // While the shop is not open for real orders, every page about money says so.

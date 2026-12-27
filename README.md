@@ -24,6 +24,7 @@ No account is needed anywhere. The terminal shows the website's address and an a
 | [docs/SETUP.md](docs/SETUP.md) | Running it on your computer, all commands |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Putting it online: Supabase, Render, DNS, Google, Razorpay, emails, backups, going back |
 | [docs/REPORT-VEHICLE-AND-BUYING.md](docs/REPORT-VEHICLE-AND-BUYING.md) | Vehicle chosen once, pages that sell first: every fault with its cause, repair and test, 27 December 2026 |
+| [docs/REPORT-OWN-STOCK-AND-RETURNS.md](docs/REPORT-OWN-STOCK-AND-RETURNS.md) | Selling your own stock, pickup, couriers, invoices, returns, payments: what is new and how it was tested |
 | [docs/REPORT-LOGIN-AND-BUYING.md](docs/REPORT-LOGIN-AND-BUYING.md) | Sign-in codes and buying: every fault with its cause, repair and test, 26 December 2026 |
 | [docs/REPORT.md](docs/REPORT.md) | The changes of 26 December 2026: faults, repairs, pictures, tests, limits, going back |
 | [docs/TESTING.md](docs/TESTING.md) | What was tested, what was not, and known limits |
@@ -69,13 +70,22 @@ Open `/admin` on sparefixer.com. The first time, it asks for the setup code and 
 
 ## Selling (today's website)
 
-A part can be bought as soon as a shop has it with a **price and a stock count**. Nothing else is needed:
+A part can be bought as soon as somebody sells it with a **price and a stock count**. No other shop is needed:
 
-1. Admin, Shops, **Add shop**. Your own shop is fine.
-2. Seller dashboard, **Add parts**: find the part, type your price and stock, press Publish. On a part's own page, “Sell this part” goes straight there. “Buy now” and “Add to cart” are on the part at once.
-   - **Many parts at once:** on the same page press **Download price list**. It has all 1,068 part numbers. Type your price and stock in Excel next to the parts you have, save as CSV, and press **Upload filled list**. Empty rows are skipped, wrong ones are named.
-   - Website settings, Delivery days: with a number there, every part shows a delivery estimate.
-3. Orders arrive in Admin, Orders, and in the shop's own Orders page. Press Confirm order and move it along. The customer sees every step.
+1. Admin, **Our stock**. Fill in the address and phone number once. They are printed on every invoice.
+2. Give parts a price and a stock count, in one of three ways:
+   - **Use the printed MRP as price:** 575 of the 1,068 parts have an MRP in the maker's list. Type how many per cent below it you sell and how many pieces of each you have, and press Put on sale. A search or a category narrows it down. Only do this for parts you can really supply: some lists are from an earlier year.
+   - **One by one** in the list below. The same boxes change a price or stock later.
+   - **Price list:** Download price list, type price and stock in Excel, save as CSV, Upload filled list. Empty rows are skipped, wrong ones are named.
+3. Admin, Website settings: delivery charge, delivery days and return days. “Before you open” there shows what is still missing.
+
+Other shops sell in the same way: Admin, **Add shop**, then their owner uses Seller dashboard, **Add parts**. Each shop says whether it delivers, whether parts can be picked up, and how long a delivery takes. “Buy now” takes the shop with the lowest price; the others are on the part's page, each with its own button.
+
+**Orders.** They arrive in Admin, Orders, and in the shop's own Orders page. Confirm, then move each one along. When you mark an order shipped you can add the courier, tracking number and link, and the customer sees them. An order that is picked up has “Ready for pickup” instead. The invoice is there as soon as an order is confirmed, and saves as a PDF from its own page. It is a bill, not a GST tax invoice.
+
+**Returns.** With a number in “Returns after delivery”, customers ask for a return on their order page. You accept or refuse it, press “I have the part back”, and pay back or send another one. Money that was paid online goes back through Razorpay. Cash is paid back by you, and you write how. Without a number, customers call the shop.
+
+**Payments** (Admin, and Seller dashboard) lists every order with how it was paid, what is still to be collected and what went back.
 
 **Test or real.** Admin, Website settings has the switch “The shop is open for real orders”. While it is off, every page says “Test mode”. Orders are saved and stock goes down either way.
 

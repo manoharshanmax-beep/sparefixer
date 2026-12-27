@@ -9,14 +9,14 @@ import { findPlaces, gps, reverse } from '../services/location.js';
 import { clock } from '../services/hours.js';
 import PhotoUpload from '../components/PhotoUpload.jsx';
 import MapView from '../components/MapView.jsx';
-import { Field, isEmail, isPhone, isPin, Loading, need, Note, Stored, useForm, useSeo } from '../components/ui.jsx';
+import { Field, gstOk, isEmail, isPhone, isPin, Loading, need, Note, Stored, useForm, useSeo } from '../components/ui.jsx';
 import NotFound from './NotFound.jsx';
 
 const STEPS = ['Business', 'Photos', 'Hours and services', 'Location', 'Review'];
 const FIELDS = [['owner', 'name', 'kinds', 'phone', 'email', 'gst'], [], ['opens', 'closes', 'days'], ['address', 'city', 'state', 'pin', 'point'], []];
 const RULES = {
   owner: need('the owner’s name'), name: (v) => (String(v).trim().length < 3 ? 'Enter the shop name' : ''), kinds: (v) => (v.length ? '' : 'Choose at least one shop category'), phone: isPhone, email: (v) => (v ? isEmail(v) : ''),
-  gst: (v) => (v && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(v.trim().toUpperCase()) ? 'A GST number has 15 characters, like 33ABCDE1234F1Z5' : ''),
+  gst: gstOk,
   opens: need('the opening time'), closes: need('the closing time'), days: (v) => (v.length ? '' : 'Choose at least one working day'),
   address: need('the shop address'), city: need('the town or city'), state: need('the state'), pin: isPin, point: (v) => (v ? '' : 'Set the shop’s position on the map'),
 };
@@ -78,7 +78,7 @@ function Form({ shop }) {
         {step === 2 && <><div className="cols"><Field label="Opens at" name="opens" type="time" form={form} /><Field label="Closes at" name="closes" type="time" form={form} hint="Use the same time for both if you never close." /></div>
           <fieldset className="stack-s"><legend className="legend" style={{ marginBottom: 8 }}>Working days</legend>{chips('days', DAYS.map((d) => [d, d]))}{err('days')}</fieldset>
           <fieldset className="stack-s"><legend className="legend" style={{ marginBottom: 8 }}>Services</legend>{chips('services', [...SERVICES, ...v.services.filter((x) => !SERVICES.includes(x))].map((d) => [d, d]))}</fieldset>
-          {live && <fieldset className="stack-s"><legend className="legend" style={{ marginBottom: 8 }}>How customers get their parts</legend><div className="chips">{[['delivers', 'Delivery'], ['pickup', 'Pickup at the shop'], ['emergency', 'Emergency help on the road']].map(([k, label]) => <label key={k} className="chip"><input type="checkbox" name={k} checked={!!v[k]} onChange={() => form.set(k, !v[k])} />{label}</label>)}</div>{v.delivers && <Field label="Days until a delivery arrives (optional)" name="deliveryDays" type="number" min="0" max="60" form={form} hint="Customers see a delivery date before they buy. Leave it empty if you decide for each order." />}</fieldset>}
+          <fieldset className="stack-s"><legend className="legend" style={{ marginBottom: 8 }}>How customers get their parts</legend><div className="chips">{[['delivers', 'Delivery'], ['pickup', 'Pickup at the shop'], ...(live ? [['emergency', 'Emergency help on the road']] : [])].map(([k, label]) => <label key={k} className="chip"><input type="checkbox" name={k} checked={!!v[k]} onChange={() => form.set(k, !v[k])} />{label}</label>)}</div>{!v.delivers && !v.pickup && <p className="small soft">Choose at least one, or nobody can order from this shop.</p>}{v.delivers && <Field label="Days until a delivery arrives (optional)" name="deliveryDays" type="number" min="0" max="60" form={form} hint="Customers see a delivery date before they buy. Leave it empty if you decide for each order." />}</fieldset>
           <fieldset className="stack-s"><legend className="legend" style={{ marginBottom: 8 }}>Vehicles you handle</legend>{chips('types', TYPES.map((t) => [t.id, t.many]))}</fieldset>
           <div className="cols"><Field label="Vehicle brands" name="brands" form={form} placeholder="Maruti Suzuki, Hyundai, Tata" /><Field label="Parts you usually stock" name="parts" form={form} placeholder="Brake pads, filters, belts" /></div></>}
         {step === 3 && <><div className="stack-s"><h2>Where is the shop?</h2><p className="soft">Stand in the shop and use GPS, type the address, or tap the map. The position stays fixed even when you travel.</p><div className="row"><button className="btn" onClick={useGps} disabled={!!busy}><LocateFixed size={17} />{busy === 'gps' ? 'Finding you' : 'Use my current GPS location'}</button><button className="btn line" onClick={fromAddress} disabled={!!busy}>{busy === 'find' ? 'Looking' : 'Place pin from address'}</button></div></div>

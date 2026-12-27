@@ -1,18 +1,19 @@
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
-import { Bell, Boxes, ChartNoAxesColumn, ClipboardList, LayoutDashboard, Package, Plus, Settings, Star, Store as Shop } from 'lucide-react';
+import { Bell, Boxes, ChartNoAxesColumn, ClipboardList, LayoutDashboard, Package, Plus, Settings, Star, Store as Shop, Wallet } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { CATEGORIES, categoryOf, PART_MAKERS } from '../data/categories.js';
-import { inr, loadVehicles, normPart } from '../services/catalogue.js';
+import { inr, normPart } from '../services/catalogue.js';
 import { stockText } from '../services/fitment.js';
 import { newId } from '../services/storage.js';
-import { dateText, download, parseCsv, plural, searchable, toCsv } from '../services/text.js';
+import { dateText, download, plural, toCsv } from '../services/text.js';
 import { ChangePassword, isSeller, LoginForm } from '../components/LoginDialog.jsx';
 import { kindLabel, OpenState, ShopFront } from '../components/Shops.jsx';
 import FitEditor from '../components/FitEditor.jsx';
 import PhotoUpload from '../components/PhotoUpload.jsx';
 import { Confirm, Empty, Field, Loading, need, Note, priceOk, ProductPhoto, ShopScene, Stars, useForm, useSeo } from '../components/ui.jsx';
-import OrderWork from '../components/OrderWork.jsx';
+import OrderWork, { Payments } from '../components/OrderWork.jsx';
+import StockList, { useImport } from '../components/StockList.jsx';
 import { stateOf } from '../services/orders.js';
 import { LIVE } from '../services/live.js';
 import NotFound from './NotFound.jsx';
@@ -31,7 +32,7 @@ export function Sell() {
   );
 }
 
-const NAV = [['/seller', LayoutDashboard, 'Overview'], ['/seller/shops', Shop, 'My shops'], ['/seller/shops/new', Plus, 'Add new shop'], ['/seller/products', Package, 'Products'], ['/seller/products/quick', Plus, 'Add parts'], ['/seller/inventory', Boxes, 'Inventory and prices'], ['/seller/orders', ClipboardList, 'Orders'], ['/seller/reviews', Star, 'Customer reviews'], ['/seller/analytics', ChartNoAxesColumn, 'Shop analytics'], ['/notifications', Bell, 'Notifications'], ['/seller/settings', Settings, 'Business settings']];
+const NAV = [['/seller', LayoutDashboard, 'Overview'], ['/seller/shops', Shop, 'My shops'], ['/seller/shops/new', Plus, 'Add new shop'], ['/seller/products', Package, 'Products'], ['/seller/products/quick', Plus, 'Add parts'], ['/seller/inventory', Boxes, 'Inventory and prices'], ['/seller/orders', ClipboardList, 'Orders'], ['/seller/payments', Wallet, 'Payments'], ['/seller/reviews', Star, 'Customer reviews'], ['/seller/analytics', ChartNoAxesColumn, 'Shop analytics'], ['/notifications', Bell, 'Notifications'], ['/seller/settings', Settings, 'Business settings']];
 export function SellerLayout() {
   const { account, shops, products, orders, ready, signOut, setDialog, online } = useStore(), nav = useNavigate(), [q] = useSearchParams();
   const boss = account?.role === 'admin'; // the admin works on any shop from here
@@ -74,41 +75,8 @@ export function MyShops() {
 
 const COLUMNS = ['name', 'brand', 'partNo', 'oem', 'cat', 'kind', 'price', 'mrp', 'stock', 'warranty', 'about', 'fits'];
 const toRow = (p) => ({ ...p, price: p.price ?? '', mrp: p.mrp ?? '', stock: p.stock ?? '', fits: p.universal ? 'universal' : p.rules.map((r) => `${r.k}|${r.y0 || ''}-${r.y1 || ''}`).join('; ') });
-// A row with only a part number, a price and a stock count (the price list) takes everything else from the catalogue. An empty price or stock stays as it was.
-export function fromRow(r, vehicles, catalogue = []) {
-  const bad = (m) => { throw Error(m); };
-  const num = (v, whole) => { if (v === '' || v == null) return null; const n = Number(String(v).replace(/[₹,\s]/g, '')); if (!(whole ? Number.isInteger(n) && n >= 0 : n > 0)) bad(`"${v}" is not a valid number`); return n; };
-  const known = !r.cat && r.partNo && catalogue.find((p) => normPart(p.partNo) === normPart(r.partNo) && (!r.brand || normPart(p.brand) === normPart(r.brand)));
-  if (known) { const price = num(r.price), stock = num(r.stock, true); return { ...fromCatalogue(known), ...(price != null && { price }), ...(stock != null && { stock }) }; }
-  if (!r.cat && r.partNo && catalogue.length) bad(`${r.partNo} is not in our catalogue. Add it with “Add one not in the catalogue”`);
-  for (const k of ['name', 'brand', 'partNo', 'cat', 'fits']) if (!String(r[k] || '').trim()) bad(`${k} is missing`);
-  if (!categoryOf(r.cat)) bad(`"${r.cat}" is not a category id`);
-  const universal = /^universal$/i.test(String(r.fits).trim());
-  const rules = universal ? [] : String(r.fits).split(';').map((x) => { const [type, make, model, years = ''] = x.trim().split('|'); if (!vehicles[type]?.[make]?.some((m) => m.m === model)) bad(`"${x.trim()}" is not a vehicle we know`); const [y0, y1] = years.split('-').map(Number); return { k: `${type}|${make}|${model}`, ...(y0 && { y0 }), ...(y1 && { y1 }), d: `Listed by the seller for ${model}` }; });
-  return { name: String(r.name).trim(), brand: String(r.brand).trim(), partNo: String(r.partNo).trim().replace(/^'/, ''), oem: r.oem || '', cat: r.cat, kind: r.kind === 'OEM' ? 'OEM' : 'Aftermarket', price: num(r.price), mrp: num(r.mrp), stock: num(r.stock, true), warranty: r.warranty || '', about: r.about || '', universal, rules };
-}
-const fromCatalogue = ({ id, name, brand, partNo, cat, sub, kind, mrp, about, rules }) => ({ name, brand, partNo, cat, sub, kind, mrp: mrp ?? null, about, rules: rules.map(({ source, s, ...r }) => r), universal: false, from: id });
-// Reads a file of parts into the shop. Rows of the price list that were left empty are passed over.
-function useImport() {
-  const { own, shop } = useSeller(), { put, catalogue } = useStore(), [report, setReport] = useState(null), [busy, setBusy] = useState(false);
-  const importFile = async (file) => {
-    if (!file || busy) return;
-    setBusy(true); setReport(null);
-    const out = { ok: 0, bad: [] };
-    try {
-      if (file.size > 3e6) throw Error('Choose a file under 3 MB.');
-      const text = await file.text(), vehicles = await loadVehicles();
-      const rows = /\.json$/i.test(file.name) ? JSON.parse(text) : parseCsv(text);
-      if (!Array.isArray(rows) || !rows.length) throw Error('The file has no product rows.');
-      for (const [i, r] of rows.entries()) { if (!r.cat && !r.price && !r.stock) continue; try { const p = fromRow(r, vehicles, catalogue.data || []); const old = own.find((x) => normPart(x.partNo) === normPart(p.partNo) && normPart(x.brand) === normPart(p.brand)); const { shop: _, ...prev } = old || {}, { price, stock } = p; await put('products', { photos: [], price: null, stock: null, ...prev, ...(old && p.from ? { from: p.from, ...(price && { price }), ...(stock != null && { stock }) } : p), id: old?.id || newId('sp'), sellerId: shop.sellerId, shopId: shop.id, at: old?.at || Date.now() }); out.ok++; } catch (e) { out.bad.push(`Row ${i + 2}: ${e.message}`); } }
-    } catch (e) { out.bad.push(e instanceof SyntaxError ? 'That is not a valid JSON file.' : e.message); }
-    setReport(out); setBusy(false);
-  };
-  const pick = (label, look = 'line sm') => <label className={`btn ${look}`} style={{ cursor: 'pointer' }}>{busy ? 'Reading the file' : label}<input type="file" accept=".csv,.json" className="sr" disabled={busy} onChange={(e) => { importFile(e.target.files[0]); e.target.value = ''; }} /></label>;
-  return { pick, note: report && <Note kind={report.bad.length ? 'warn' : 'ok'}>{!report.ok && !report.bad.length ? 'No row had a price or a stock count yet.' : `${plural(report.ok, 'product')} imported.`} {report.bad.slice(0, 8).map((b) => <div key={b}>{b}</div>)}{report.bad.length > 8 && <div>And {report.bad.length - 8} more rows.</div>}</Note> };
-}
 export function SellerProducts() {
-  const { own, shop } = useSeller(), { drop, toast, loadMine } = useStore(), { pick, note } = useImport();
+  const { own, shop } = useSeller(), { drop, toast, loadMine } = useStore(), { pick, note } = useImport(shop, own);
   const [ask, setAsk] = useState(null), [q, setQ] = useState('');
   useSeo('My products', '', { index: false });
   if (!shop) return <NeedShop />;
@@ -122,41 +90,12 @@ export function SellerProducts() {
 }
 const NeedShop = () => <Empty top title="Add your shop first" action="Add my shop" to="/seller/shops/new">Products belong to a shop, so customers know where to find them.</Empty>;
 
-// Every part number we hold, with this shop's own price and stock where it has one.
-function priceList(parts, own) {
-  const has = new Map(own.map((p) => [normPart(p.brand + p.partNo), p]));
-  download('sparefixer-price-list.csv', '\uFEFF' + toCsv(['partNo', 'brand', 'name', 'vehicles', 'price', 'stock'], parts.map((p) => { const mine = has.get(normPart(p.brand + p.partNo)); return { ...p, vehicles: [...new Set(p.rules.map((r) => r.k.split('|')[2]))].slice(0, 6).join(', '), price: mine?.price ?? '', stock: mine?.stock ?? '' }; })), 'text/csv');
-}
-
-// Pick parts from the catalogue and publish them one by one with a price and stock.
+// Pick parts from the catalogue and put them on sale with a price and stock.
 export function QuickAdd() {
-  const { shop, own } = useSeller(), { catalogue } = useStore(), { pick, note } = useImport(), [params] = useSearchParams(), [q, setQ] = useState(params.get('find') || ''), [cat, setCat] = useState(''), [n, setN] = useState(12);
+  const { shop, own } = useSeller(), [params] = useSearchParams();
   useSeo('Add parts', '', { index: false });
-  const has = new Set(own.map((p) => normPart(p.brand + p.partNo)));
   if (!shop) return <NeedShop />;
-  const words = q.split(/\s+/).map((w) => searchable(w).replace(/s$/, '')).filter(Boolean);
-  const list = (catalogue.data || []).filter((p) => (!cat || p.cat === cat) && (!words.length || words.every((w) => searchable(`${p.name} ${p.brand} ${p.partNo} ${p.rules.map((r) => r.k).join(' ')}`).includes(w) )));
-  const cats = CATEGORIES.filter((c) => (catalogue.data || []).some((p) => p.cat === c.id));
-  return <div className="stack"><div className="between"><div><h1>Add parts</h1><p className="soft">Set your price and stock, then publish. The part appears at {shop.name} straight away, and customers can buy it once it has both.</p></div><Link className="btn line" to={`/shops/${shop.slug}`}>See my shop page</Link></div>
-    {!LIVE && <div className="sheet stack-s"><h2 className="h3">Many parts? Fill in one list</h2><p className="soft measure">Download the price list, open it in Excel and type your price and stock next to the parts you have. Save it as CSV and upload it here. Empty rows are skipped.</p><div className="row"><button className="btn line sm" disabled={catalogue.loading} onClick={() => priceList(catalogue.data || [], own)}>Download price list</button>{pick('Upload filled list', 'sm')}</div>{note}</div>}
-    <input className="input" type="search" value={q} onChange={(e) => { setQ(e.target.value); setN(12); }} placeholder="Swift brake pad, or a part number" aria-label="Search the catalogue" />
-    <div className="chips slide" role="group" aria-label="Category"><button className="chip" aria-pressed={!cat} onClick={() => setCat('')}>All</button>{cats.map((c) => <button key={c.id} className="chip" aria-pressed={cat === c.id} onClick={() => { setCat(c.id); setN(12); }}>{c.name}</button>)}</div>
-    {catalogue.loading ? <Loading /> : <div className="sheet rows" style={{ paddingBlock: 4 }}>{list.slice(0, n).map((p) => <QuickRow key={p.id} p={p} added={has.has(normPart(p.brand + p.partNo))} />)}{!list.length && <p className="soft" style={{ paddingBlock: 20 }}>No part number matches. Add it with the button below.</p>}</div>}
-    <div className="between">{list.length > n ? <button className="btn line" onClick={() => setN(n + 24)}>Show more</button> : <span />}<Link className="link" to="/seller/products/new">My part is not in this list</Link></div></div>;
-}
-function QuickRow({ p, added }) {
-  const { shop } = useSeller(), { put, toast } = useStore(), [price, setPrice] = useState(''), [stock, setStock] = useState(''), [bad, setBad] = useState('');
-  const models = [...new Set(p.rules.map((r) => r.k.split('|')[2]))];
-  const add = async (e) => {
-    e.preventDefault();
-    if (!(+price > 0 && +price < 1e7)) return setBad('Enter a price above zero');
-    if (stock !== '' && !(Number.isInteger(+stock) && +stock >= 0 && +stock < 1e6)) return setBad('Stock must be a whole number');
-    setBad('');
-    try { await put('products', { ...fromCatalogue(p), id: newId('sp'), price: +price, stock: stock === '' ? null : +stock, photos: [], sellerId: shop.sellerId, shopId: shop.id, at: Date.now() }); } catch (err) { return setBad(err.message); }
-    toast(stock === '' ? `${p.name} is on your shop page. Add a stock count so customers can buy it.` : `${p.name} is on sale at your shop`, { label: 'See my shop', to: `/shops/${shop.slug}` });
-  };
-  return <form className="quick" onSubmit={add} noValidate><span className="tile-pic"><ProductPhoto product={p} /></span><div><b>{p.name}</b><p className="small soft">{p.brand} <span className="code">{p.partNo}</span></p><p className="small faint">For {models.slice(0, 3).join(', ')}{models.length > 3 && ` and ${models.length - 3} more`}</p>{bad && <p className="err" role="alert">{bad}</p>}</div>
-    {added ? <span className="tag ok">On your page</span> : <div className="row-s"><input className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Price ₹" aria-label={`Your price for ${p.partNo}`} /><input className="input" inputMode="numeric" value={stock} onChange={(e) => setStock(e.target.value)} placeholder="Stock" aria-label={`Your stock of ${p.partNo}`} /><button className="btn sm" style={{ minHeight: 44 }}>Publish</button></div>}</form>;
+  return <div className="stack"><div className="between"><div><h1>Add parts</h1><p className="soft">Set your price and stock, then publish. The part appears at {shop.name} straight away, and customers can buy it once it has both.</p></div><Link className="btn line" to={`/shops/${shop.slug}`}>See my shop page</Link></div><StockList key={shop.id} shop={shop} own={own} find={params.get('find') || ''} /></div>;
 }
 
 export function SellerProductForm() {
@@ -218,6 +157,7 @@ function OrderList({ orders }) {
   return <div className="rows">{orders.map((o) => <div key={o.id} className="stack-s" style={{ paddingBlock: 16 }}><OrderWork o={o} shops={[shop.id]} /></div>)}</div>;
 }
 export function SellerOrders() { const { orders } = useSeller(), { online } = useStore(); useSeo('Seller orders', '', { index: false }); return <div className="stack"><div><h1>Orders</h1><p className="soft">{online ? 'Orders with parts of the selected shop. New ones show up here within a minute.' : 'Demo orders placed in this browser for the selected shop.'}</p></div>{orders.length ? <div className="sheet" style={{ paddingBlock: 4 }}><OrderList orders={orders} /></div> : <Empty title="No orders yet">When a customer orders one of your parts, it will appear here.</Empty>}</div>; }
+export function SellerPayments() { const { orders, shop } = useSeller(); useSeo('Seller payments', '', { index: false }); return shop ? <div className="stack"><div><h1>Payments</h1><p className="soft">What customers paid for parts of {shop.name}, and what is still to be collected.</p></div><Payments orders={orders} shop={shop.id} /></div> : <NeedShop />; }
 export function SellerReviews() { const { shop } = useSeller(), { reviews, productById } = useStore(); useSeo('Customer reviews', '', { index: false }); const list = reviews.filter((r) => r.shopId === shop?.id); return <div className="stack"><h1>Customer reviews</h1>{list.length ? <div className="sheet rows">{list.map((r) => <div key={r.id} style={{ paddingBlock: 12 }}><div className="row"><Stars value={r.stars} /><b>{r.name}</b><span className="small faint">{dateText(r.at)}, {productById.get(r.productId)?.name}</span></div><p>{r.text}</p></div>)}</div> : <Empty title="Not yet rated">Customers can review a part after you mark their order delivered.</Empty>}</div>; }
 export function Analytics() {
   const { shop, own, orders, account } = useSeller();

@@ -148,4 +148,5 @@ export const need = (what) => (v) => (!String(v ?? '').trim() ? `Enter ${what}` 
 export const isEmail = (v) => (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || '').trim()) ? '' : 'Enter an email address like name@example.com');
 export const isPhone = (v) => (/^(\+?91[\s-]?|0)?[6-9]\d{9}$/.test(String(v || '').replace(/[\s-]/g, '')) ? '' : 'Enter a 10-digit Indian mobile number');
 export const isPin = (v) => (/^[1-9]\d{5}$/.test(String(v || '').trim()) ? '' : 'Enter a 6-digit PIN code');
+export const gstOk = (v) => (v && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(v.trim().toUpperCase()) ? 'A GST number has 15 characters, like 33ABCDE1234F1Z5' : '');
 export const priceOk = (v) => (v === '' || v == null || (Number(v) > 0 && Number(v) < 1e7) ? '' : 'Enter a price above zero, or leave it empty');

@@ -6,7 +6,7 @@ import { MARK, WORD } from '../data/logo.js';
 import { vehicleName } from '../services/fitment.js';
 import { pageArrived, startGlide } from '../services/glide.js';
 import { startLean } from '../services/lean.js';
-import { AskStock, Sellers } from './BuyButtons.jsx';
+import { AskStock } from './BuyButtons.jsx';
 import { Dialog, Loading, Plate } from './ui.jsx';
 import Search from './Search.jsx';
 import VehiclePicker from './VehiclePicker.jsx';
@@ -131,7 +131,6 @@ export default function Layout() {
       {s.ready && account && !dialog && !/^\/(sell|checkout|payment|order\/)/.test(pathname) && missing(account).length > 0 && <ProfileDialog key={account.id} />}
       {dialog?.name === 'vehicle' && <VehicleDialog />}
       {dialog?.name === 'login' && <LoginDialog reason={dialog.reason} step={dialog.step} start={dialog.who} forgot={dialog.forgot} onClose={() => { setDialog(null); dialog.onCancel?.(); }} onDone={(a) => { setDialog(dialog.then || null); if (dialog.next) nav(dialog.next); else if (!dialog.reason && a.role !== 'customer') nav(a.role === 'admin' ? '/admin' : '/seller'); }} />}
-      {dialog?.name === 'sellers' && <Sellers {...dialog} onClose={() => setDialog(null)} />}
       {!LIVE && dialog?.name === 'ask' && <AskStock product={dialog.product} vehicle={dialog.vehicle} about={dialog.about} onClose={() => setDialog(null)} />}
       {LIVE && dialog?.name === 'ask' && <Suspense fallback={null}><Ask product={dialog.product} shop={dialog.shop} vehicle={dialog.vehicle} about={dialog.about === 'quote' || dialog.about === 'price' ? 'quote' : 'stock'} onClose={() => setDialog(null)} /></Suspense>}
       {LIVE && dialog?.name === 'book' && <Suspense fallback={null}><Book shop={dialog.shop} onClose={() => setDialog(null)} /></Suspense>}
@@ -157,7 +156,7 @@ function VehicleDialog() {
 }
 
 function Footer() {
-  const { setDialog, account, online } = useStore();
+  const { account, online } = useStore();
   const col = (title, links) => <div><h2>{title}</h2><ul>{links.map(([to, label]) => <li key={to}><Link to={to}>{label}</Link></li>)}</ul></div>;
   return (
     <footer className="foot"><div className="wrap">

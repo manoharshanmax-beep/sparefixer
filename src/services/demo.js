@@ -7,12 +7,14 @@ let busy = Promise.resolve(); // one thing at a time, so pressing twice still ma
 async function run(now, method, path, body) {
   // Right after loading a page the shops and parts are still on their way. Without them a part would look as if nobody sold it.
   while (!now()?.ready || now().catalogue.loading) await new Promise((r) => setTimeout(r, 40));
-  const s = now();
-  return desk({
+  return desk(demoDesk(now()), method, path, body);
+}
+export function demoDesk(s) {
+  return {
     account: s.account, data: s.data, settings: s.settings, productById: s.productById, shopById: s.shopById, reviews: s.reviews, test: true, newId, notify: s.notify, put: s.put,
     orders: () => local.all('orders'), checkout: (id) => sessions().find((c) => c.id === id), keep(c) { save('checkouts', [c, ...sessions().filter((x) => x.id !== c.id)].slice(0, 10)); return c; },
     stock: (lines, sign) => Promise.all([...new Set(lines.map((l) => l.productId))].map((id) => { const { shop, ...p } = s.productById.get(id) || {}, n = lines.reduce((sum, l) => sum + (l.productId === id ? l.qty : 0), 0); return p.stock != null && p.sellerId && s.put('products', { ...p, stock: p.stock + sign * n }); })),
     bought: (_id, gone) => s.update((d) => ({ cart: d.cart.filter((x) => !gone(x)) })),
-  }, method, path, body);
+  };
 }
 export const answer = (...ask) => (busy = busy.catch(() => {}).then(() => run(...ask)));

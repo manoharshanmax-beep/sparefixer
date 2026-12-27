@@ -4,13 +4,13 @@
 //   test          orders are only tried out, nothing is delivered
 //   orders()      this customer's orders            checkout(id), keep(c)     the open checkouts
 //   put, stock(lines, sign), notify, bought(lines)  what an order changes
-import { cancelReason } from '../data/delivery.js';
+import { cancelReason, RETURN_REASONS } from '../data/delivery.js';
 import { isName } from './account.js';
 import { plain, vehicleName, withId } from './fitment.js';
-import { canStillCancel, cancelled, moved, orderJson, quote, stateOf, STATUSES, UNPAID } from './orders.js';
+import { canStillCancel, cancelled, moved, nextStep, orderJson, quote, READY, RETURN_STEPS, returnedOf, returnUntil, stateOf, UNPAID } from './orders.js';
 
 export const no = (message, status = 409, code = '') => { throw Object.assign(Error(message), { status, code }); };
-const GROUP = { pending: ['payment_pending', 'placed'], confirmed: ['accepted'], processing: ['processing', 'packed'], shipped: ['shipped'], out_for_delivery: ['out_for_delivery'], delivered: ['delivered'], cancelled: ['cancelled'] };
+const GROUP = { pending: ['payment_pending', 'placed'], confirmed: ['accepted'], processing: ['processing', 'packed'], shipped: ['shipped'], out_for_delivery: ['out_for_delivery', 'ready_for_pickup'], delivered: ['delivered'], cancelled: ['cancelled'] };
 const tidy = (items) => (Array.isArray(items) ? items : []).slice(0, 50).map((i) => ({ offerId: String(i?.offerId), qty: Math.min(99, Math.max(1, Math.round(+i?.qty) || 1)), vehicle: plain(i?.vehicle) || null }));
 // Only these can be changed from outside.
 const wish = ({ items, addressId, methods, note }) => ({ ...(items && { items: tidy(items) }), ...(addressId !== undefined && { addressId: addressId && String(addressId) }), ...(methods && { methods: Object.fromEntries(Object.entries(methods).filter(([, m]) => m === 'pickup' || m === 'delivery')) }), ...(note !== undefined && { note: String(note).slice(0, 500) }) });
@@ -27,7 +27,7 @@ function place(s, c, { payment, checked, total }) {
   if (q.lines.some((l) => l.fit === 'check') && !checked) no('Match the part number with your old part first, then tick the box', 409, 'unchecked');
   const at = Date.now(), id = 'SF' + at.toString(36).toUpperCase() + String(crypto.getRandomValues(new Uint16Array(1))[0] % 1000).padStart(3, '0'), product = (l) => s.productById.get(l.offerId);
   const lines = q.lines.map((l) => ({ productId: l.offerId, name: l.name, brand: l.brand, partNo: l.partNo, qty: l.qty, price: l.price, fit: l.fit, sellerId: product(l).sellerId || null, shopId: product(l).shopId || null, shop: l.shop, method: q.shops.find((x) => x.id === l.shopId).method, vehicle: l.vehicle ? vehicleName(l.vehicle) : 'Universal', car: l.vehicle })), status = online ? UNPAID : 'Placed';
-  const order = { id, accountId: s.account.id, customer: isName(s.account.name) ? address.name : s.account.name, address: s.checkAddress ? s.checkAddress(address) : address, payment: online ? 'online' : 'cod', fee: q.shippingNote ? null : q.shipping, note: c.note, ...(s.account.guess && { unproven: true }), at, status, log: [{ status, at }], demo: !!s.test, total: q.total, expected: Object.fromEntries(q.shops.filter((x) => x.expected).map((x) => [x.id, x.expected])), checkout: c.id, source: c.source, lines };
+  const order = { id, accountId: s.account.id, customer: isName(s.account.name) ? address.name : s.account.name, address: s.checkAddress ? s.checkAddress(address) : address, payment: online ? 'online' : 'cod', fee: q.shippingNote ? null : q.shipping, note: c.note, ...(s.account.guess && { unproven: true }), ...(+s.settings.returnDays > 0 && { returnDays: +s.settings.returnDays }), at, status, log: [{ status, at }], demo: !!s.test, total: q.total, expected: Object.fromEntries(q.shops.filter((x) => x.expected).map((x) => [x.id, x.expected])), checkout: c.id, source: c.source, lines };
   const work = [s.put('orders', order), s.stock(lines, -1), s.keep({ ...c, payment: order.payment, order: { id, status: online ? 'payment_pending' : 'placed' } })];
   if (!online) work.push(...tellPlaced(s, order));
   return { order, done: Promise.all(work) };
@@ -47,11 +47,35 @@ export function cancelParts(s, o, shops, reason, by) {
   return { order, done: Promise.all(work) };
 }
 // A shop or the admin moves its part one step on, never back and never past a step.
-export function moveParts(s, o, shops, status, day) {
-  const from = stateOf(o, shops[0]);
-  if (shops.some((id) => stateOf(o, id) !== from) || STATUSES.indexOf(status) !== STATUSES.indexOf(from) + 1 || from === UNPAID) no(`This order is ${from.toLowerCase()} by now. Load the page again.`);
-  const order = { ...moved(o, status, shops), ...(/^\d{4}-\d\d-\d\d$/.test(day) && { expected: { ...o.expected, ...Object.fromEntries(shops.map((id) => [id, day])) } }) };
-  return { order, done: Promise.all([s.put('orders', order), s.notify(o.accountId, `${word(s)} ${o.id} is now ${status.toLowerCase()}`, `/account/orders/${o.id}`)]) };
+export function moveParts(s, o, shops, status, { day, courier, trackingNo, trackingUrl } = {}) {
+  const from = stateOf(o, shops[0]), cut = (v, n) => String(v || '').trim().slice(0, n), url = cut(trackingUrl, 400);
+  if (from === UNPAID || shops.some((id) => nextStep(o, id) !== status)) no(`This order is ${from.toLowerCase()} by now. Load the page again.`);
+  if (url && !/^https?:\/\/[^\s"'<>]+$/.test(url)) no('The tracking link has to start with https://', 422);
+  const sent = status === 'Shipped' && cut(courier, 60) && { courier: cut(courier, 60), no: cut(trackingNo, 60), url }, order = { ...moved(o, status, shops), ...(sent && { sent: { ...o.sent, ...Object.fromEntries(shops.map((id) => [id, sent])) } }), ...(/^\d{4}-\d\d-\d\d$/.test(day) && { expected: { ...o.expected, ...Object.fromEntries(shops.map((id) => [id, day])) } }) };
+  return { order, done: Promise.all([s.put('orders', order), s.notify(o.accountId, `${word(s)} ${o.id} is now ${status.toLowerCase()}${sent ? `, sent with ${sent.courier}${sent.no && `, number ${sent.no}`}` : status === READY ? `. Pick it up at ${o.lines.find((l) => l.shopId === shops[0])?.shop}` : ''}`, `/account/orders/${o.id}`)]) };
+}
+// ---- Returns ----
+function askReturn(s, o, i, body) {
+  const l = o.lines[i], left = l.qty - returnedOf(o, i), qty = Math.round(+body.qty) || 1, details = String(body.details || '').trim().slice(0, 1000);
+  if (!returnUntil(o, l.shopId)) no(o.returnDays ? `The ${o.returnDays} days to return this part are over, or it is not delivered yet` : 'Call the shop about a return. Its number is in your order.');
+  if (!l.price || qty < 1 || qty > left) no('A return for this part is already open', 409);
+  if (!RETURN_REASONS.includes(body.reason)) no('Choose a reason', 422);
+  if (!details && body.reason !== RETURN_REASONS.at(-1)) no('Tell the shop what is wrong', 422);
+  const r = { id: `${o.id}-B${(o.returns?.length || 0) + 1}`, line: i, shopId: l.shopId, name: l.name, partNo: l.partNo, amount: l.price * qty, qty, reason: body.reason, details, want: body.want === 'replacement' ? 'replacement' : 'refund', status: 'requested', note: '', at: Date.now() }, order = { ...o, returns: [...(o.returns || []), r] };
+  return { order, done: Promise.all([s.put('orders', order), ...(l.sellerId ? [s.notify(l.sellerId, `${o.customer} wants to return ${l.name} from order ${o.id}: ${r.reason}`, '/seller/orders')] : [])]) };
+}
+// The shop's or the admin's answer to a return. Money paid online goes back through Razorpay after the part has arrived. Cash is paid back by hand, and `reference` says how.
+export function moveReturn(s, o, id, { status, note, reference, again }) {
+  const r = o.returns?.find((x) => x.id === id) || no('We could not find that return', 404), l = o.lines[r.line], text = String(note || '').trim().slice(0, 400), how = String(reference || '').trim().slice(0, 120), amount = l.price * r.qty, online = !!o.paid && (status === 'refunded' || (status === 'received' && r.want === 'refund'));
+  if (!RETURN_STEPS[r.status]?.includes(status) || r.refund) no('This return has moved on by now. Load the page again.');
+  if (status === 'rejected' && !text) no('Tell the customer why', 422);
+  if (status === 'refunded' && !o.paid && !how) no('Write how you paid it back, for example the UPI reference', 422);
+  const refund = online ? { status: 'pending', payment: o.paid } : status === 'refunded' ? { status: 'processed', reference: how } : null;
+  if (status === 'replaced' && !(s.productById.get(l.productId)?.stock >= r.qty)) no('There is none left in stock to send. Pay the money back instead.');
+  const paid = refund && { id: `${o.id}-R${(o.refunds?.length || 0) + 1}`, amount, at: Date.now(), why: `Returned: ${l.name}`, ...refund }, next = { ...r, status: online ? 'received' : status, ...(text && { note: text }), ...(paid && { refund: paid.id }) };
+  const order = { ...o, returns: o.returns.map((x) => (x.id === id ? next : x)), ...(paid && { refunds: [...(o.refunds || []), paid] }) };
+  const say = { approved: `Your return of ${l.name} was accepted${text && `: ${text}`}`, rejected: `Your return of ${l.name} was refused: ${text}`, received: `The shop has ${l.name} back${online ? `. ₹${amount} is on its way to you` : ''}`, refunded: online ? `₹${amount} for ${l.name} is on its way back to you` : `₹${amount} for ${l.name} was paid back: ${how}`, replaced: `Your replacement for ${l.name} is on its way${text && `: ${text}`}` }[status];
+  return { order, done: Promise.all([s.put('orders', order), ...(status === 'received' && again ? [s.stock([{ ...l, qty: r.qty }], 1)] : status === 'replaced' ? [s.stock([{ ...l, qty: r.qty }], -1)] : []), s.notify(o.accountId, say, `/orders/${o.id}/refund`)]) };
 }
 
 export async function desk(s, method, path, body = {}) {
@@ -72,7 +96,7 @@ export async function desk(s, method, path, body = {}) {
   }
   if (what === 'orders') {
     const mine = (await s.orders()).filter((o) => o.accountId === s.account.id);
-    if (!id) { const show = url.searchParams.get('show'), size = Math.min(100, +url.searchParams.get('size') || 20), all = mine.sort((a, b) => b.at - a.at).map((o) => orderJson(o, s)).filter((o) => !show || GROUP[show]?.includes(o.status)); return { total: all.length, items: all.slice(0, size) }; }
+    if (!id) { const show = url.searchParams.get('show'), size = Math.min(100, +url.searchParams.get('size') || 20), all = mine.sort((a, b) => b.at - a.at).map((o) => orderJson(o, s)).filter((o) => !show || (show === 'returned' ? o.returns.length > 0 : show === 'refunded' ? o.refunds.some((r) => r.status === 'processed') : GROUP[show]?.includes(o.status))); return { total: all.length, items: all.slice(0, size) }; }
     const o = mine.find((x) => x.id === id) || no('We could not find that order', 404);
     if (step === 'payment') return { id, status: o.status === 'Cancelled' ? 'cancelled' : 'cash', reason: '', total: o.total, until: null };
     if (step === 'cancel') {
@@ -82,6 +106,14 @@ export async function desk(s, method, path, body = {}) {
       return orderJson(order, s);
     }
     if (method === 'GET' && !step) return orderJson(o, s);
+  }
+  if (what === 'returns' && method === 'POST') {
+    const [order, i] = String(id ? id.split('-')[0] : body.itemId).split(':'), o = (await s.orders()).find((x) => x.id === order && x.accountId === s.account.id), r = id && o?.returns?.find((x) => x.id === id);
+    if (!o || (id ? !r : !o.lines[+i])) no('We could not find that part in your orders', 404);
+    if (id && (step !== 'cancel' || !['requested', 'approved'].includes(r.status))) no('This return can no longer be stopped');
+    const { order: next, done } = id ? { order: { ...o, returns: o.returns.map((x) => (x === r ? { ...r, status: 'cancelled' } : x)) } } : askReturn(s, o, +i, body);
+    if (id) { await s.put('orders', next); const l = o.lines[r.line]; if (l.sellerId) await s.notify(l.sellerId, `${o.customer} keeps ${l.name} from order ${o.id} after all`, '/seller/orders'); } else await done;
+    return orderJson(next, s);
   }
   if (what === 'reviews' && method === 'POST') {
     const [order, i] = String(body.itemId).split(':'), o = (await s.orders()).find((x) => x.id === order && x.accountId === s.account.id), l = o?.lines[+i], stars = Math.round(+body.stars);

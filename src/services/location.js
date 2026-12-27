@@ -3,7 +3,7 @@ import { fetchData } from './catalogue.js';
 import { searchable } from './text.js';
 import { inIndia, readFound, readPlace, savedTowns, uniquePlaces } from './address.js';
 
-export const metres = OSM.meters; // Haversine straight-line distance
+export const metres = (a, b) => (a && b ? OSM.meters(a, b) : Infinity); // Haversine straight-line distance. A seller without a place on the map is never “near”
 export const distanceText = (m) => (m < 950 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 9950 ? 1 : 0)} km`);
 
 const GPS_ERRORS = {

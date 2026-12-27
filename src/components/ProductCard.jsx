@@ -4,7 +4,6 @@ import { useStore } from '../context/Store.jsx';
 import { inr, productPath } from '../services/catalogue.js';
 import { canBuy, fitFor, priceFor, stockText, vehicleName } from '../services/fitment.js';
 import BuyButtons, { insteadOf } from './BuyButtons.jsx';
-import { plural } from '../services/text.js';
 import { ProductPhoto } from './ui.jsx';
 
 // `model` is the model whose page the card is on, so it is the one named first.
@@ -37,7 +36,7 @@ export function Price({ product, vehicle, big }) {
   if (p.state === 'unavailable') return <div className={cls}><small>No shop price yet</small></div>;
   return (
     <div className={cls}><b>{inr(p.amount)}</b><br />
-      <small>{p.state === 'mrp' ? 'Printed MRP, not a selling price' : p.mrp ? <><s>{inr(p.mrp)}</s> MRP</> : 'Seller price'}</small>
+      <small>{p.state === 'mrp' ? 'Printed MRP, not a selling price' : p.mrp ? <><s>{inr(p.mrp)}</s> MRP{!big && p.mrp > p.amount && <b className="cut">{Math.round((1 - p.amount / p.mrp) * 100)}% off</b>}</> : 'Seller price'}</small>
     </div>
   );
 }
@@ -48,6 +47,8 @@ export function useCompare() {
 }
 
 // How long delivery takes: what the shop says, or else what the admin set for the whole site. Nothing is guessed.
+// The day a delivery ordered now is expected.
+export const byDate = (days) => new Date(Date.now() + days * 864e5).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
 export const daysFor = (shop, settings) => shop?.deliveryDays ?? (+settings.deliveryDays || null);
 export default function ProductCard({ product: p, model }) {
   const s = useStore(), { vehicle, data, toggle, toast, bestOffer } = s, offer = bestOffer?.(p), at = offer?.shop, days = offer && canBuy(offer) && at?.delivers !== false && daysFor(at, s.settings);
@@ -65,7 +66,7 @@ export default function ProductCard({ product: p, model }) {
       <Fit product={p} vehicle={vehicle} model={model} />
       <div className="buy"><Price product={p} vehicle={vehicle} /></div>
       {!p.shop && offer && <p className="small soft">{price.state !== 'locked' && price.state !== 'unlisted' && `${inr(offer.price)} `}at {offer.shop.name}, {offer.shop.city}</p>}
-      {p.shop && <p className="small soft">{stockText(p)} at {p.shop.name}, {p.shop.city}</p>}{days > 0 && <p className="small soft">Delivery in about {plural(days, 'day')}</p>}
+      {p.shop && <p className="small soft">{stockText(p)} at {p.shop.name}, {p.shop.city}</p>}{days > 0 && <p className="small soft">Delivery by {byDate(days)}</p>}
       {!offer && !['unavailable', 'unlisted'].includes(price.state) && <p className="small soft">No shop sells it yet</p>}
       {other && <Link className="link small" to={productPath(other)}>In stock instead: {other.brand}{vehicle && `, ${inr(other.price)}`}</Link>}
       <div className="card-buy"><BuyButtons product={p} /></div>

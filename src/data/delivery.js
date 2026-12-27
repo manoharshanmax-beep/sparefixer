@@ -17,6 +17,7 @@ export const cannotReach = (a, name = AREA) => (a.kind === 'roadside' ? `We do n
 export const KINDS = { home: 'Home', work: 'Work', other: 'Other' };
 export const HANDOVER = { here: 'Bring it to the pinned location', call: 'Call me on arrival', pin: 'Meet me at the pinned location', mechanic: 'Deliver to my mechanic', workshop: 'Deliver to a nearby workshop' };
 export const REASONS = ['Ordered by mistake', 'Selected the wrong spare part', 'Selected the wrong vehicle', 'Product is incompatible with my vehicle', 'Incorrect delivery address', 'Delivery is taking too long', 'Found a better price elsewhere', 'Product is no longer required', 'Purchased from a nearby shop', 'My vehicle has already been repaired', 'Payment-related issue', 'Seller requested cancellation', 'Delivery charges are too high', 'Other reason'];
+export const RETURN_REASONS = ['It is damaged or broken', 'It does not fit my vehicle', 'The wrong part was sent', 'It does not work', 'I do not need it any more'];
 // The text counts only for “Other reason”, where it is needed. Answers { reason } to save, or { error }.
 export function cancelReason(reason, text = '') {
   if (!REASONS.includes(reason)) return { error: 'Choose a reason' };

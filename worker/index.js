@@ -2,7 +2,7 @@
 // Cloudflare runs it for /api/... and keeps its data in one small SQLite database (a Durable Object).
 import { DurableObject } from 'cloudflare:workers';
 import { checkPassword, clean, cleanAccount, cleanAge, cleanMine, isId, mobile, Refused, visible } from './rules.js';
-import { deskFor, forShop, orders } from './orders.js';
+import { bill, deskFor, forShop, orders } from './orders.js';
 import { look, payMode, signed, sweep } from './pay.js';
 import { canBuy } from '../src/services/fitment.js';
 import { UNPAID } from '../src/services/orders.js';
@@ -102,6 +102,7 @@ export class SiteData extends DurableObject {
     if (go === 'GET photos') return this.photo(a1);
     const me = await this.who(request), ip = request.headers.get('cf-connecting-ip') || 'local';
     if (go === 'GET data') return this.data(me);
+    if (go === 'GET bill') return new Response(bill(this, me, a1 || ''), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
     // Razorpay's messages only say where to look. The answer is always asked from Razorpay itself.
     if (go === 'POST razorpay') {
       const text = await request.text(), secret = this.env.RAZORPAY_WEBHOOK_SECRET;
@@ -143,6 +144,7 @@ export class SiteData extends DurableObject {
       if (me.role === 'customer') { const old = this.read('profiles', me.id); this.write('profiles', { id: me.id, age: body.age === undefined ? old?.age ?? null : cleanAge(body.age), profiled: body.profiled === true || !!old?.profiled }); }
       return reply({});
     }
+    if (go === 'POST records' && a1 === 'products') return this.saveMany(body, me);
     if (area === 'records') return request.method === 'PUT' ? this.save(a1, a2, body, me) : request.method === 'DELETE' ? this.remove(a1, a2, me) : reply({ error: 'Not found' }, 404);
     if (area === 'accounts') { admin(); return this.accounts(request.method, a1, body, me); }
     return reply({ error: 'Not found' }, 404);
@@ -272,6 +274,18 @@ export class SiteData extends DurableObject {
 
   // ---- Shops, products, the admin's edits and settings ----
   save(store, id, body, me) {
+    const { item, old } = this.keep(store, id, body, me), name = item.name || item.vehicle?.m || item.fields?.name || id;
+    this.note(me.name, store === 'settings' ? 'changed the website settings' : item.place ? `removed the map listing ${name}` : store === 'overrides' ? `edited the catalogue: ${name}` : `${old ? (item.hidden !== !!old.hidden ? (item.hidden ? 'hid' : 'showed') : 'edited') : 'added'} the ${store === 'shops' ? 'shop' : 'part'} ${name}`);
+    return reply({ item });
+  }
+  // A whole price list at once. A part that cannot be saved is named and does not stop the others.
+  saveMany({ items }, me) {
+    const saved = [], bad = [];
+    for (const x of (Array.isArray(items) ? items : []).slice(0, 300)) try { saved.push(this.keep('products', String(x?.id || ''), x || {}, me).item); } catch (e) { if (!(e instanceof Refused)) throw e; bad.push({ id: x?.id, error: e.message }); }
+    if (saved.length) this.note(me.name, `saved prices and stock of ${saved.length} part${saved.length > 1 ? 's' : ''}`);
+    return reply({ saved, bad });
+  }
+  keep(store, id, body, me) {
     if (store === 'reports') throw new Refused('Nothing is saved there', 404);
     const old = this.read(store, id), item = clean(store, id, body, me, old, store === 'products' && this.read('shops', body.shopId));
     if (store === 'shops' && !this.one('SELECT id FROM accounts WHERE id = ?', item.sellerId)) item.sellerId = me.id;
@@ -280,9 +294,7 @@ export class SiteData extends DurableObject {
     if (store === 'products') this.restock(old, item); else this.write(store, item);
     if (old) this.tidy(old);
     if (store === 'shops' && old && old.sellerId !== item.sellerId) for (const p of this.list('products')) if (p.shopId === id) this.write('products', { ...p, sellerId: item.sellerId });
-    const name = item.name || item.vehicle?.m || item.fields?.name || id;
-    this.note(me.name, store === 'settings' ? 'changed the website settings' : item.place ? `removed the map listing ${name}` : store === 'overrides' ? `edited the catalogue: ${name}` : `${old ? (item.hidden !== !!old.hidden ? (item.hidden ? 'hid' : 'showed') : 'edited') : 'added'} the ${store === 'shops' ? 'shop' : 'part'} ${name}`);
-    return reply({ item });
+    return { item, old };
   }
   remove(store, id, me) {
     const old = this.read(store, id);

@@ -1,7 +1,7 @@
 // Orders on the site's own server: the shared desk (src/services/desk.js) working on this database, plus what only a server can do.
 import { subOf } from '../src/data/categories.js';
-import { cancelParts, desk, moveParts, no, tellPlaced } from '../src/services/desk.js';
-import { linesOf, orderJson, orderShops, stateOf, sumOf, UNPAID } from '../src/services/orders.js';
+import { cancelParts, desk, moveParts, moveReturn, no, tellPlaced } from '../src/services/desk.js';
+import { linesOf, orderJson, orderShops, returnState, stateOf, sumOf, UNPAID } from '../src/services/orders.js';
 import { hold, look, payBack, payMethods, payMode, signed, startPay } from './pay.js';
 import { cleanAddress } from './rules.js';
 
@@ -31,6 +31,8 @@ export async function orders(site, me, method, path, body, ip) {
   }
   if (me && what === 'orders' && id) {
     if (step === 'move') return move(site, me, id, body);
+    if (step === 'return') return backTo(site, me, id, body);
+    if (step === 'repaid') return repaid(site, me, id, body);
     const o = ORDER(site, me, id);
     if (step === 'pay') return startPay(site, id);
     if (step === 'paid') {
@@ -55,30 +57,48 @@ export async function orders(site, me, method, path, body, ip) {
   return desk(here(), method, path, body);
 }
 // A shop moves its own part of an order, the admin any part.
-async function move(site, me, id, { status, shop, reason, day }) {
+async function move(site, me, id, { status, shop, reason, ...how }) {
   const o = site.read('orders', id) || no('We could not find that order', 404), shops = shop ? [String(shop)] : orderShops(o);
   if (shops.some((x) => !orderShops(o).includes(x)) || (me.role !== 'admin' && shops.some((x) => linesOf(o, x).some((l) => l.sellerId !== me.id)))) no('This order belongs to another shop', 403);
   const s = deskFor(site, me), who = me.role === 'admin' ? 'Sparefixer' : site.read('shops', shops[0])?.name || 'The shop';
-  if (status === 'Cancelled') { await cancelParts(s, o, shops, String(reason || '').trim().slice(0, 300) || `${who} cannot supply it`, me.id).done; await payBack(site, id); } else await moveParts(s, o, shops, status, day).done;
+  if (status === 'Cancelled') { await cancelParts(s, o, shops, String(reason || '').trim().slice(0, 300) || `${who} cannot supply it`, me.id).done; await payBack(site, id); } else await moveParts(s, o, shops, status, how).done;
   site.note(me.name, `marked order ${id} ${status.toLowerCase()}`);
   return { order: forShop(site.read('orders', id), me) };
+}
+// The answer to a return, by the shop that sold the part or the admin.
+async function backTo(site, me, id, body) {
+  const o = site.read('orders', id) || no('We could not find that order', 404), r = o.returns?.find((x) => x.id === body.id) || no('We could not find that return', 404);
+  if (me.role !== 'admin' && o.lines[r.line].sellerId !== me.id) no('This order belongs to another shop', 403);
+  await moveReturn(deskFor(site, me), o, r.id, body).done; await payBack(site, id);
+  site.note(me.name, `marked return ${r.id} ${String(body.status)}`);
+  return { order: forShop(site.read('orders', id), me) };
+}
+// A refund that Razorpay refused, and that the admin paid back in another way.
+function repaid(site, me, id, { refund, reference }) {
+  const o = site.read('orders', id), how = String(reference || '').trim().slice(0, 120);
+  if (me.role !== 'admin') no('Only the admin can do this', 403);
+  if (o?.refunds?.find((r) => r.id === refund)?.status !== 'failed') no('This refund has moved on by now. Load the page again.');
+  if (!how) no('Write how you paid it back, for example the UPI reference', 422);
+  const next = { ...o, refunds: o.refunds.map((r) => (r.id === refund ? { ...r, status: 'processed', reference: how } : r)) };
+  site.write('orders', next); site.tell(o.accountId, `₹${o.refunds.find((r) => r.id === refund).amount} for order ${id} was paid back: ${how}`, `/orders/${id}/refund`); site.note(me.name, `paid back refund ${refund} by hand`);
+  return { order: next };
 }
 // What a shop sees of an order: its own parts. The admin sees everything.
 export function forShop(o, me) {
   if (me.role === 'admin') return o;
   const { rzp, checkout, refunds, payments, ...rest } = o, lines = o.lines.filter((l) => l.sellerId === me.id), shops = [...new Set(lines.map((l) => l.shopId))];
-  return { ...rest, lines, states: Object.fromEntries(shops.map((x) => [x, stateOf(o, x)])), log: o.log.filter((e) => !e.shop || shops.includes(e.shop)) };
+  return { ...rest, paid: !!o.paid, returns: (o.returns || []).filter((r) => shops.includes(r.shopId)).map((r) => ({ ...r, status: returnState(o, r) })), refunds: (refunds || []).filter((r) => o.returns?.some((x) => x.refund === r.id && shops.includes(x.shopId))).map(({ id, amount, status, why, at }) => ({ id, amount, status, why, at })), lines, states: Object.fromEntries(shops.map((x) => [x, stateOf(o, x)])), log: o.log.filter((e) => !e.shop || shops.includes(e.shop)) };
 }
 
-// A bill to print, for one shop's part of an order, once the shop has confirmed it.
+// The invoice of one shop's part of an order, once the shop has confirmed it. A page of its own, so every phone can save it as a PDF.
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`), rs = (n) => '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2 });
-function bill(site, me, ref) {
+export function bill(site, me, ref) {
   const [id, shopId] = ref.split(':'), o = me && site.read('orders', id), own = o ? linesOf(o, shopId) : [], part = own.length && orderJson(o, { ...deskFor(site, me) }).parts.find((p) => p.shop.id === shopId);
-  if (!part?.invoice || !(me.role === 'admin' || o.accountId === me.id || own.every((l) => l.sellerId === me.id))) no('We could not find that bill', 404);
+  if (!part?.invoice || !(me.role === 'admin' || o.accountId === me.id || own.every((l) => l.sellerId === me.id))) no('We could not find that invoice', 404);
   const shop = site.read('shops', shopId) || { name: own[0].shop }, a = o.address, first = orderShops(o)[0] === shopId, fee = first ? o.fee || 0 : 0;
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${esc(part.invoice)}</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:760px;margin:32px auto;padding:0 20px;color:#111}table{width:100%;border-collapse:collapse;margin:20px 0}td,th{padding:8px 6px;border-bottom:1px solid #ccc;text-align:left}td:last-child,th:last-child,.n{text-align:right}header{display:flex;justify-content:space-between;gap:24px}small{color:#555}</style>
-<header><div><h1>Bill</h1><b>${esc(shop.name)}</b><br>${esc([shop.address, shop.city, shop.state, shop.pin].filter(Boolean).join(', '))}<br>${esc(shop.phone)}${shop.gst ? `<br>GSTIN ${esc(shop.gst)}` : ''}</div><div><b>${esc(part.invoice)}</b><br>Order ${esc(o.id)}<br>${new Date(o.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' })}<br>${o.payment === 'cod' ? 'Cash on delivery' : 'Paid online'}</div></header>
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${esc(part.invoice)}</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:760px;margin:32px auto;padding:0 20px;color:#111}table{width:100%;border-collapse:collapse;margin:20px 0}td,th{padding:8px 6px;border-bottom:1px solid #ccc;text-align:left}td:last-child,th:last-child,.n{text-align:right}header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:24px}small{color:#555}button{font:inherit;padding:10px 18px;border:0;border-radius:8px;background:#111;color:#fff}@media print{button{display:none}}</style><meta name="viewport" content="width=device-width"><button onclick="print()">Save as PDF or print</button>
+<header><div><h1>Invoice</h1><b>${esc(shop.name)}</b><br>${esc([shop.address, shop.city, shop.state, shop.pin].filter(Boolean).join(', '))}<br>${esc(shop.phone)}${shop.gst ? `<br>GSTIN ${esc(shop.gst)}` : ''}</div><div><b>${esc(part.invoice)}</b><br>Order ${esc(o.id)}<br>${new Date(o.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' })}<br>${o.payment === 'cod' ? 'Cash on delivery' : 'Paid online'}${part.method === 'pickup' ? ', picked up at the shop' : ''}</div></header>
 ${o.demo ? '<p><b>Test order. Nothing was sold.</b></p>' : ''}<p>For <b>${esc(a.name)}</b><br>${esc([a.line, a.landmark, a.city, a.state, a.pin].filter(Boolean).join(', '))}<br>${esc(a.phone)}</p>
-<table><tr><th>Part</th><th>Number</th><th class="n">Quantity</th><th class="n">Price</th><th>Amount</th></tr>${own.map((l) => `<tr><td>${esc(l.name)}<br><small>${esc(l.brand)}, for ${esc(l.vehicle)}</small></td><td>${esc(l.partNo)}</td><td class="n">${l.qty}</td><td class="n">${rs(l.price)}</td><td>${rs(l.price * l.qty)}</td></tr>`).join('')}${fee ? `<tr><td colspan="4">Delivery</td><td>${rs(fee)}</td></tr>` : ''}<tr><th colspan="4">Total</th><th>${rs(sumOf(own) + fee)}</th></tr></table>
+<table><tr><th>Part</th><th class="n">Qty</th><th class="n">Price</th><th>Amount</th></tr>${own.map((l) => `<tr><td>${esc(l.name)}<br><small>${esc(l.brand)} ${esc(l.partNo)}, for ${esc(l.vehicle)}</small></td><td class="n">${l.qty}</td><td class="n">${rs(l.price)}</td><td>${rs(l.price * l.qty)}</td></tr>`).join('')}${fee ? `<tr><td colspan="3">Delivery</td><td>${rs(fee)}</td></tr>` : ''}<tr><th colspan="3">Total</th><th>${rs(sumOf(own) + fee)}</th></tr></table>
 <small>GST is included in the price where it applies. Ask the shop for its own tax invoice if you need one for your business.</small></html>`;
 }
