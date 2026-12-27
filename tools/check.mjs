@@ -78,8 +78,10 @@ for (const t of PART_TYPES) for (const v of [swift24, choose('bike', 'Bajaj', 'P
 // Buying needs a shop's price and stock, a part that fits, and a vehicle that is still in the garage.
 const swiftId = swift24.id, cartLine = (state, product, vehicle = null, qty = 1) => ({ product, vehicle, qty, price: { state } }), fine = { price: 500, stock: 3 };
 assert.equal(lineProblem(cartLine('price', fine, swift24), [swiftId]), '');
-for (const l of [cartLine('mrp', { mrp: 500, stock: null }), cartLine('unavailable', { stock: 5 }), cartLine('price', { price: 500, stock: null }), cartLine('price', { price: 500, stock: 0 }), cartLine('price', fine, null, 4), cartLine('unlisted', fine, swift24), cartLine('gone'), cartLine('price', fine, swift19)]) assert(lineProblem(l, [swiftId]), JSON.stringify(l).slice(0, 90));
+const listedAt = (p) => ({ sellerId: 'x', shopId: 's', shop: {}, ...p }); // listed by a shop
+for (const l of [cartLine('mrp', listedAt({ mrp: 500, stock: null })), cartLine('unavailable', listedAt({ stock: 5 })), cartLine('price', listedAt({ price: 500, stock: null })), cartLine('price', listedAt({ price: 500, stock: 0 })), cartLine('price', listedAt(fine), null, 4), cartLine('unlisted', fine, swift24), cartLine('gone'), cartLine('price', fine, swift19), cartLine('mrp', { mrp: 500, hidden: true }), cartLine('unlisted', { mrp: 500 }, swift24), cartLine('locked', { mrp: 500 })]) assert(lineProblem(l, [swiftId]), JSON.stringify(l).slice(0, 90));
 assert.deepEqual([totalText(500, 0), totalText(500, 2), totalText(0, 1)], ['₹500', '₹500 + 2 to confirm', 'To be confirmed']);
+assert.equal(lineProblem(cartLine('mrp', { mrp: 500 }, swift24), [swiftId]), '', 'a part no shop has listed can be ordered for the vehicle it fits');
 // Every shop moves its own part of an order, and the order is as far as its slowest part. What is cancelled is not paid for.
 const two = { id: 'SF9', status: 'Placed', fee: 40, total: 640, log: [], lines: [{ price: 500, qty: 1, shopId: 's' }, { price: 50, qty: 2, shopId: 't' }] }, ahead = moved(two, STATUSES[1], ['s']);
 assert.deepEqual([ahead.status, stateOf(ahead, 's'), stateOf(ahead, 't'), moved(ahead, STATUSES[1], ['t']).status], ['Placed', 'Confirmed', 'Placed', 'Confirmed']);
@@ -99,11 +101,14 @@ assert(onRoad(9.25, 77.97) && onRoad(9.195, 77.852) && !onRoad(8.7289, 77.708) &
 assert.deepEqual([cancelReason('Ordered by mistake', 'left over'), cancelReason('Other reason', ' '), cancelReason('Other reason', ' Moving house '), cancelReason('made up')], [{ reason: 'Ordered by mistake' }, { error: 'Tell us why you are cancelling' }, { reason: 'Other reason: Moving house' }, { error: 'Choose a reason' }]);
 assert.equal(REASONS.length, 14);
 // The checkout of the demo store: a part without a price is refused, and what cannot be bought says why.
-const stock = { a: { id: 'a', name: 'Pad', price: 500, universal: true, stock: 3, shopId: 's', sellerId: 'x', shop: { id: 's', name: 'Shop', pickup: true } }, b: { id: 'b', name: 'Plug', universal: true } };
+const stock = { a: { id: 'a', name: 'Pad', price: 500, universal: true, stock: 3, shopId: 's', sellerId: 'x', shop: { id: 's', name: 'Shop', pickup: true } }, b: { id: 'b', name: 'Plug', universal: true, stock: 2, shopId: 's', sellerId: 'x' }, c: { id: 'c', name: 'Belt', universal: true, mrp: 300 } };
+stock.b.shop = stock.a.shop;
 const shopStore = { data: { vehicles: [], addresses: [{ id: 'in', pin: '625001' }, { id: 'out', pin: '600001' }] }, settings: { deliveryFee: '40' }, reviews: [], shopById: new Map([['s', stock.a.shop]]), productById: new Map(Object.entries(stock)) };
 const asked = (list, more) => quote(shopStore, { items: list.map(([offerId, qty]) => ({ offerId, qty, vehicle: null })), ...more });
 assert.deepEqual([asked([['a', 2], ['b', 1]]).total, asked([['a', 2]], { methods: { s: 'pickup' } }).total], [1040, 1000]);
 assert.deepEqual([asked([['a', 4]]).lines[0].problem, asked([['b', 1]]).lines[0].problem, asked([['gone', 1]]).lines[0].problem], ['Only 3 left', 'No shop has given a price yet', 'This part is no longer sold']);
+// No shop has the belt: it is ordered without a price or a date, never at its MRP.
+const belt = asked([['a', 1], ['c', 2]], { addressId: 'in' }); assert.deepEqual([belt.open, belt.subtotal, belt.total, belt.lines[1].price, belt.lines[1].mrp, belt.lines[1].problem, belt.shops[1].name, belt.shops[1].expected, belt.shops[1].method], [1, 500, 540, null, 300, '', 'Sparefixer', null, 'delivery']);
 assert.deepEqual(asked([['a', 2], ['a', 2]]).lines.map((l) => l.problem), ['', 'Only 3 left']); // the same part for two vehicles counts together
 assert(asked([['a', 1]], { addressId: 'out' }).shops[0].problem && !asked([['a', 1]], { addressId: 'in' }).shops[0].problem);
 const saved = (status) => orderJson({ id: 'SF1', status, log: [{ status, at: 1 }], total: 540, fee: 40, lines: [{ name: 'Pad', qty: 1, price: 500, shopId: 's' }, { name: 'Plug', qty: 1, price: null }] }, shopStore);

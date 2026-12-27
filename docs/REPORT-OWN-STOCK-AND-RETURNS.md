@@ -2,7 +2,13 @@
 
 27 December 2026. Colours, fonts, menus and animations are the same as before.
 
-## Why nothing could be bought
+## Added the same day: every part can be ordered
+
+Buy now no longer waits for a shop to list a part. Without one the order comes to the admin, who gets the part from a shop and sets the price when confirming. The customer reads the price and can cancel. Nothing is made up: no price, date or stock is shown before it is known, and such an order cannot be paid online.
+
+Tests: 30 checks of this journey on a site without any shop, at 390 and 1366 pixels, and a new part in `npm test`.
+
+## Why nothing could be bought before
 
 Buy now shows on a part once somebody sells it with a price and a stock count. **On the live site nobody did: 0 shops, 0 priced parts.** Until now that also needed a shop with a place on the map first. Prices and stock are yours to give, so none were made up.
 

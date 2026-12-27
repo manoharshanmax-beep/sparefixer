@@ -3,7 +3,7 @@ import { useStore } from '../context/Store.jsx';
 import { canStillCancel, linesOf, nextStep, orderShops, READY, returnState, stateOf, sumOf } from '../services/orders.js';
 import { inr } from '../services/catalogue.js';
 import { dateText } from '../services/text.js';
-import { rupee, Status, Table, Tell, when } from '../live/parts.jsx';
+import { owed, rupee, Status, Table, Tell, when } from '../live/parts.jsx';
 import { AddressLines } from './AddressForm.jsx';
 import { Dialog, Empty, Field, useForm } from './ui.jsx';
 
@@ -12,8 +12,8 @@ export const openReturns = (o) => (o.returns || []).filter((r) => ['requested', 
 // One order for the people who handle it: the admin sees all of it, a shop its own parts. Each shop moves its own part along.
 export default function OrderWork({ o, shops = orderShops(o) }) {
   const { account, paidBack } = useStore(), [hand, setHand] = useState(null), sum = shops.length < orderShops(o).length ? sumOf(shops.flatMap((id) => linesOf(o, id))) : o.total;
-  return <><div className="between"><span><b className="code">{o.id}</b> <span className="small soft">{when(o.at)}, {o.customer}</span></span><b className="num">{rupee(sum)}</b></div>
-    {o.status !== 'Cancelled' && <AddressLines a={o.address} go />}{o.note && <p className="small">Note: {o.note}</p>}
+  return <><div className="between"><span><b className="code">{o.id}</b> <span className="small soft">{when(o.at)}, {o.customer}</span></span><b className="num">{owed(sum, shops.flatMap((id) => linesOf(o, id)).filter((l) => !l.price).length)}</b></div>
+    {o.status !== 'Cancelled' && <AddressLines a={o.address} go />}{o.note && <p className="small">Note: {o.note}</p>}{o.supplier && <p className="small">Comes from: {o.supplier}</p>}
     <p className="small soft">{o.payment === 'cod' ? 'Cash on delivery' : 'Paid online'}{o.unproven && ['Placed', 'Confirmed'].includes(o.status) && <>. <b>The customer’s number was not checked by SMS, so call before you send anything.</b></>}</p>
     {shops.map((id) => <Part key={id} o={o} id={id} name={orderShops(o).length > 1} />)}
     {(o.returns || []).filter((r) => shops.includes(r.shopId)).map((r) => <Back key={r.id} o={o} r={r} />)}
@@ -21,14 +21,24 @@ export default function OrderWork({ o, shops = orderShops(o) }) {
     {hand && <Tell title={`Paid back ${rupee(hand.amount)}?`} text="Razorpay could not return this money. Pay it back yourself first, for example by UPI, and write the reference here. The customer sees it." label="Reference" as="input" action="Mark as paid back" onClose={() => setHand(null)} onSend={(v) => paidBack(o, hand.id, v)} />}</>;
 }
 function Part({ o, id, name }) {
-  const { moveOrder } = useStore(), at = stateOf(o, id), next = nextStep(o, id), fresh = at === 'Placed', lines = linesOf(o, id), pickup = lines[0].method === 'pickup', sent = o.sent?.[id], [day, setDay] = useState(o.expected?.[id] || ''), [busy, setBusy] = useState(false), [decline, setDecline] = useState(false), [ship, setShip] = useState(false);
+  const { moveOrder } = useStore(), at = stateOf(o, id), next = nextStep(o, id), fresh = at === 'Placed', lines = linesOf(o, id), pickup = lines[0].method === 'pickup', sent = o.sent?.[id], [day, setDay] = useState(o.expected?.[id] || ''), [busy, setBusy] = useState(false), [decline, setDecline] = useState(false), [ship, setShip] = useState(false), [price, setPrice] = useState(false), open = lines.some((l) => !l.price);
   const go = async (how) => { setBusy(true); try { await moveOrder(o, next, { shop: id, ...(fresh && day && { day }), ...how }); return true; } catch { return false; /* the store has shown why */ } finally { setBusy(false); } };
   return <div className="stack-s">{name && <b>{lines[0].shop}</b>}
-    <div className="rows">{lines.map((l, i) => <div key={i} className="between" style={{ paddingBlock: 10 }}><span>{l.qty} × {l.name} <span className="code soft">{l.partNo}</span><br /><span className="small soft">{l.brand}, for {l.vehicle}. {l.shop}{l.fit === 'check' && '. The customer matched the number with the old part'}</span></span><span className="num">{l.price ? inr(l.price * l.qty) : ''}</span></div>)}</div>
+    <div className="rows">{lines.map((l, i) => <div key={i} className="between" style={{ paddingBlock: 10 }}><span>{l.qty} × {l.name} <span className="code soft">{l.partNo}</span><br /><span className="small soft">{l.brand}, for {l.vehicle}. {l.shop}{l.fit === 'check' && '. The customer matched the number with the old part'}</span></span><span className="num">{l.price ? inr(l.price * l.qty) : <span className="small soft">{l.mrp ? `Printed MRP ${inr(l.mrp)}` : 'No price yet'}</span>}</span></div>)}</div>
     <div className="row"><Status is={TONE[at] || 'shipped'}>{at}</Status>{pickup && <span className="tag">The customer picks it up</span>}{at === 'Cancelled' ? <span className="small">{o.reasons?.[id] || o.reason}</span> : o.expected?.[id] && !pickup && !fresh && at !== 'Delivered' && <span className="small soft">Expected by {dateText(o.expected[id])}</span>}{sent && <span className="small soft">Sent with {sent.courier}{sent.no && `, ${sent.no}`}</span>}</div>
-    {next && at !== 'Cancelled' && <div className="row" style={{ alignItems: 'end' }}>{fresh && !pickup && <label className="field" style={{ maxWidth: 190 }}><span>Delivery date (optional)</span><input type="date" value={day} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDay(e.target.value)} /></label>}<button className="btn sm" disabled={busy} onClick={() => (next === 'Shipped' ? setShip(true) : go())}>{fresh ? 'Confirm order' : at === READY ? 'Mark picked up' : `Mark ${next.toLowerCase()}`}</button>{canStillCancel(at) && <button className="btn line sm" disabled={busy} onClick={() => setDecline(true)}>{fresh ? 'Decline order' : 'Cancel order'}</button>}</div>}
+    {next && at !== 'Cancelled' && <div className="row" style={{ alignItems: 'end' }}>{fresh && !pickup && <label className="field" style={{ maxWidth: 190 }}><span>Delivery date (optional)</span><input type="date" value={day} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setDay(e.target.value)} /></label>}<button className="btn sm" disabled={busy} onClick={() => (next === 'Shipped' ? setShip(true) : open ? setPrice(true) : go())}>{fresh ? open ? 'Set price and confirm' : 'Confirm order' : at === READY ? 'Mark picked up' : `Mark ${next.toLowerCase()}`}</button>{canStillCancel(at) && <button className="btn line sm" disabled={busy} onClick={() => setDecline(true)}>{fresh ? 'Decline order' : 'Cancel order'}</button>}</div>}
+    {fresh && open && <p className="small soft measure">No shop has listed this on the site. Ask a shop for its price, call the customer, then confirm.</p>}
+    {price && <Prices lines={o.lines} mine={lines} onClose={() => setPrice(false)} onSend={go} />}
     {ship && <Ship onClose={() => setShip(false)} onSend={go} />}
     {decline && <Tell title={`Cancel order ${o.id}?`} text="The parts go back into stock and the customer reads your reason." label="Reason" action="Cancel this order" onClose={() => setDecline(false)} onSend={(reason) => moveOrder(o, 'Cancelled', { shop: id, reason })} />}</div>;
+}
+// An order for parts that no shop has listed. The key of a price is the place of its line in the order.
+function Prices({ lines, mine, onSend, onClose }) {
+  const rows = lines.map((l, i) => [i, l]).filter(([, l]) => mine.includes(l) && !l.price), form = useForm({ supplier: '', ...Object.fromEntries(rows.map(([i]) => ['p' + i, ''])) }, Object.fromEntries(rows.map(([i]) => ['p' + i, (v) => (+v > 0 && +v < 1e7 ? '' : 'Enter the price')]))), [busy, setBusy] = useState(false);
+  const send = async (e) => { e.preventDefault(); if (!form.check()) return; setBusy(true); if (await onSend({ prices: Object.fromEntries(rows.map(([i]) => [i, +form.values['p' + i]])), supplier: form.values.supplier })) onClose(); else setBusy(false); };
+  return <Dialog title="Set the price" onClose={onClose}><form className="form" noValidate onSubmit={send}><p className="soft">The customer gets a message with this price and the total, and can still cancel. So agree it by phone first.</p>
+    {rows.map(([i, l]) => <Field key={i} label={`Price of one ${l.name} (₹)`} name={'p' + i} inputMode="decimal" form={form} hint={`${l.brand} ${l.partNo}, quantity ${l.qty}${l.mrp ? `. Printed MRP ${inr(l.mrp)}` : ''}`} />)}
+    <Field label="Shop you get it from (optional)" name="supplier" form={form} hint="Only you see this." /><button className="btn" disabled={busy}>Confirm order</button></form></Dialog>;
 }
 // Who carries it. The customer sees this on the tracking page.
 function Ship({ onSend, onClose }) {
@@ -58,5 +68,5 @@ export function Payments({ orders, shop }) {
   const rows = [...orders].sort((a, b) => b.at - a.at).map((o) => { const shops = shop ? [shop] : orderShops(o), open = shops.filter((id) => stateOf(o, id) !== 'Cancelled'), [is, text] = paidAs(o, shops), back = (o.refunds || []).reduce((n, r) => n + (r.status === 'processed' ? r.amount : 0), 0); return { o, is, text, back, waits: (o.refunds || []).some((r) => r.status !== 'processed'), sum: shop ? sumOf((open.length ? open : shops).flatMap((id) => linesOf(o, id))) : o.total }; });
   const add = (is) => rows.reduce((n, r) => n + (r.is === is ? r.sum : 0), 0);
   return <><div className="stats"><div><b>{rupee(add('paid'))}</b>Paid online</div><div><b>{rupee(add('collected'))}</b>Cash collected</div><div><b>{rupee(add('pending'))}</b>Cash to collect</div><div><b>{rupee(rows.reduce((n, r) => n + r.back, 0))}</b>Paid back</div></div>
-    <Table head={['Order', 'Amount', 'Payment', 'Paid back', 'Customer']}>{rows.map(({ o, is, text, sum, back, waits }) => <tr key={o.id}><td><span className="code">{o.id}</span><br /><span className="small soft">{when(o.at)}</span></td><td className="num">{rupee(sum)}</td><td><Status is={is}>{text}</Status></td><td className="num">{back > 0 && rupee(back)}{waits && <span className="tag warn">On its way</span>}</td><td>{o.customer}</td></tr>)}</Table></>;
+    <Table head={['Order', 'Amount', 'Payment', 'Paid back', 'Customer']}>{rows.map(({ o, is, text, sum, back, waits }) => <tr key={o.id}><td><span className="code">{o.id}</span><br /><span className="small soft">{when(o.at)}</span></td><td className="num">{owed(sum, o.lines.filter((l) => !l.price).length)}</td><td><Status is={is}>{text}</Status></td><td className="num">{back > 0 && rupee(back)}{waits && <span className="tag warn">On its way</span>}</td><td>{o.customer}</td></tr>)}</Table></>;
 }

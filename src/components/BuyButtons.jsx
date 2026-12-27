@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, LoaderCircle, ShoppingCart } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
-import { canBuy, fitFor, lacks, plain, sure, vehicleName } from '../services/fitment.js';
+import { canBuy, fitFor, lacks, onRequest, plain, sure, vehicleName } from '../services/fitment.js';
 import { productPath, samePart } from '../services/catalogue.js';
 import { newId } from '../services/storage.js';
 import { Price } from './ProductCard.jsx';
@@ -17,6 +17,11 @@ export function useCheckout() {
 }
 // Every shop this part can be bought from right now: with a price and stock, and for this vehicle.
 export const sellersOf = (s, p, v) => s.offersFor(p).filter((o) => !v || fitFor(o, v).state !== 'no');
+// What the buttons order: the cheapest shop that has it. When no shop does it is the catalogue's own part, and Sparefixer gets it from one. A part that shops have sold out is not ordered.
+export function toBuy(s, p, v) {
+  const [shop] = sellersOf(s, p, v), part = p.from ? s.productById.get(p.from) : p;
+  return shop || (!s.live && part && onRequest(part) && lacks(s.everyOffer(p)) !== 'back' ? part : null);
+}
 // What can be bought now when `p` cannot: the same part from another shop, then other makers' parts of the same kind that fit the vehicle.
 export function insteadOf(s, p, v) {
   const price = (a, b) => a.price - b.price, ok = (x) => !v || fitFor(x, v).state !== 'no', sellable = (l) => l.filter((x) => x.id !== p.id && canBuy(x) && ok(x));
@@ -33,16 +38,16 @@ export function useBuy() {
     if (fitFor(p, v).state === 'no') { toast(`This part is not compatible with your ${vehicleName(v)}.`); return false; }
     // Signed in there is nothing to ask: the message comes by itself.
     if (act === 'back' && s.account?.phone && !s.live) return waitFor(s, p, v, s.account.phone).then(() => { toast('We tell you under Notifications when a shop has it.'); return true; }, () => false);
-    const sellers = sellersOf(s, p, v), asking = ['quote', 'stock', 'back'].includes(act);
-    if (asking || !sellers.length) { setDialog({ name: 'ask', product: p, vehicle: v, about: asking ? act : lacks(s.everyOffer(p)) }); return false; }
-    return finish(act, sellers[0], qty, v, how, lock);
+    const item = toBuy(s, p, v), asking = ['quote', 'stock', 'back'].includes(act);
+    if (asking || !item) { setDialog({ name: 'ask', product: p, vehicle: v, about: asking ? act : lacks(s.everyOffer(p)) }); return false; }
+    return finish(act, item, qty, v, how, lock);
   };
 }
 
 const waitFor = (s, p, v, phone, text = 'Tell me when I can buy this.') => s.put('reports', { id: newId('report'), kind: 'back', ref: p.id, label: `${p.brand} ${p.name} ${p.partNo}`, reason: 'Waits for stock', text: `${text}${v ? ` My vehicle: ${vehicleName(v)}.` : ''} Call ${phone}`, by: s.account?.name || 'A visitor', at: Date.now() });
 
 // `wide` is for the product page, `how` is 'delivery' or 'pickup' when it was chosen there. Busy until the server has it, then a tick.
-// Without a shop's price and stock there is nothing to order. Then one press is enough to hear when it can be bought.
+// Where nothing can be ordered, one press is enough to hear when it can be bought.
 export default function BuyButtons({ product: p, qty = 1, wide, vehicle, how }) {
   const s = useStore(), go = useBuy(), [state, setState] = useState(''), alive = useRef(true), size = wide ? '' : ' sm', v = vehicle === undefined ? s.vehicle : vehicle;
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -55,7 +60,7 @@ export default function BuyButtons({ product: p, qty = 1, wide, vehicle, how }) 
   };
   const buy = () => go('buy', p, qty, v, how, () => setState('buying'));
   if (v && fitFor(p, v).state === 'no') return <button className={`btn line${size}`} disabled>Not compatible with your vehicle</button>;
-  if (!sellersOf(s, p, v).length) {
+  if (!toBuy(s, p, v)) {
     const why = lacks(s.everyOffer(p)), told = state === 'told', wait = async () => { if (await go('back', p, qty, v) && alive.current) setState('told'); };
     if (p.asType) return <button className="btn line" onClick={() => go('quote', p, qty, v)}>Ask for this part</button>;
     return <>{why === 'back' && <button className={`btn line${size}`} disabled>Out of stock</button>}<button className={`btn${wide ? '' : ' line'}${size}`} disabled={told} onClick={wait}>{told ? <><Check size={16} aria-hidden="true" />We will tell you</> : 'Notify me'}</button>

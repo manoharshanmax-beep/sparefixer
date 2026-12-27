@@ -80,6 +80,8 @@ export function priceFor(product, v) {
 
 // Only a shop knows its price and what is on its shelf. Without both, a part is asked about and never ordered.
 export const canBuy = (p) => p.price > 0 && p.stock > 0 && !p.paused;
+// A catalogue part that no shop has listed. It can still be ordered: Sparefixer gets it from a shop, and the customer hears the price before it is sent.
+export const onRequest = (p) => !p.shopId && !p.sellerId && !p.asType && !p.hidden;
 export const soldOut = (p) => !!p.paused || (p.stock != null && p.stock <= 0);
 // What keeps a part from being ordered, from the shops that have it: 'stock' has a price but no stock count, 'price' has no price yet,
 // 'back' is sold out, and 'quote' means that no shop has listed it.
@@ -112,6 +114,7 @@ export function lineProblem(line, garage) {
   if (!p || p.hidden || (p.sellerId && (!p.shop || p.shop.hidden))) return 'This part is no longer sold';
   if (line.price.state === 'unlisted' || line.price.state === 'locked') return line.vehicle ? `Not compatible with the ${vehicleName(line.vehicle)}` : 'Choose the vehicle this part is for';
   if (line.vehicle && garage && !garage.includes(line.vehicle.id)) return `You removed the ${vehicleName(line.vehicle)} from your garage`;
+  if (onRequest(p)) return '';
   if (p.shop?.closed) return `${p.shop.name} is closed for now`;
   if (soldOut(p)) return 'Out of stock';
   if (!(p.price > 0)) return 'No shop has given a price yet';

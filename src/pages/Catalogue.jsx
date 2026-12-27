@@ -152,7 +152,7 @@ export function ModelPage() {
 // One kind of part: what it does, when to change it, what to match, and the numbers on file for a vehicle.
 export function PartTypePage() {
   const { id } = useParams(), [q] = useSearchParams();
-  const { listed, vehicle, data, catalogue, productById } = useStore();
+  const { listed, vehicle, data, catalogue, productById, live } = useStore();
   const t = partType(id);
   const asked = q.get('model') ? { type: q.get('type'), make: q.get('make'), model: q.get('model') } : null;
   const same = vehicle && (!asked || vehicleKey(vehicle) === vehicleKey(asked));
@@ -169,7 +169,7 @@ export function PartTypePage() {
         <nav className="small soft row-s" aria-label="Breadcrumb" style={{ flexWrap: 'wrap' }}><Link className="link" to="/categories">Categories</Link>/<Link className="link" to={`/categories/${cat.id}`}>{cat.name}</Link>{v && <>/<Link className="link" to={home}>{v.make} {v.model}</Link></>}</nav>
         <div><h1>{t.name}{v && ok && (same ? ` for your ${[v.model, v.year].filter(Boolean).join(' ')}` : ` for the ${name}`)}</h1><p className="soft" style={{ marginTop: 6 }}>{t.does}{FUEL_NOTE[t.fuel] && <> <span className="tag">{FUEL_NOTE[t.fuel]}</span></>}</p></div>
         {!ok ? <NotApplicable vehicle={v} parts={home} /> : <>
-          {catalogue.loading ? <Loading rows={2} /> : list.length ? <>{!sale && <p className="soft">No shop sells one yet. Press Notify me on the part you need, and the message comes as soon as one does.</p>}<Cards list={list.slice(0, 12)} vehicle={v} model={v?.model} />
+          {catalogue.loading ? <Loading rows={2} /> : list.length ? <>{!sale && <p className="soft">{live ? 'No shop sells one yet. Press Notify me on the part you need, and the message comes as soon as one does.' : 'No shop has one in stock. Order the part you need, and we get it from a shop and confirm the price by phone.'}</p>}<Cards list={list.slice(0, 12)} vehicle={v} model={v?.model} />
             {list.length > 12 && <Link className="btn line" style={{ justifySelf: 'start' }} to={`/categories/${cat.id}?sub=${encodeURIComponent(t.name)}${v && !same ? `&fit=0&make=${encodeURIComponent(v.make)}&model=${encodeURIComponent(v.model)}` : ''}`}>See all {list.length}</Link>}</>
             : <div className="sheet row" style={{ gap: 20 }}><ShopIcon size={28} aria-hidden="true" /><p className="measure" style={{ flex: 1, minWidth: 240 }}>{v ? <><b>Compatible part information is currently unavailable.</b> The makers’ lists we hold do not give a number for this part on the {v.model}.</> : 'No part number on file yet.'} Ask for it, or take your old part to a shop near you.</p></div>}
           <div className="row"><BuyButtons product={productById.get('type-' + t.id) || typeItem(t)} wide vehicle={v || null} /><Link className="btn line" to={need}><MapPin size={17} />Find shops near me</Link><Link className="btn line" to={need.replace('/shops', '/mechanics')}>Find a mechanic</Link></div></>}

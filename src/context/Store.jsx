@@ -8,7 +8,7 @@ import * as db from '../services/storage.js';
 import { loadParts, onePerPart, partKey, typeItem, useData } from '../services/catalogue.js';
 import { categoryOf, subOf } from '../data/categories.js';
 import { PART_TYPES, partTypeByName } from '../data/partTypes.js';
-import { canBuy, fitFor, lacks, vehicleName } from '../services/fitment.js';
+import { canBuy, fitFor, lacks, onRequest, vehicleName } from '../services/fitment.js';
 import { addVehicle, dropVehicle, editVehicle } from '../services/account.js';
 import { metres } from '../services/location.js';
 import { answer, demoDesk } from '../services/demo.js';
@@ -180,16 +180,16 @@ export function StoreProvider({ children }) {
   const addToCart = useCallback((part, qty = 1, forVehicle = vehicle) => {
     if (!forVehicle && !part.universal) { setDialog({ name: 'vehicle', then: (v) => addToCart(part, qty, v) }); return; }
     if (fitFor(part, forVehicle).state === 'no') { toast(`This part is not compatible with your ${vehicleName(forVehicle)}, so it was not added.`); return; }
-    const product = bestOffer(part);
+    const product = bestOffer(part) || part;
     // No price or no stock count means the shop has to be asked first.
-    if (!product || !canBuy(product)) { setDialog({ name: 'ask', product: product || part, vehicle: forVehicle, about: lacks(everyOffer(part)) }); return; }
+    if (!canBuy(product) && !onRequest(product)) { setDialog({ name: 'ask', product, vehicle: forVehicle, about: lacks(everyOffer(part)) }); return; }
     const key = product.id + '@' + (product.universal ? '' : forVehicle.id);
     update((d) => {
       const old = d.cart.find((l) => l.key === key);
-      const line = { key, id: product.id, qty: Math.min(product.stock, 99, (old?.qty || 0) + qty), vehicle: product.universal ? null : forVehicle };
+      const line = { key, id: product.id, qty: Math.min(product.stock ?? 99, 99, (old?.qty || 0) + qty), vehicle: product.universal ? null : forVehicle };
       return { cart: old ? d.cart.map((l) => (l.key === key ? line : l)) : [line, ...d.cart], later: d.later.filter((l) => l.key !== key) };
     });
-    toast(`Added to cart from ${product.shop.name}`, { label: 'View cart', to: '/cart' });
+    toast(product.shop ? `Added to cart from ${product.shop.name}` : 'Added to cart', { label: 'View cart', to: '/cart' });
     return true;
   }, [vehicle, update, toast, bestOffer, everyOffer]);
 

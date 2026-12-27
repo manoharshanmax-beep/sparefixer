@@ -8,8 +8,8 @@ const WAYS = { delivery: STATUSES.filter((s) => s !== READY), pickup: STATUSES.f
 export const UNPAID = 'Awaiting payment'; // an online order whose money has not arrived yet
 // The same steps as the marketplace server names them.
 const STEP = { [UNPAID]: 'payment_pending', Placed: 'placed', Confirmed: 'accepted', Processing: 'processing', Packed: 'packed', Shipped: 'shipped', 'Out for delivery': 'out_for_delivery', [READY]: 'ready_for_pickup', Delivered: 'delivered', Cancelled: 'cancelled' };
-const HOUSE = { id: 'sparefixer', name: 'Sparefixer catalogue', city: '' }; // catalogue parts that no shop has listed yet
-const shopOf = (l) => l.shopId || HOUSE.id;
+const HOUSE = { id: 'sparefixer', name: 'Sparefixer', city: '', phone: '+91 96267 50414' }; // sells the catalogue parts that no shop has listed
+export const shopOf = (l) => l.shopId || HOUSE.id;
 
 // ---- Who has how much of an order ----
 // Every shop moves its own part. The order as a whole is as far as its slowest part.
@@ -51,18 +51,18 @@ export function quote(s, { items, addressId, methods = {} }) {
   const address = s.data.addresses.find((a) => a.id === addressId) || null, garage = s.data.vehicles?.map((v) => v.id), used = new Map();
   const lines = items.map((w) => {
     const vehicle = withId(w.vehicle), l = lineWith(s.productById.get(w.offerId), { key: `${w.offerId}@${vehicle?.id || ''}`, id: w.offerId, qty: w.qty, vehicle }), p = l.product, price = p?.price > 0 ? p.price : null, all = (used.get(w.offerId) || 0) + w.qty; // the same part can be there twice, for two vehicles
-    const problem = lineProblem(l, garage) || (all > p.stock ? `Only ${p.stock} left` : '');
+    const problem = lineProblem(l, garage) || (p.stock != null && all > p.stock ? `Only ${p.stock} left` : '');
     if (!problem) used.set(w.offerId, all);
-    return { offerId: w.offerId, productId: w.offerId, key: l.key, qty: w.qty, vehicle, name: p?.name, brand: p?.brand, partNo: p?.partNo, shopId: p?.shop?.id || HOUSE.id, shop: p?.shop?.name || HOUSE.name, fit: p && FIT[fitFor(p, vehicle).state], price, mrp: p?.mrp || null, discount: 0, total: problem ? null : price * w.qty, available: p?.stock ?? 0, problem };
+    return { offerId: w.offerId, productId: w.offerId, key: l.key, qty: w.qty, vehicle, name: p?.name, brand: p?.brand, partNo: p?.partNo, shopId: p?.shop?.id || HOUSE.id, shop: p?.shop?.name || HOUSE.name, fit: p && FIT[fitFor(p, vehicle).state], price, mrp: p?.mrp || null, discount: 0, total: problem || !price ? null : price * w.qty, available: p?.stock ?? 99, problem };
   });
   const good = lines.filter((l) => !l.problem), fee = +s.settings.deliveryFee || 0;
   const shops = [...new Set(good.map((l) => l.shopId))].map((id) => {
     const shop = s.shopById.get(id) || HOUSE, canPickup = !!shop.pickup, canDeliver = shop.delivers !== false, method = canPickup && (methods[id] === 'pickup' || !canDeliver) ? 'pickup' : 'delivery';
-    return { id, name: shop.name, slug: shop.slug, city: shop.city, canDeliver, canPickup, method, expected: method === 'delivery' ? inDays(shop.deliveryDays ?? s.settings.deliveryDays) : null, shipping: 0, problem: method === 'delivery' && address && !reaches(address) ? cannotReach(address) : '' };
+    return { id, name: shop.name, slug: shop.slug, city: shop.city, canDeliver, canPickup, method, expected: method === 'delivery' && shop !== HOUSE ? inDays(shop.deliveryDays ?? s.settings.deliveryDays) : null, shipping: 0, problem: method === 'delivery' && address && !reaches(address) ? cannotReach(address) : '' };
   });
   const sent = shops.find((x) => x.method === 'delivery'), subtotal = good.reduce((n, l) => n + l.total, 0), shipping = sent ? fee : 0;
   if (sent) sent.shipping = fee;
-  return { lines, shops, coupon: null, couponProblem: '', subtotal, discount: 0, shipping, total: subtotal + shipping, tax: null, taxes: [], shippingNote: sent && !unset(s.settings.deliveryFee) ? '' : sent ? 'Agreed by phone' : '' };
+  return { lines, shops, open: good.filter((l) => !l.price).length, coupon: null, couponProblem: '', subtotal, discount: 0, shipping, total: subtotal + shipping, tax: null, taxes: [], shippingNote: sent && !unset(s.settings.deliveryFee) ? '' : sent ? 'Agreed by phone' : '' };
 }
 
 export function orderJson(o, s) {

@@ -3,7 +3,7 @@ import { CircleAlert, CircleCheck, CircleX, GitCompareArrows, Heart, LockKeyhole
 import { useStore } from '../context/Store.jsx';
 import { inr, productPath } from '../services/catalogue.js';
 import { canBuy, fitFor, priceFor, stockText, vehicleName } from '../services/fitment.js';
-import BuyButtons, { insteadOf } from './BuyButtons.jsx';
+import BuyButtons, { insteadOf, toBuy } from './BuyButtons.jsx';
 import { ProductPhoto } from './ui.jsx';
 
 // `model` is the model whose page the card is on, so it is the one named first.
@@ -67,7 +67,7 @@ export default function ProductCard({ product: p, model }) {
       <div className="buy"><Price product={p} vehicle={vehicle} /></div>
       {!p.shop && offer && <p className="small soft">{price.state !== 'locked' && price.state !== 'unlisted' && `${inr(offer.price)} `}at {offer.shop.name}, {offer.shop.city}</p>}
       {p.shop && <p className="small soft">{stockText(p)} at {p.shop.name}, {p.shop.city}</p>}{days > 0 && <p className="small soft">Delivery by {byDate(days)}</p>}
-      {!offer && !['unavailable', 'unlisted'].includes(price.state) && <p className="small soft">No shop sells it yet</p>}
+      {!offer && price.state !== 'unlisted' && (toBuy(s, p, vehicle) ? <p className="small soft">We get it from a shop and confirm the price by phone</p> : price.state !== 'unavailable' && <p className="small soft">No shop sells it yet</p>)}
       {other && <Link className="link small" to={productPath(other)}>In stock instead: {other.brand}{vehicle && `, ${inr(other.price)}`}</Link>}
       <div className="card-buy"><BuyButtons product={p} /></div>
     </article>

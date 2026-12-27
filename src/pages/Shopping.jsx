@@ -4,7 +4,7 @@ import { LoaderCircle, Trash2 } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { inr, productPath, samePart } from '../services/catalogue.js';
 import { lineProblem, plain, stockText, vehicleName } from '../services/fitment.js';
-import { plural } from '../services/text.js';
+import { plural, totalText } from '../services/text.js';
 import { categoryOf } from '../data/categories.js';
 import { partTypeByName } from '../data/partTypes.js';
 import BuyButtons, { insteadOf, useBuy, useCheckout } from '../components/BuyButtons.jsx';
@@ -13,8 +13,8 @@ import { Next, QuoteTotals, Totals } from '../components/Totals.jsx';
 import { Empty, Loading, Note, Plate, ProductPhoto, Qty, useSeo } from '../components/ui.jsx';
 import { rupee } from '../live/parts.jsx';
 
-const sellerName = (p) => p?.shop?.name || 'Sparefixer catalogue';
-const priceNote = (price) => ({ mrp: 'Printed MRP', price: 'Seller price', unavailable: 'No shop price yet', gone: 'No longer listed', locked: 'Select a vehicle', unlisted: 'Not compatible' }[price.state]);
+const sellerName = (p) => p?.shop?.name || 'Sparefixer';
+const priceNote = (price) => ({ mrp: 'Printed MRP', price: 'Seller price', unavailable: 'Price by phone', gone: 'No longer listed', locked: 'Select a vehicle', unlisted: 'Not compatible' }[price.state]);
 
 export function Wishlist() {
   const { data, productById, catalogue, ready } = useStore();
@@ -51,7 +51,7 @@ export function Line({ line, children }) {
   if (!p) return <div className="item"><span className="photo" /><p className="soft">This part is no longer listed.</p><div className="end">{children}</div></div>;
   return (
     <div className="item"><Link className="photo" to={productPath(p)} tabIndex={-1} aria-hidden="true"><ProductPhoto product={p} /></Link>
-      <div className="stack-s"><h3><Link to={productPath(p)}>{p.name}</Link></h3><p className="small soft">{p.brand} <span className="code">{p.partNo}</span></p>{v ? <div className="row-s" style={{ flexWrap: 'wrap' }}><Plate vehicle={v} /><Fit product={p} vehicle={v} /></div> : <Fit product={p} vehicle={v} />}<p className="small soft">Seller: {sellerName(p)}. {stockText(p)}</p></div>
+      <div className="stack-s"><h3><Link to={productPath(p)}>{p.name}</Link></h3><p className="small soft">{p.brand} <span className="code">{p.partNo}</span></p>{v ? <div className="row-s" style={{ flexWrap: 'wrap' }}><Plate vehicle={v} /><Fit product={p} vehicle={v} /></div> : <Fit product={p} vehicle={v} />}<p className="small soft">Seller: {sellerName(p)}. {p.shop ? stockText(p) : 'We get it from a shop and confirm the price by phone'}</p></div>
       <div className="end">{children}</div></div>
   );
 }
@@ -71,7 +71,7 @@ export function Cart() {
   }, [mark]); // eslint-disable-line
   if (catalogue.loading || !ready) return <div className="wrap page"><Loading /></div>;
   const wish = (l) => { if (!data.wishlist.includes(l.id)) toggle('wishlist', l.id); dropLine(l.key); toast('Moved to wishlist', { label: 'Wishlist', to: '/wishlist' }); };
-  const sum = chosen.reduce((n, l) => n + (l.total || 0), 0), total = quote ? rupee(quote.total) : inr(sum + (+settings.deliveryFee || 0));
+  const sum = chosen.reduce((n, l) => n + (l.total || 0), 0), total = quote ? rupee(quote.total) : totalText(sum + (+settings.deliveryFee || 0), chosen.filter((l) => !l.total).length);
   // What can be done about a part that cannot be ordered. Nothing is taken out or swapped by itself.
   const fix = (l) => { const gone = l.vehicle && !garage.includes(l.vehicle.id), p = l.product, type = p && partTypeByName(p.sub), other = p && !gone && l.price.state !== 'unlisted' && insteadOf(s, p, l.vehicle)[0]; return <Note kind="warn"><b>{why.get(l.key)}.</b> It stays in your cart but cannot be ordered.<span className="row-s" style={{ gap: 14, marginTop: 6, flexWrap: 'wrap' }}>
     {gone && <button className="link small" onClick={() => { const was = vehicle; pickVehicle(l.vehicle); if (was) pickVehicle(was); }}>Add the {l.vehicle.model} back</button>}
@@ -84,7 +84,7 @@ export function Cart() {
         <div className="two">
           <div className="stack"><div className="between"><label className="check"><input type="checkbox" checked={!!good.length && chosen.length === good.length} disabled={!good.length} ref={(el) => { if (el) el.indeterminate = chosen.length > 0 && chosen.length < good.length; }} onChange={(e) => setSkip(e.target.checked ? [] : good.map((l) => l.key))} />Select all</label><span className="small soft">{chosen.length} of {plural(good.length, 'part')} selected</span></div>
             <div className="sheet rows" style={{ paddingBlock: 4 }}>{lines.map((l) => <div key={l.key} className="pick-line"><input type="checkbox" aria-label={`Buy ${l.product?.name || 'this part'}`} checked={chosen.some((x) => x.key === l.key)} disabled={!good.some((x) => x.key === l.key)} onChange={(e) => setSkip(e.target.checked ? skip.filter((k) => k !== l.key) : [...skip, l.key])} /><Line line={l}>
-              <div style={{ textAlign: 'right' }}><b className="num" style={{ fontSize: 18 }}>{l.total ? inr(l.total) : ''}</b><p className="small soft">{priceNote(l.price)}{l.qty > 1 && l.price.amount ? `, ${inr(l.price.amount)} each` : ''}</p></div>
+              <div style={{ textAlign: 'right' }}><b className="num" style={{ fontSize: 18 }}>{l.total ? inr(l.total) : l.price.state === 'mrp' ? inr(l.price.amount * l.qty) : ''}</b><p className="small soft">{priceNote(l.price)}{l.qty > 1 && l.price.amount ? `, ${inr(l.price.amount)} each` : ''}</p></div>
               {l.product && <Qty value={l.qty} max={Math.max(1, Math.min(99, l.product.stock ?? 99))} label={`Quantity of ${l.product.name}`} onChange={(n) => setQty(l.key, n)} />}
               <div className="row-s" style={{ gap: 14, flexWrap: 'wrap', justifyContent: 'end' }}><button className="link small" onClick={() => saveForLater(l.key)}>Save for later</button>{l.product && <button className="link small" onClick={() => wish(l)}>Move to wishlist</button>}<button className="icon-btn" aria-label={`Remove ${l.product?.name || 'item'}`} onClick={() => dropLine(l.key)}><Trash2 size={18} /></button></div>
             </Line>{why.get(l.key) && <div style={{ gridColumn: 2, margin: '-14px 0 16px' }}>{fix(l)}</div>}</div>)}</div><Link className="btn line" style={{ justifySelf: 'start' }} to="/products">Continue shopping</Link></div>

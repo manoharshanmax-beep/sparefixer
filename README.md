@@ -70,7 +70,13 @@ Open `/admin` on sparefixer.com. The first time, it asks for the setup code and 
 
 ## Selling (today's website)
 
-A part can be bought as soon as somebody sells it with a **price and a stock count**. No other shop is needed:
+**Every part can be ordered.** Buy now and Add to cart are on every part that fits the customer's vehicle.
+
+- **No shop has listed it:** the order comes to you without a price. Admin, Orders: ask a shop for its price, call the customer, press **Set price and confirm**. You can note which shop it comes from; only you see that. The customer gets a message with the price and the total, and can still cancel. These orders are paid in cash. The MRP is shown as “printed MRP”, never as the price.
+- **A shop has it with a price and a stock count:** it is bought at that price, and the shop gets the order. The cheapest shop comes first.
+- **Every shop that has it is sold out:** Notify me.
+
+To sell parts yourself at a fixed price:
 
 1. Admin, **Our stock**. Fill in the address and phone number once. They are printed on every invoice.
 2. Give parts a price and a stock count, in one of three ways:
@@ -79,7 +85,7 @@ A part can be bought as soon as somebody sells it with a **price and a stock cou
    - **Price list:** Download price list, type price and stock in Excel, save as CSV, Upload filled list. Empty rows are skipped, wrong ones are named.
 3. Admin, Website settings: delivery charge, delivery days and return days. “Before you open” there shows what is still missing.
 
-Other shops sell in the same way: Admin, **Add shop**, then their owner uses Seller dashboard, **Add parts**. Each shop says whether it delivers, whether parts can be picked up, and how long a delivery takes. “Buy now” takes the shop with the lowest price; the others are on the part's page, each with its own button.
+Other shops: Admin, **Add shop**, then their owner uses Seller dashboard, **Add parts**. Each shop says whether it delivers, whether parts can be picked up, and how long a delivery takes. “Buy now” takes the shop with the lowest price; the others are on the part's page, each with its own button.
 
 **Orders.** They arrive in Admin, Orders, and in the shop's own Orders page. Confirm, then move each one along. When you mark an order shipped you can add the courier, tracking number and link, and the customer sees them. An order that is picked up has “Ready for pickup” instead. The invoice is there as soon as an order is confirmed, and saves as a PDF from its own page. It is a bill, not a GST tax invoice.
 

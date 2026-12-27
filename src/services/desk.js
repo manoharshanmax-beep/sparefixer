@@ -7,7 +7,7 @@
 import { cancelReason, RETURN_REASONS } from '../data/delivery.js';
 import { isName } from './account.js';
 import { plain, vehicleName, withId } from './fitment.js';
-import { canStillCancel, cancelled, moved, nextStep, orderJson, quote, READY, RETURN_STEPS, returnedOf, returnUntil, stateOf, UNPAID } from './orders.js';
+import { canStillCancel, cancelled, linesOf, moved, nextStep, orderJson, quote, READY, RETURN_STEPS, returnedOf, returnUntil, shopOf, stateOf, sumOf, UNPAID } from './orders.js';
 
 export const no = (message, status = 409, code = '') => { throw Object.assign(Error(message), { status, code }); };
 const GROUP = { pending: ['payment_pending', 'placed'], confirmed: ['accepted'], processing: ['processing', 'packed'], shipped: ['shipped'], out_for_delivery: ['out_for_delivery', 'ready_for_pickup'], delivered: ['delivered'], cancelled: ['cancelled'] };
@@ -15,7 +15,9 @@ const tidy = (items) => (Array.isArray(items) ? items : []).slice(0, 50).map((i)
 // Only these can be changed from outside.
 const wish = ({ items, addressId, methods, note }) => ({ ...(items && { items: tidy(items) }), ...(addressId !== undefined && { addressId: addressId && String(addressId) }), ...(methods && { methods: Object.fromEntries(Object.entries(methods).filter(([, m]) => m === 'pickup' || m === 'delivery')) }), ...(note !== undefined && { note: String(note).slice(0, 500) }) });
 const view = (c, s) => ({ id: c.id, source: c.source, addressId: s.data.addresses.some((a) => a.id === c.addressId) ? c.addressId : null, methods: c.methods, coupon: '', payment: c.payment, note: c.note, order: c.order ? { id: c.order.id, status: c.order.status } : null, quote: c.order || !c.items.length ? null : quote(s, c) });
-const word = (s) => (s.test ? 'Test order' : 'Order'), sellers = (lines) => new Set(lines.map((l) => l.sellerId).filter(Boolean));
+const word = (s) => (s.test ? 'Test order' : 'Order');
+// Tells whoever sells these parts. The admin looks after those that no shop has listed.
+const tellSellers = (s, lines, text) => [...new Set(lines.map((l) => l.sellerId || 'admin'))].map((to) => s.notify(to, text, to === 'admin' ? '/admin/orders' : '/seller/orders'));
 
 // From the last look at price and stock to the saved order nothing is waited for, so two people never get the same last part.
 function place(s, c, { payment, checked, total }) {
@@ -23,10 +25,11 @@ function place(s, c, { payment, checked, total }) {
   if (bad.length) no(bad.length === 1 && bad[0].name ? `${bad[0].name}: ${bad[0].problem}` : 'Some parts cannot be ordered. Check your cart.', 409, 'cart_changed');
   if (stuck) no(stuck.problem, 409, 'delivery');
   if (!address) no('Choose an address first', 422, 'address');
+  if (online && q.open) no('Choose cash on delivery. The price of a part is still to be confirmed, so it cannot be paid online yet.', 409, 'payment');
   if (total != null && total !== q.total) no(`A price changed while you were here. The total is now ₹${q.total.toLocaleString('en-IN')}. Press again if you agree.`, 409, 'price_changed');
   if (q.lines.some((l) => l.fit === 'check') && !checked) no('Match the part number with your old part first, then tick the box', 409, 'unchecked');
   const at = Date.now(), id = 'SF' + at.toString(36).toUpperCase() + String(crypto.getRandomValues(new Uint16Array(1))[0] % 1000).padStart(3, '0'), product = (l) => s.productById.get(l.offerId);
-  const lines = q.lines.map((l) => ({ productId: l.offerId, name: l.name, brand: l.brand, partNo: l.partNo, qty: l.qty, price: l.price, fit: l.fit, sellerId: product(l).sellerId || null, shopId: product(l).shopId || null, shop: l.shop, method: q.shops.find((x) => x.id === l.shopId).method, vehicle: l.vehicle ? vehicleName(l.vehicle) : 'Universal', car: l.vehicle })), status = online ? UNPAID : 'Placed';
+  const lines = q.lines.map((l) => ({ productId: l.offerId, name: l.name, brand: l.brand, partNo: l.partNo, qty: l.qty, price: l.price, ...(!l.price && l.mrp && { mrp: l.mrp }), fit: l.fit, sellerId: product(l).sellerId || null, shopId: product(l).shopId || null, shop: l.shop, method: q.shops.find((x) => x.id === l.shopId).method, vehicle: l.vehicle ? vehicleName(l.vehicle) : 'Universal', car: l.vehicle })), status = online ? UNPAID : 'Placed';
   const order = { id, accountId: s.account.id, customer: isName(s.account.name) ? address.name : s.account.name, address: s.checkAddress ? s.checkAddress(address) : address, payment: online ? 'online' : 'cod', fee: q.shippingNote ? null : q.shipping, note: c.note, ...(s.account.guess && { unproven: true }), ...(+s.settings.returnDays > 0 && { returnDays: +s.settings.returnDays }), at, status, log: [{ status, at }], demo: !!s.test, total: q.total, expected: Object.fromEntries(q.shops.filter((x) => x.expected).map((x) => [x.id, x.expected])), checkout: c.id, source: c.source, lines };
   const work = [s.put('orders', order), s.stock(lines, -1), s.keep({ ...c, payment: order.payment, order: { id, status: online ? 'payment_pending' : 'placed' } })];
   if (!online) work.push(...tellPlaced(s, order));
@@ -34,7 +37,7 @@ function place(s, c, { payment, checked, total }) {
 }
 // Once an order is certain: the customer and every shop are told, and the parts leave the cart.
 export function tellPlaced(s, o) {
-  const work = [s.notify(o.accountId, `${word(s)} ${o.id} placed`, `/account/orders/${o.id}`), ...[...sellers(o.lines)].map((to) => s.notify(to, `New ${word(s).toLowerCase()} ${o.id} from ${o.customer}`, '/seller/orders'))];
+  const work = [s.notify(o.accountId, `${word(s)} ${o.id} placed`, `/account/orders/${o.id}`), ...tellSellers(s, o.lines, `New ${word(s).toLowerCase()} ${o.id} from ${o.customer}`)];
   if (o.source === 'cart') work.push(s.bought(o.accountId, (x) => o.lines.some((l) => l.productId === x.id && withId(l.car)?.id === withId(x.vehicle)?.id)));
   return work;
 }
@@ -43,16 +46,24 @@ export function cancelParts(s, o, shops, reason, by) {
   const open = shops.filter((id) => canStillCancel(stateOf(o, id)));
   if (!open.length) no(o.status === 'Cancelled' ? 'This order is already cancelled' : 'This order has already been sent');
   const { order, gone } = cancelled(o, open, reason), work = [s.put('orders', order), s.stock(gone, 1), s.notify(o.accountId, by === 'customer' ? `${word(s)} ${o.id} is cancelled` : `${word(s)} ${o.id} was cancelled: ${reason}`, `/account/orders/${o.id}`)];
-  if (o.status !== UNPAID) for (const to of sellers(gone)) if (to !== by) work.push(s.notify(to, `Order ${o.id} was cancelled${by === 'customer' ? ' by the customer' : ''}: ${reason}`, '/seller/orders'));
+  if (o.status !== UNPAID) work.push(...tellSellers(s, by === 'customer' ? gone : gone.filter((l) => l.sellerId && l.sellerId !== by), `Order ${o.id} was cancelled${by === 'customer' ? ' by the customer' : ''}: ${reason}`));
   return { order, done: Promise.all(work) };
 }
+// A part that was ordered before its price was known gets one when the order is confirmed. The customer reads it and can still cancel.
+function priced(o, shops, prices) {
+  const lines = o.lines.map((l, i) => { const price = Math.round(+prices?.[i] * 100) / 100; return !l.price && shops.includes(shopOf(l)) && price > 0 && price < 1e7 ? { ...l, price } : l; }), fresh = lines.filter((l, i) => l !== o.lines[i]);
+  if (!fresh.length) return { o, news: '' };
+  const total = sumOf(lines.filter((l) => stateOf(o, shopOf(l)) !== 'Cancelled')) + (o.fee || 0);
+  return { o: { ...o, lines, total }, news: `. ${fresh.map((l) => `${l.name} costs ₹${l.price}`).join(', ')}, so the total is ₹${total}${o.fee == null ? ' plus delivery' : ''}. If you do not agree, cancel the order` };
+}
 // A shop or the admin moves its part one step on, never back and never past a step.
-export function moveParts(s, o, shops, status, { day, courier, trackingNo, trackingUrl } = {}) {
-  const from = stateOf(o, shops[0]), cut = (v, n) => String(v || '').trim().slice(0, n), url = cut(trackingUrl, 400);
+export function moveParts(s, was, shops, status, { day, courier, trackingNo, trackingUrl, prices, supplier } = {}) {
+  const { o, news } = priced(was, shops, prices), from = stateOf(o, shops[0]), cut = (v, n) => String(v || '').trim().slice(0, n), url = cut(trackingUrl, 400);
   if (from === UNPAID || shops.some((id) => nextStep(o, id) !== status)) no(`This order is ${from.toLowerCase()} by now. Load the page again.`);
   if (url && !/^https?:\/\/[^\s"'<>]+$/.test(url)) no('The tracking link has to start with https://', 422);
-  const sent = status === 'Shipped' && cut(courier, 60) && { courier: cut(courier, 60), no: cut(trackingNo, 60), url }, order = { ...moved(o, status, shops), ...(sent && { sent: { ...o.sent, ...Object.fromEntries(shops.map((id) => [id, sent])) } }), ...(/^\d{4}-\d\d-\d\d$/.test(day) && { expected: { ...o.expected, ...Object.fromEntries(shops.map((id) => [id, day])) } }) };
-  return { order, done: Promise.all([s.put('orders', order), s.notify(o.accountId, `${word(s)} ${o.id} is now ${status.toLowerCase()}${sent ? `, sent with ${sent.courier}${sent.no && `, number ${sent.no}`}` : status === READY ? `. Pick it up at ${o.lines.find((l) => l.shopId === shops[0])?.shop}` : ''}`, `/account/orders/${o.id}`)]) };
+  if (shops.some((id) => linesOf(o, id).some((l) => !l.price))) no('Set the price of every part first', 422);
+  const sent = status === 'Shipped' && cut(courier, 60) && { courier: cut(courier, 60), no: cut(trackingNo, 60), url }, order = { ...moved(o, status, shops), ...(cut(supplier, 120) && { supplier: cut(supplier, 120) }), ...(sent && { sent: { ...o.sent, ...Object.fromEntries(shops.map((id) => [id, sent])) } }), ...(/^\d{4}-\d\d-\d\d$/.test(day) && { expected: { ...o.expected, ...Object.fromEntries(shops.map((id) => [id, day])) } }) };
+  return { order, done: Promise.all([s.put('orders', order), s.notify(o.accountId, `${word(s)} ${o.id} is now ${status.toLowerCase()}${sent ? `, sent with ${sent.courier}${sent.no && `, number ${sent.no}`}` : status === READY ? `. Pick it up at ${o.lines.find((l) => l.shopId === shops[0])?.shop}` : ''}${news}`, `/account/orders/${o.id}`)]) };
 }
 // ---- Returns ----
 function askReturn(s, o, i, body) {
@@ -62,7 +73,7 @@ function askReturn(s, o, i, body) {
   if (!RETURN_REASONS.includes(body.reason)) no('Choose a reason', 422);
   if (!details && body.reason !== RETURN_REASONS.at(-1)) no('Tell the shop what is wrong', 422);
   const r = { id: `${o.id}-B${(o.returns?.length || 0) + 1}`, line: i, shopId: l.shopId, name: l.name, partNo: l.partNo, amount: l.price * qty, qty, reason: body.reason, details, want: body.want === 'replacement' ? 'replacement' : 'refund', status: 'requested', note: '', at: Date.now() }, order = { ...o, returns: [...(o.returns || []), r] };
-  return { order, done: Promise.all([s.put('orders', order), ...(l.sellerId ? [s.notify(l.sellerId, `${o.customer} wants to return ${l.name} from order ${o.id}: ${r.reason}`, '/seller/orders')] : [])]) };
+  return { order, done: Promise.all([s.put('orders', order), ...tellSellers(s, [l], `${o.customer} wants to return ${l.name} from order ${o.id}: ${r.reason}`)]) };
 }
 // The shop's or the admin's answer to a return. Money paid online goes back through Razorpay after the part has arrived. Cash is paid back by hand, and `reference` says how.
 export function moveReturn(s, o, id, { status, note, reference, again }) {
@@ -71,7 +82,7 @@ export function moveReturn(s, o, id, { status, note, reference, again }) {
   if (status === 'rejected' && !text) no('Tell the customer why', 422);
   if (status === 'refunded' && !o.paid && !how) no('Write how you paid it back, for example the UPI reference', 422);
   const refund = online ? { status: 'pending', payment: o.paid } : status === 'refunded' ? { status: 'processed', reference: how } : null;
-  if (status === 'replaced' && !(s.productById.get(l.productId)?.stock >= r.qty)) no('There is none left in stock to send. Pay the money back instead.');
+  if (status === 'replaced' && l.sellerId && !(s.productById.get(l.productId)?.stock >= r.qty)) no('There is none left in stock to send. Pay the money back instead.');
   const paid = refund && { id: `${o.id}-R${(o.refunds?.length || 0) + 1}`, amount, at: Date.now(), why: `Returned: ${l.name}`, ...refund }, next = { ...r, status: online ? 'received' : status, ...(text && { note: text }), ...(paid && { refund: paid.id }) };
   const order = { ...o, returns: o.returns.map((x) => (x.id === id ? next : x)), ...(paid && { refunds: [...(o.refunds || []), paid] }) };
   const say = { approved: `Your return of ${l.name} was accepted${text && `: ${text}`}`, rejected: `Your return of ${l.name} was refused: ${text}`, received: `The shop has ${l.name} back${online ? `. ₹${amount} is on its way to you` : ''}`, refunded: online ? `₹${amount} for ${l.name} is on its way back to you` : `₹${amount} for ${l.name} was paid back: ${how}`, replaced: `Your replacement for ${l.name} is on its way${text && `: ${text}`}` }[status];
@@ -112,7 +123,7 @@ export async function desk(s, method, path, body = {}) {
     if (!o || (id ? !r : !o.lines[+i])) no('We could not find that part in your orders', 404);
     if (id && (step !== 'cancel' || !['requested', 'approved'].includes(r.status))) no('This return can no longer be stopped');
     const { order: next, done } = id ? { order: { ...o, returns: o.returns.map((x) => (x === r ? { ...r, status: 'cancelled' } : x)) } } : askReturn(s, o, +i, body);
-    if (id) { await s.put('orders', next); const l = o.lines[r.line]; if (l.sellerId) await s.notify(l.sellerId, `${o.customer} keeps ${l.name} from order ${o.id} after all`, '/seller/orders'); } else await done;
+    if (id) { await s.put('orders', next); await Promise.all(tellSellers(s, [o.lines[r.line]], `${o.customer} keeps ${r.name} from order ${o.id} after all`)); } else await done;
     return orderJson(next, s);
   }
   if (what === 'reviews' && method === 'POST') {

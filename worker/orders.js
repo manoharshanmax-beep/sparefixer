@@ -5,14 +5,17 @@ import { linesOf, orderJson, orderShops, returnState, stateOf, sumOf, UNPAID } f
 import { hold, look, payBack, payMethods, payMode, signed, startPay } from './pay.js';
 import { cleanAddress } from './rules.js';
 
+// The parts list of this version of the site. What no shop has listed is ordered from it, so its name, fit and MRP never come from the customer.
+const catalogue = (env) => env.ASSETS.fetch('https://sparefixer.com/data/parts.json').then((r) => r.json()).then(({ items }) => items.map((p) => ({ ...p, sub: subOf(p) }))).catch(() => no('The parts list did not load. Try again.', 503));
 // What the desk works on. Everything is read at this moment and written at once, so it is made right before it is used.
 export function deskFor(site, me) {
   const settings = site.read('settings', 'site') || {}, shopById = new Map(site.list('shops').filter((s) => !s.hidden).map((s) => [s.id, s]));
-  const productById = new Map(site.list('products').filter((p) => shopById.has(p.shopId)).map((p) => [p.id, { ...p, sub: p.sub || subOf(p), shop: shopById.get(p.shopId) }])), mine = me && site.read('mine', me.id)?.data;
+  const edits = new Map(site.parts && site.list('overrides').map((e) => [e.id, e]));
+  const productById = new Map((site.parts || []).map((p) => { const e = edits.get('part:' + p.id); return [p.id, e ? { ...p, ...e.fields, hidden: e.hidden } : p]; }).concat(site.list('products').filter((p) => shopById.has(p.shopId)).map((p) => [p.id, { ...p, sub: p.sub || subOf(p), shop: shopById.get(p.shopId) }]))), mine = me && site.read('mine', me.id)?.data;
   return {
     account: me && { ...me, guess: !!site.one('SELECT account FROM unproven WHERE account = ?', me.id) }, data: { addresses: mine?.addresses || [], vehicles: me ? mine?.vehicles || [] : undefined }, settings, shopById, productById, reviews: site.list('reviews'), test: !settings.open, bills: true, online: !!payMode(site.env, settings.open), checkAddress: cleanAddress, newId: site.newId,
     orders: () => site.ordersOf(me.id), checkout: (id) => site.read('checkouts', id), keep: (c) => { site.sql.exec("DELETE FROM records WHERE store = 'checkouts' AND json_extract(body, '$.at') < ?", Date.now() - 3 * 864e5); site.write('checkouts', c); return c; },
-    put: (store, item) => { site.write(store, item); return item; }, notify: (to, text, link) => site.tell(to, text, link),
+    put: (store, item) => { site.write(store, item); return item; }, notify: (to, text, link) => (to === 'admin' ? site.tellAdmins(text, link) : site.tell(to, text, link)),
     stock(lines, sign) { for (const l of lines) { const p = site.read('products', l.productId); if (p?.stock != null) site.restock(p, { ...p, stock: p.stock + sign * l.qty }); } },
     bought(id, gone) { const m = site.read('mine', id); if (m?.data?.cart) site.write('mine', { ...m, data: { ...m.data, cart: m.data.cart.filter((x) => !gone(x)), at: Math.max(Date.now(), (m.data.at || 0) + 1) } }); },
   };
@@ -21,6 +24,7 @@ const ORDER = (site, me, id) => { const o = site.read('orders', id); return o &&
 
 export async function orders(site, me, method, path, body, ip) {
   const [, what, id, step] = path.split('?')[0].split('/').map(decodeURIComponent), here = () => deskFor(site, me);
+  if (what === 'checkout') site.parts ||= await catalogue(site.env);
   if (what === 'payment-methods') return { online: here().online ? await payMethods(site.env) : null };
   if (me && what === 'checkout' && step === 'order') {
     if (!site.read('checkouts', id)?.order) { site.limit('order ' + me.id, 20, 60); site.limit('order ip ' + ip, 40, 60); }
@@ -86,7 +90,7 @@ function repaid(site, me, id, { refund, reference }) {
 // What a shop sees of an order: its own parts. The admin sees everything.
 export function forShop(o, me) {
   if (me.role === 'admin') return o;
-  const { rzp, checkout, refunds, payments, ...rest } = o, lines = o.lines.filter((l) => l.sellerId === me.id), shops = [...new Set(lines.map((l) => l.shopId))];
+  const { rzp, checkout, refunds, payments, supplier, ...rest } = o, lines = o.lines.filter((l) => l.sellerId === me.id), shops = [...new Set(lines.map((l) => l.shopId))];
   return { ...rest, paid: !!o.paid, returns: (o.returns || []).filter((r) => shops.includes(r.shopId)).map((r) => ({ ...r, status: returnState(o, r) })), refunds: (refunds || []).filter((r) => o.returns?.some((x) => x.refund === r.id && shops.includes(x.shopId))).map(({ id, amount, status, why, at }) => ({ id, amount, status, why, at })), lines, states: Object.fromEntries(shops.map((x) => [x, stateOf(o, x)])), log: o.log.filter((e) => !e.shop || shops.includes(e.shop)) };
 }
 
@@ -95,7 +99,7 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 export function bill(site, me, ref) {
   const [id, shopId] = ref.split(':'), o = me && site.read('orders', id), own = o ? linesOf(o, shopId) : [], part = own.length && orderJson(o, { ...deskFor(site, me) }).parts.find((p) => p.shop.id === shopId);
   if (!part?.invoice || !(me.role === 'admin' || o.accountId === me.id || own.every((l) => l.sellerId === me.id))) no('We could not find that invoice', 404);
-  const shop = site.read('shops', shopId) || { name: own[0].shop }, a = o.address, first = orderShops(o)[0] === shopId, fee = first ? o.fee || 0 : 0;
+  const shop = site.read('shops', shopId) || site.list('shops').find((x) => x.house) || { name: own[0].shop }, a = o.address, first = orderShops(o)[0] === shopId, fee = first ? o.fee || 0 : 0;
   return `<!doctype html><html lang="en"><meta charset="utf-8"><title>${esc(part.invoice)}</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:760px;margin:32px auto;padding:0 20px;color:#111}table{width:100%;border-collapse:collapse;margin:20px 0}td,th{padding:8px 6px;border-bottom:1px solid #ccc;text-align:left}td:last-child,th:last-child,.n{text-align:right}header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:24px}small{color:#555}button{font:inherit;padding:10px 18px;border:0;border-radius:8px;background:#111;color:#fff}@media print{button{display:none}}</style><meta name="viewport" content="width=device-width"><button onclick="print()">Save as PDF or print</button>
 <header><div><h1>Invoice</h1><b>${esc(shop.name)}</b><br>${esc([shop.address, shop.city, shop.state, shop.pin].filter(Boolean).join(', '))}<br>${esc(shop.phone)}${shop.gst ? `<br>GSTIN ${esc(shop.gst)}` : ''}</div><div><b>${esc(part.invoice)}</b><br>Order ${esc(o.id)}<br>${new Date(o.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium' })}<br>${o.payment === 'cod' ? 'Cash on delivery' : 'Paid online'}${part.method === 'pickup' ? ', picked up at the shop' : ''}</div></header>
 ${o.demo ? '<p><b>Test order. Nothing was sold.</b></p>' : ''}<p>For <b>${esc(a.name)}</b><br>${esc([a.line, a.landmark, a.city, a.state, a.pin].filter(Boolean).join(', '))}<br>${esc(a.phone)}</p>
