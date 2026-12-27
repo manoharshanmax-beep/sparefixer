@@ -239,6 +239,10 @@ async function world(env) {
   assert.ok((await a('GET', 'data')).notices.some((n) => n.text.includes('₹1500') && n.text.includes('₹3290')), 'the customer reads the price');
   assert.match(await (await a.raw('GET', 'bill/' + encodeURIComponent(id + ':sparefixer'))).text(), /3,000\.00/);
   o = await a('POST', `shop/orders/${id}/cancel`, { reason: 'Ordered by mistake', parts: [id + ':sparefixer'] }); assert.deepEqual([o.http, o.total, o.parts[0].status], [200, 290, 'cancelled'], 'and can still say no');
+  // a kind of part, for a vehicle no maker's list covers: no number to match, and never for a vehicle that does not use it
+  const audi = finishVehicle('car', 'Audi', { m: 'e-tron Sportback', ev: 1, g: [['e-tron Sportback', 2020, 2026, '']] }, { year: 2024, gen: 'e-tron Sportback', fuel: 'Electric' }), kind = async (offerId) => { await a('PUT', 'mine', { at: Date.now(), addresses: [ADDRESS], vehicles: [car, audi], cart: [] }); return a('POST', 'shop/checkout', { source: 'now', items: [{ offerId, qty: 1, vehicle: plain(audi) }] }); };
+  assert.match((await kind('type-oil-filters')).quote.lines[0].problem, /Not compatible/); c = await kind('type-brake-pads'); assert.deepEqual([c.quote.lines[0].problem, c.quote.lines[0].name, c.quote.open], ['', 'Brake pads', 1]);
+  c = await a('PATCH', 'shop/checkout/' + c.id, { addressId: ADDRESS.id }); r = await a('POST', `shop/checkout/${c.id}/order`, { payment: 'cod' }); assert.equal(r.http, 200, r.error);
   // the wrong vehicle, a part the admin has hidden, and a number that does not exist
   const problem = async (offerId, vehicle) => (await start([{ offerId, qty: 1, vehicle }])).quote.lines[0].problem; assert.match(await problem(p.id, { ...swift, model: 'Alto K10' }), /Not compatible/); assert.equal(await problem('nothing', swift), 'This part is no longer sold');
   await w.b('PUT', 'records/overrides/part:' + p.id, { fields: {}, hidden: true }); assert.equal(await problem(p.id, swift), 'This part is no longer sold');

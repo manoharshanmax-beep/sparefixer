@@ -4,6 +4,7 @@ import { Check, LoaderCircle, ShoppingCart } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { canBuy, fitFor, lacks, onRequest, plain, sure, vehicleName } from '../services/fitment.js';
 import { productPath, samePart } from '../services/catalogue.js';
+import { applies, partTypeByName } from '../data/partTypes.js';
 import { newId } from '../services/storage.js';
 import { Price } from './ProductCard.jsx';
 import { Dialog, Field, isPhone, need, ProductPhoto, useForm } from './ui.jsx';
@@ -59,7 +60,8 @@ export default function BuyButtons({ product: p, qty = 1, wide, vehicle, how }) 
     if (r) setTimeout(() => alive.current && setState(''), 1400);
   };
   const buy = () => go('buy', p, qty, v, how, () => setState('buying'));
-  if (v && fitFor(p, v).state === 'no') return <button className={`btn line${size}`} disabled>Not compatible with your vehicle</button>;
+  const kind = v && partTypeByName(p.sub);
+  if (v && fitFor(p, v).state === 'no') return kind && !p.asType && applies(kind, v.type, v) ? <Link className={`btn line${size}`} to={`/part/${kind.id}`}>Find one for your {v.model}</Link> : <button className={`btn line${size}`} disabled>Not compatible with your vehicle</button>;
   if (!toBuy(s, p, v)) {
     const why = lacks(s.everyOffer(p)), told = state === 'told', wait = async () => { if (await go('back', p, qty, v) && alive.current) setState('told'); };
     if (p.asType) return <button className="btn line" onClick={() => go('quote', p, qty, v)}>Ask for this part</button>;

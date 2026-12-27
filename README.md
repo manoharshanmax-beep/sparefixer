@@ -74,6 +74,7 @@ Open `/admin` on sparefixer.com. The first time, it asks for the setup code and 
 
 - **No shop has listed it:** the order comes to you without a price. Admin, Orders: ask a shop for its price, call the customer, press **Set price and confirm**. You can note which shop it comes from; only you see that. The customer gets a message with the price and the total, and can still cancel. These orders are paid in cash. The MRP is shown as “printed MRP”, never as the price.
 - **A shop has it with a price and a stock count:** it is bought at that price, and the shop gets the order. The cheapest shop comes first.
+- **The makers' lists have no number for the vehicle:** the kind of part, for example “Brake pads for your e-tron”, is ordered in the same way. Find the right number for the vehicle before you confirm the price.
 - **Every shop that has it is sold out:** Notify me.
 
 To sell parts yourself at a fixed price:

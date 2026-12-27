@@ -81,7 +81,10 @@ export function priceFor(product, v) {
 // Only a shop knows its price and what is on its shelf. Without both, a part is asked about and never ordered.
 export const canBuy = (p) => p.price > 0 && p.stock > 0 && !p.paused;
 // A catalogue part that no shop has listed. It can still be ordered: Sparefixer gets it from a shop, and the customer hears the price before it is sent.
-export const onRequest = (p) => !p.shopId && !p.sellerId && !p.asType && !p.hidden;
+export const onRequest = (p) => !p.shopId && !p.sellerId && !p.hidden;
+// A kind of part, ordered without a part number, for vehicles the makers' lists do not cover. Sparefixer matches the number for the vehicle before it is sent.
+// shortcut: not in backend/, add it there before orders by kind are wanted with the marketplace server.
+export const typeItem = (t) => ({ id: 'type-' + t.id, asType: t, name: t.name, brand: 'Exact part number confirmed by phone', partNo: '', cat: t.cat, sub: t.name, pic: t.pic, about: t.does });
 export const soldOut = (p) => !!p.paused || (p.stock != null && p.stock <= 0);
 // What keeps a part from being ordered, from the shops that have it: 'stock' has a price but no stock count, 'price' has no price yet,
 // 'back' is sold out, and 'quote' means that no shop has listed it.

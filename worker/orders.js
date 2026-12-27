@@ -4,9 +4,11 @@ import { cancelParts, desk, moveParts, moveReturn, no, tellPlaced } from '../src
 import { linesOf, orderJson, orderShops, returnState, stateOf, sumOf, UNPAID } from '../src/services/orders.js';
 import { hold, look, payBack, payMethods, payMode, signed, startPay } from './pay.js';
 import { cleanAddress } from './rules.js';
+import { PART_TYPES } from '../src/data/partTypes.js';
+import { typeItem } from '../src/services/fitment.js';
 
 // The parts list of this version of the site. What no shop has listed is ordered from it, so its name, fit and MRP never come from the customer.
-const catalogue = (env) => env.ASSETS.fetch('https://sparefixer.com/data/parts.json').then((r) => r.json()).then(({ items }) => items.map((p) => ({ ...p, sub: subOf(p) }))).catch(() => no('The parts list did not load. Try again.', 503));
+const catalogue = (env) => env.ASSETS.fetch('https://sparefixer.com/data/parts.json').then((r) => r.json()).then(({ items }) => [...PART_TYPES.map(typeItem), ...items.map((p) => ({ ...p, sub: subOf(p) }))]).catch(() => no('The parts list did not load. Try again.', 503));
 // What the desk works on. Everything is read at this moment and written at once, so it is made right before it is used.
 export function deskFor(site, me) {
   const settings = site.read('settings', 'site') || {}, shopById = new Map(site.list('shops').filter((s) => !s.hidden).map((s) => [s.id, s]));

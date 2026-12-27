@@ -53,7 +53,7 @@ export function quote(s, { items, addressId, methods = {} }) {
     const vehicle = withId(w.vehicle), l = lineWith(s.productById.get(w.offerId), { key: `${w.offerId}@${vehicle?.id || ''}`, id: w.offerId, qty: w.qty, vehicle }), p = l.product, price = p?.price > 0 ? p.price : null, all = (used.get(w.offerId) || 0) + w.qty; // the same part can be there twice, for two vehicles
     const problem = lineProblem(l, garage) || (p.stock != null && all > p.stock ? `Only ${p.stock} left` : '');
     if (!problem) used.set(w.offerId, all);
-    return { offerId: w.offerId, productId: w.offerId, key: l.key, qty: w.qty, vehicle, name: p?.name, brand: p?.brand, partNo: p?.partNo, shopId: p?.shop?.id || HOUSE.id, shop: p?.shop?.name || HOUSE.name, fit: p && FIT[fitFor(p, vehicle).state], price, mrp: p?.mrp || null, discount: 0, total: problem || !price ? null : price * w.qty, available: p?.stock ?? 99, problem };
+    return { offerId: w.offerId, productId: w.offerId, key: l.key, qty: w.qty, vehicle, name: p?.name, brand: p?.brand, partNo: p?.partNo, shopId: p?.shop?.id || HOUSE.id, shop: p?.shop?.name || HOUSE.name, fit: p && (p.asType ? 'number' : FIT[fitFor(p, vehicle).state]), price, mrp: p?.mrp || null, discount: 0, total: problem || !price ? null : price * w.qty, available: p?.stock ?? 99, problem };
   });
   const good = lines.filter((l) => !l.problem), fee = +s.settings.deliveryFee || 0;
   const shops = [...new Set(good.map((l) => l.shopId))].map((id) => {
