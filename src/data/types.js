@@ -1,6 +1,6 @@
 // Vehicle types. `plate` picks the number plate colour used in India:
 // white for private vehicles, yellow for commercial ones. Electric vehicles are always green.
-// `photo` is a real model; `pic` is our own drawing, used where we hold no photo.
+// `photo` is a real model; `pic` is a typical one, from data/photos.js.
 export const TYPES = [
   { id: 'car', label: 'Car', many: 'Cars', plate: 'white', photo: 'car/maruti-suzuki/2022-baleno-2022-2026-car1633.webp' },
   { id: 'suv', label: 'SUV or MUV', many: 'SUVs and MUVs', plate: 'white', photo: 'suv/tata/2023-nexon-car2333.webp' },

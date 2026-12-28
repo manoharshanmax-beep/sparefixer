@@ -1,7 +1,10 @@
+import { Fragment } from 'react';
 import { AREA } from '../data/delivery.js';
 import { Link, useParams } from 'react-router-dom';
 import { useStore } from '../context/Store.jsx';
 import { GUIDES } from '../data/guides.js';
+import { LICENCES, MODELS } from '../data/models.js';
+import { PHOTOS, PHOTO_LICENCES } from '../data/photos.js';
 import { LIVE } from '../services/live.js';
 import { inr } from '../services/text.js';
 import { GuideCards, Note, PartPic, useSeo } from '../components/ui.jsx';
@@ -10,12 +13,15 @@ import NotFound from './NotFound.jsx';
 const Page = ({ title, children, seo }) => { useSeo(title, seo || ''); return <div className="wrap page"><div className="prose"><h1>{title}</h1>{children}</div></div>; };
 const Draft = () => <Note kind="warn">Draft. Sparefixer has not published this policy yet. The points marked “to confirm” must be filled in and checked before real orders open.</Note>;
 
+const CREDITED = Object.values(PHOTOS).filter((p) => p.by);
 // What this copy of the site does with an order: real, a test that is saved online, or a demo in this browser.
 const useMode = () => { const { online, site } = useStore(); return online ? (site.ordersOpen ? 'open' : 'test') : 'demo'; };
 export const About = () => { const mode = useMode(); return <Page title="About Sparefixer" seo="Sparefixer helps vehicle owners in India find the right spare part by vehicle and part number.">
   <p>Sparefixer helps vehicle owners in India find the right spare part. You choose the vehicle, we show the part numbers that makers list for it, and you decide whether to buy it here or take the number to a shop near you.</p>
   <h2>How we show fit</h2><p>A green tick means the maker’s own record names your exact variant. An amber note means the maker lists your model, but the number on your old part still needs checking. If no record names your vehicle, we say so and hide the price.</p>
   <h2>Where the information comes from</h2><p>Part numbers and printed MRPs come from lists published by Maruti Suzuki, Bosch, SKF and NGK. Each part page links to its source. Shops on the map come from OpenStreetMap and Overture Maps, which are public listings and not Sparefixer sellers.</p>
+  <h2>Photos</h2><p>The photos of parts show a typical part, not the exact one you order. Photographers: {CREDITED.map((p, i) => <Fragment key={p.name}>{i > 0 && ', '}<a className="link" href={p.source} target="_blank" rel="noreferrer">{p.by}</a> ({p.name.replace('vehicle-', '').replaceAll('-', ' ')}, {PHOTO_LICENCES[p.licence] ? <a className="link" href={PHOTO_LICENCES[p.licence]} target="_blank" rel="noreferrer">{p.licence}</a> : p.licence})</Fragment>)}. We cropped them or took them off their background, and painted out number plates and makers’ names. The other photos are from <a className="link" href={PHOTO_LICENCES['Unsplash License']} target="_blank" rel="noreferrer">Unsplash</a> and <a className="link" href={PHOTO_LICENCES['Pexels License']} target="_blank" rel="noreferrer">Pexels</a>.</p>
+  <h2>3D models by other makers</h2><p>{Object.values(MODELS).filter((m) => m.real).map((m, i) => <Fragment key={m.id}>{i > 0 && ', '}<a className="link" href={m.source} target="_blank" rel="noreferrer">{m.name}</a> by {m.by}</Fragment>)}. All under <a className="link" href={LICENCES['CC BY 4.0']} target="_blank" rel="noreferrer">CC BY 4.0</a>, with new finishes and made smaller for the web. We drew the other 3D parts ourselves.</p>
   {LIVE ? <><h2>Who sells the parts</h2><p>Shops register on Sparefixer, and we check each one before customers see it. They set their own prices and stock. A badge on a shop’s page means we have also checked its business papers.</p></> : <><h2>{mode === 'open' ? 'Who sells the parts' : 'What is still a test'}</h2><p>{{ open: 'Shops set their own prices and stock, and send you the part. The order names the shop.', test: 'Shops, accounts and orders are saved on our server, but Sparefixer is not open for real orders yet: no money is taken and nothing is delivered.', demo: 'Customer accounts, orders and payments are demonstrations stored in your browser. No money is taken and nothing is delivered.' }[mode]}</p></>}<p><Link className="link" to="/contact">Contact us</Link></p></Page>; };
 // The delivery pages work with real orders only, so the demo store says that instead of showing made-up deliveries.
 export const DeliveryOff = () => <Page title="Deliver for Sparefixer"><p>Delivery partners bring parts from shops to customers in {AREA}. Their pages, with orders, navigation and earnings, open together with real orders.</p><p>Do you have a bike, an auto or a van and want to help from the start? <Link className="link" to="/contact">Contact us</Link>.</p></Page>;
@@ -30,7 +36,7 @@ const DEMO_QA = (s = {}) => [
   ['Can I buy a part that has no price?', LIVE ? 'Not yet. Press “Request price” on the part. We get your question with the part number and your vehicle, and call you with a price. You can order as soon as a shop has set its price and stock.' : 'Yes. Press Buy now. We get the part from a shop and call you with the price and the delivery date before we send it. If you do not agree, cancel the order. You pay cash on delivery.'],
   ['How do I pay, and where do you deliver?', `${s.site?.online ? 'Cash on delivery, UPI, cards and net banking' : 'Cash on delivery'}, in the ${AREA} area.`],
   ['Are orders real?', s.site?.ordersOpen ? 'Yes. The shop gets your order at once and prepares it.' : 'Not yet. Checkout is a test. No payment is taken and nothing is delivered.'],
-  ['Are the pictures real photos?', 'The large pictures are our own 3D pictures of a typical part of that kind, so yours may look different. When we hold the maker’s photo of that exact number, it is the second picture on the product page. Photos added by a shop come first.'],
+  ['Are the pictures real photos?', 'The large pictures are 3D pictures of a typical part of that kind, so yours may look different. When we hold the maker’s photo of that exact number, it is the second picture on the product page. Photos added by a shop come first.'],
   ['Why does my vehicle have only a few part numbers?', 'Every vehicle here lists the kinds of parts it uses. A part number appears only when a maker’s own list names your model. For the rest, take your old part to a shop and match its number.'],
   ['Are the shops on the map checked by Sparefixer?', 'No. Public listings come from OpenStreetMap and Overture Maps. Call before you travel. Orange pins are shops that Sparefixer or their owners added here.'],
   ['How do I put my shop on Sparefixer?', 'Contact us. We give you an email and password, and you add your shop, photos and parts yourself. Everyone sees them straight away, on every phone.'],

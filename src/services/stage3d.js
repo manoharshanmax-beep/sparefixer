@@ -4,18 +4,20 @@ import { Box3, DirectionalLight, Group, Mesh, MeshBasicMaterial, NeutralToneMapp
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { asset } from './catalogue.js';
+import { MODELS } from '../data/models.js';
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), files = new Map();
-export function model(name) {
-  if (!files.has(name)) files.set(name, loader.loadAsync(asset(`images/models/${name}.glb`)).then(({ scene }) => scene).catch((e) => { files.delete(name); throw e; }));
+// progress(share) runs while it downloads, with 0 to 1.
+export function model(name, progress) {
+  if (!files.has(name)) files.set(name, loader.loadAsync(asset(MODELS[name].file), (e) => e.total && progress?.(e.loaded / e.total)).then(({ scene }) => scene).catch((e) => { files.delete(name); throw e; }));
   return files.get(name);
 }
 
 // The studio: four soft panels around the part, as in the pictures. [x, y, z, width, height, brightness]
 const PANELS = [[-2.6, 6.2, 2.2, 5.5, 5.5, 13], [4.8, 2.6, -1.5, 1.6, 5, 20], [.5, 4.5, -4.5, 5, 1.6, 16], [1.2, 3.2, 6, 5, 1.8, 7], [-5.2, 1.6, 2.4, 1.1, 5, 6], [5.6, .2, 2.4, 2.6, 2.8, 6], [-5.4, .1, 2.6, 2, 2.4, 3.4]];
-export function studio(renderer) {
-  const room = new Scene(), made = []; room.background = new Color(.1, .108, .12);
-  for (const [x, y, z, w, h, power] of PANELS) { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(power, power, power), side: DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); made.push(m); }
+export function studio(renderer, walls = new Color(.1, .108, .12), panels = PANELS) {
+  const room = new Scene(), made = []; room.background = walls;
+  for (const [x, y, z, w, h, power] of panels) { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(power, power, power), side: DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); room.add(m); made.push(m); }
   const pm = new PMREMGenerator(renderer), map = pm.fromScene(room, .02).texture;
   pm.dispose(); made.forEach((m) => { m.geometry.dispose(); m.material.dispose(); });
   return map;
@@ -45,10 +47,10 @@ const ROOM = 1.6; // the canvas is this much larger than its box, so a part can 
 // One turntable. turn() leans it, drag() spins it, zoom() moves closer. It only draws while something moves.
 export function createStage() {
   const canvas = document.createElement('canvas'), r = render3d(canvas), scene = new Scene(), table = new Group(), camera = new PerspectiveCamera(21.5, 1, .1, 100);
-  const sun = new DirectionalLight('#fff', 1.1), floor = new Mesh(new PlaneGeometry(2.9, 2.9), new ShadowMaterial({ opacity: .5 }));
+  const sun = new DirectionalLight('#fff', 1.1), rim = new DirectionalLight('#ff5a1f', .1), floor = new Mesh(new PlaneGeometry(2.9, 2.9), new ShadowMaterial({ opacity: .5 }));
   scene.environment = studio(r); sun.position.set(-1.1, 4.8, 1.1); sun.castShadow = true; sun.shadow.mapSize.set(768, 768); sun.shadow.radius = 14; sun.shadow.blurSamples = 20; sun.shadow.bias = -.0004;
   Object.assign(sun.shadow.camera, { left: -1.9, right: 1.9, top: 1.9, bottom: -1.9, near: .5, far: 10 });
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(table, sun, floor);
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; rim.position.set(3, 1.6, -3); scene.add(table, sun, rim, floor);
   let part = null, el = 24 * rad, dist = 5, aim = new Vector3(), raf = 0, last = 0;
   const now = { yaw: 0, tilt: 0, near: 1 }, to = { ...now };
 
@@ -78,8 +80,8 @@ export function createStage() {
   };
   return {
     canvas,
-    async show(name) {
-      const file = await model(name);
+    async show(name, progress) {
+      const file = await model(name, progress);
       if (part) table.remove(part);
       Object.assign(now, { yaw: 0, tilt: 0, near: 1 }); Object.assign(to, now); table.rotation.y = 0;
       const { az = -38, el: e = 24, lens = 95, fill = .86 } = file.userData, inner = file.clone(), box = new Box3().setFromObject(inner), c = box.getCenter(new Vector3());
@@ -92,7 +94,10 @@ export function createStage() {
     into(box) { const px = Math.round(Math.min(box.clientWidth, box.clientHeight) * ROOM); r.setSize(px, px); r.render(scene, camera); box.append(canvas); },
     turn(yaw, tilt) { to.yaw = yaw; to.tilt = tilt; wake(); },
     drag(dx, dy) { to.yaw += dx; to.tilt = Math.max(-.5, Math.min(1.1, to.tilt + dy)); wake(); },
-    zoom(on) { to.near = on ? .52 : 1; wake(); },
+    // 1 is the whole part, smaller is closer. Returns where it stops.
+    zoom(near) { to.near = Math.max(.34, Math.min(1, near)); wake(); return to.near; },
+    // The short way back to the first view.
+    reset() { now.yaw -= Math.round(now.yaw / (2 * Math.PI)) * 2 * Math.PI; to.yaw = to.tilt = 0; to.near = 1; wake(); },
     dispose() { cancelAnimationFrame(raf); part = null; scene.environment.dispose(); r.dispose(); r.forceContextLoss(); canvas.remove(); },
   };
 }

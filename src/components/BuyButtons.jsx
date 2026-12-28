@@ -6,6 +6,7 @@ import { canBuy, fitFor, lacks, onRequest, plain, sure, vehicleName } from '../s
 import { productPath, samePart } from '../services/catalogue.js';
 import { applies, partTypeByName } from '../data/partTypes.js';
 import { newId } from '../services/storage.js';
+import { looking } from '../services/looking.js';
 import { Price } from './ProductCard.jsx';
 import { Dialog, Field, isPhone, need, ProductPhoto, useForm } from './ui.jsx';
 
@@ -35,7 +36,7 @@ export function useBuy() {
   const s = useStore(), checkout = useCheckout(), { vehicle, setDialog, toast, addToCart } = s;
   const finish = (act, p, qty, v, how, lock) => (act === 'cart' ? addToCart(p, qty, v) : (lock?.(), checkout({ source: 'now', items: [{ offerId: p.id, qty, vehicle: p.universal ? null : plain(v) }], ...(how && p.shopId && { methods: { [p.shopId]: how } }) }), true));
   return function go(act, p, qty = 1, v = vehicle, how = '', lock) {
-    if (!v && !p.universal && act !== 'back') { setDialog({ name: 'vehicle', then: (picked) => go(act, p, qty, picked, how, lock) }); return false; }
+    if (!v && !p.universal && act !== 'back') { setDialog({ name: 'vehicle', quick: p.asType, start: looking.at, then: (picked) => go(act, p, qty, picked, how, lock) }); return false; }
     if (fitFor(p, v).state === 'no') { toast(`This part is not compatible with your ${vehicleName(v)}.`); return false; }
     // Signed in there is nothing to ask: the message comes by itself.
     if (act === 'back' && s.account?.phone && !s.live) return waitFor(s, p, v, s.account.phone).then(() => { toast('We tell you under Notifications when a shop has it.'); return true; }, () => false);

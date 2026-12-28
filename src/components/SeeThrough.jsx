@@ -6,13 +6,16 @@ import { SEE_THROUGH } from '../data/seeThrough.js';
 import { applies } from '../data/partTypes.js';
 import { can3d } from '../services/can3d.js';
 import { asset } from '../services/catalogue.js';
+import { LICENCES, MODELS } from '../data/models.js';
 
-// A see-through car and bike with every part at its place. Point at one, or at its name in the list, and it lights up.
+const KINDS = { body: 'Outside', car: 'Inside', bike: 'Bike' }, credit = MODELS['concept-car'];
+
+// A whole car, and a see-through car and bike with every part at its place. Point at one, or at its name in the list, and it lights up.
 // Without 3D (data saver, an old phone, no connection) the still picture stays and the list does the same job.
 export default function SeeThrough() {
   const { vehicle } = useStore(), go = useNavigate();
   const box = useRef(null), car = useRef(null), drag = useRef(null), frame = useRef(0);
-  const [shown, setKind] = useState('car'), kind = vehicle ? (/bike|scooter/.test(vehicle.type) ? 'bike' : 'car') : shown; // your own kind of vehicle, and only the parts it has
+  const [shown, setKind] = useState('body'), bike = /bike|scooter/.test(vehicle?.type), kind = bike ? 'bike' : vehicle && shown === 'bike' ? 'body' : shown; // your own kind of vehicle, and only the parts it has
   const [near, setNear] = useState(false), [live, setLive] = useState(false), [on, setOn] = useState(null);
   const groups = SEE_THROUGH[kind].map(([title, list]) => [title, list.filter(([, t]) => !vehicle || applies(t, vehicle.type, vehicle))]).filter(([, list]) => list.length), typeOf = (pic) => groups.flatMap(([, list]) => list).find(([p]) => p === pic)?.[1], part = on && typeOf(on);
 
@@ -57,14 +60,15 @@ export default function SeeThrough() {
       <div className="wrap see-in">
         <div className="see-copy">
           <h2>Don’t know its name? Point at it.</h2>
-          <p>Every part sits where it does on a typical petrol {kind}. {live ? 'Drag to turn it. Pick a part to see what it does and which number fits yours.' : 'Pick a part to see what it does and which number fits yours.'}</p>
-          {!vehicle && <div className="see-switch" role="group" aria-label="Vehicle">{['car', 'bike'].map((k) => <button key={k} aria-pressed={k === kind} onClick={() => setKind(k)}>{k === 'car' ? 'Car' : 'Bike'}</button>)}</div>}
+          <p>{kind === 'body' ? 'A concept car, not one you can buy, with its parts where yours are. ' : `Every part sits where it does on a typical petrol ${kind}. `}{live ? 'Drag to turn it. Pick a part to see what it does and which number fits yours.' : 'Pick a part to see what it does and which number fits yours.'}</p>
+          {!bike && <div className="see-switch" role="group" aria-label="View">{Object.keys(KINDS).filter((k) => !vehicle || k !== 'bike').map((k) => <button key={k} aria-pressed={k === kind} onClick={() => setKind(k)}>{KINDS[k]}</button>)}</div>}
         </div>
         <div className="see-list">{groups.map(([title, list], i) => <details key={kind + title} name="see" open={!i}><summary>{title}<ChevronDown size={18} aria-hidden="true" /></summary>
           <div>{list.map(([pic, t]) => <Link key={pic} to={`/part/${t.id}`} className={pic === on ? 'on' : ''} onPointerEnter={light(pic)} onPointerLeave={light(null)} onFocus={light(pic)} onBlur={light(null)}>{t.name}</Link>)}</div></details>)}</div>
         <div ref={box} className={`see-stage ${live ? 'live' : ''} ${on ? 'lit' : ''}`} onPointerDown={down} onPointerMove={move} onPointerLeave={leave} onClick={click}>
-          <img src={asset(`images/hero/see-${kind}.webp`)} alt={`A see-through ${kind} with its parts inside`} width={kind === 'car' ? 1640 : 1400} height="800" loading="lazy" draggable="false" />
+          <img src={asset(`images/hero/see-${kind}.webp`)} alt={kind === 'body' ? 'A grey concept car' : `A see-through ${kind} with its parts inside`} width={kind === 'bike' ? 1400 : 1640} height="800" loading="lazy" draggable="false" />
           {part && <><i className="see-dot" /><Link className="see-tag" to={`/part/${part.id}`}>{part.name}</Link></>}
+          {kind === 'body' && <p className="see-credit">3D model: <a href={credit.source} target="_blank" rel="noreferrer">{credit.name}</a> by {credit.by}, <a href={LICENCES[credit.licence]} target="_blank" rel="noreferrer">{credit.licence}</a>, {credit.changed}</p>}
         </div>
       </div>
     </section>

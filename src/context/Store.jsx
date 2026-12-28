@@ -10,6 +10,7 @@ import { categoryOf, subOf } from '../data/categories.js';
 import { PART_TYPES, partTypeByName } from '../data/partTypes.js';
 import { canBuy, fitFor, lacks, onRequest, vehicleName } from '../services/fitment.js';
 import { addVehicle, dropVehicle, editVehicle } from '../services/account.js';
+import { looking } from '../services/looking.js';
 import { metres } from '../services/location.js';
 import { answer, demoDesk } from '../services/demo.js';
 import { cancelParts, moveParts, moveReturn } from '../services/desk.js';
@@ -178,7 +179,7 @@ export function StoreProvider({ children }) {
 
   // Every "Add to cart" button on the site calls this one function.
   const addToCart = useCallback((part, qty = 1, forVehicle = vehicle) => {
-    if (!forVehicle && !part.universal) { setDialog({ name: 'vehicle', then: (v) => addToCart(part, qty, v) }); return; }
+    if (!forVehicle && !part.universal) { setDialog({ name: 'vehicle', quick: part.asType, start: looking.at, then: (v) => addToCart(part, qty, v) }); return; }
     if (fitFor(part, forVehicle).state === 'no') { toast(`This part is not compatible with your ${vehicleName(forVehicle)}, so it was not added.`); return; }
     const product = bestOffer(part) || part;
     // No price or no stock count means the shop has to be asked first.

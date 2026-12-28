@@ -10,6 +10,7 @@ import { AskStock } from './BuyButtons.jsx';
 import { Dialog, Loading, Plate } from './ui.jsx';
 import Search from './Search.jsx';
 import VehiclePicker from './VehiclePicker.jsx';
+import { looking, modelInAddress } from '../services/looking.js';
 import Garage from './Garage.jsx';
 import ProfileDialog from './ProfileDialog.jsx';
 import { missing } from '../services/account.js';
@@ -84,7 +85,9 @@ export default function Layout() {
   const nav = useNavigate();
   const { account, vehicle, data, dialog, setDialog, place, theme, setTheme, toasts } = s;
   const [menu, setMenu] = useState(''); // 'account', 'drawer', 'place'
-  const { pathname, search } = useLocation();
+  const { pathname, search } = useLocation(), at = modelInAddress({ pathname, search });
+  // Home and the list of brands start over; every other page keeps the last model looked at.
+  useEffect(() => { if (at || ['/', '/brands'].includes(pathname)) looking.at = at; }, [pathname, search]); // eslint-disable-line
   const [offline, setOffline] = useState(!navigator.onLine);
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); setMenu(''); }, [pathname]);
   useEffect(() => { const f = () => setOffline(!navigator.onLine); addEventListener('online', f); addEventListener('offline', f); return () => { removeEventListener('online', f); removeEventListener('offline', f); }; }, []);
@@ -106,7 +109,7 @@ export default function Layout() {
             <Logo />
             <Search initial={query} />
             <div className="top-tools">
-              <button className="my-vehicle" onClick={() => setDialog({ name: 'vehicle' })} aria-label={vehicle ? `Your vehicle: ${vehicleName(vehicle)}. Change` : 'Select your vehicle'}>{vehicle ? <Plate vehicle={vehicle} /> : <><Car size={20} /><span>Select your vehicle</span></>}</button>
+              <button className="my-vehicle" onClick={() => setDialog({ name: 'vehicle' })} aria-label={vehicle ? `Your vehicle: ${vehicleName(vehicle)}. Change` : at ? `${at.make} ${at.model}. Save it as your vehicle` : 'Select your vehicle'}>{vehicle ? <Plate vehicle={vehicle} /> : <><Car size={20} /><span>{at ? `${at.make} ${at.model}` : 'Select your vehicle'}</span></>}</button>
               <Link className="icon-btn wish" to="/wishlist" aria-label={`Wishlist, ${data.wishlist.length} saved`}><Heart size={21} />{data.wishlist.length > 0 && <span className="count" aria-hidden="true">{data.wishlist.length}</span>}</Link>
               <Link className="icon-btn wish" to="/compare" aria-label={`Compare, ${data.compare.length} parts`}><GitCompareArrows size={21} />{data.compare.length > 0 && <span className="count" aria-hidden="true">{data.compare.length}</span>}</Link>
               <Link className="icon-btn" to="/cart" aria-label={`Cart, ${cartCount} items`}><ShoppingCart size={21} />{cartCount > 0 && <span className="count" aria-hidden="true" key={cartCount}>{cartCount}</span>}</Link>
@@ -142,11 +145,12 @@ export default function Layout() {
 const Banner = ({ b }) => <section className="sheet row" style={{ flexWrap: 'nowrap', gap: 16 }}>{b.image && <span className="photo" style={{ width: 96, height: 72, flex: 'none' }}><img src={b.image} alt="" /></span>}<div><h2 className="h3">{b.title}</h2>{b.text && <p className="soft">{b.text}</p>}{b.link && <Link className="link" to={b.link}>See more</Link>}</div></section>;
 function VehicleDialog() {
   const { data, vehicle, dialog, setDialog, pickVehicle, clearVehicle, toast } = useStore();
-  const [adding, setAdding] = useState(!data.vehicles.length);
-  const done = (v) => { const then = dialog.then; setDialog(null); pickVehicle(v); if (then) then(v); else toast(`Showing parts for your ${vehicleName(v)}`, { label: 'See parts', to: '/parts' }); };
+  // Opened for a model: only what is still missing is asked, not its type, make and name again.
+  const [start] = useState(() => dialog.start || looking.at), [adding, setAdding] = useState(!data.vehicles.length || !!dialog.start);
+  const done = (v) => { const then = dialog.then; looking.at = null; setDialog(null); pickVehicle(v); if (then) then(v); else toast(`Showing parts for your ${vehicleName(v)}`, { label: 'See parts', to: '/parts' }); };
   return (
-    <Dialog className="wide" title={adding || !data.vehicles.length ? 'Select your vehicle' : 'My garage'} onClose={() => setDialog(null)}>
-      {adding || !data.vehicles.length ? <VehiclePicker onDone={done} /> : (
+    <Dialog className="wide" title={adding || !data.vehicles.length ? (start ? `Your ${start.make} ${start.model}` : 'Select your vehicle') : 'My garage'} onClose={() => setDialog(null)}>
+      {adding || !data.vehicles.length ? <VehiclePicker start={start || undefined} quick={dialog.quick} onDone={done} /> : (
         <div className="stack"><Garage onUse={done} />
           <div className="row"><button className="btn line" onClick={() => setAdding(true)}><Plus size={18} />Add another vehicle</button>{vehicle && !dialog.then && <button className="btn quiet" onClick={() => { clearVehicle(); setDialog(null); toast('No vehicle selected. Parts for every vehicle are shown.'); }}>Browse without a vehicle</button>}</div>
         </div>

@@ -8,6 +8,7 @@ import { setArea } from '../data/delivery.js';
 import { loadParts, loadVehicles, onePerPart, useData } from '../services/catalogue.js';
 import { canBuy, finishVehicle, fitFor, plain, priceFor, vehicleName } from '../services/fitment.js';
 import { addVehicle, dropVehicle, editVehicle } from '../services/account.js';
+import { looking } from '../services/looking.js';
 import { metres } from '../services/location.js';
 import { forget, load, save } from '../services/storage.js';
 import { onNews } from '../services/news.js';
@@ -174,7 +175,7 @@ export function LiveStoreProvider({ children }) {
   }), [update]);
 
   const addToCart = useCallback((part, qty = 1, forVehicle = vehicle) => {
-    if (!forVehicle && !part.universal) { setDialog({ name: 'vehicle', then: (v) => addToCart(part, qty, v) }); return; }
+    if (!forVehicle && !part.universal) { setDialog({ name: 'vehicle', quick: part.asType, start: looking.at, then: (v) => addToCart(part, qty, v) }); return; }
     if (fitFor(part, forVehicle).state === 'no') { toast(`This part is not compatible with your ${vehicleName(forVehicle)}, so it was not added.`); return; }
     const p = bestOffer(part);
     // No price or no stock count means the shop has to be asked first.

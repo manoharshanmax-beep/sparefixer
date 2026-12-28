@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { Check, CircleAlert, Info, Minus, Plus, Star, X } from 'lucide-react';
 import { asset } from '../services/catalogue.js';
+import { PHOTOS } from '../data/photos.js';
 import { get } from '../services/storage.js';
 import { typeOf, logoFile } from '../data/types.js';
 
@@ -50,7 +51,8 @@ function OnDevice({ id, alt, missing }) {
   return <Img src={url} alt={alt} missing={missing} />;
 }
 export const vehiclePhoto = (path) => (path ? asset('images/vehicles/' + path) : '');
-export const partPic = (pic) => asset(`images/parts/${pic}.webp`);
+// The picture of a part or vehicle type: a real photo when we have one, otherwise our own 3D picture.
+export const partPic = (pic) => asset(PHOTOS[pic]?.file || `images/parts/${pic}.webp`);
 export const PartPic = ({ pic, alt = '', eager }) => <Img src={pic && partPic(pic)} alt={alt} eager={eager} width="720" height="720" />;
 // The pictures of a product, best first: the seller's photos, then our picture of the part type, then the maker's own small photo.
 export const shotsOf = (p) => [...(p.photos || []).map((id) => ({ kind: 'seller', id })), ...(p.pic ? [{ kind: 'type', src: partPic(p.pic) }] : []), ...(p.img ? [{ kind: p.drawing ? 'drawing' : 'maker', src: asset('images/products/' + p.img) }] : [])];

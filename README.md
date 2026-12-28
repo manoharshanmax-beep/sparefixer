@@ -167,7 +167,8 @@ Every kind of part is also a real 3D model. It is drawn by three.js, which is do
 ## Pictures
 
 - `public/images/hero/`: the homepage garage, the small parts shop and the town map, drawn in 3D. `l/` and `s/` hold the 36 steps of the moving wheel, for large and small screens. `src/data/hero.js` says where each label sits in each step.
-- `public/images/parts/`: our own 3D pictures of each kind of part, the exploded wheel on the homepage, and six vehicle types. They show a **typical** part and the site says so. They are not photographs of a numbered part.
+- `public/images/photos/`: real photos of parts and vehicle types, listed in `src/data/photos.js` with the photographer, the source and the licence. Where a part has one, it is shown in place of our 3D picture. The site names the photographers under the picture and on the About page, because their licences ask for it.
+- `public/images/parts/`: our own 3D pictures of each kind of part that has no photo yet, and the exploded wheel on the homepage. They show a **typical** part and the site says so. They are not photographs of a numbered part.
 - `public/images/models/`: the 3D models, one for each picture in `parts/` with the same name, plus the see-through car and bike. The car and bike are typical ones, not a real make.
 - `public/images/products/`: the makers' small catalogue photos, shown second on a product page.
 - `public/images/brands/`: maker logos. To add one, save `<name-in-lower-case>.png` there and add the name to `LOGOS` in `src/data/types.js`.

@@ -12,8 +12,9 @@ const ASK = {
 const SHORT = { type: 'Type', make: 'Make', model: 'Model', year: 'Year', gen: 'Generation', fuel: 'Fuel', engine: 'Engine', trans: 'Gearbox', variant: 'Variant', generation: 'Series' };
 const genYears = (model, name) => { const g = model?.g.find((x) => x[0] === name); return g ? span(g[1], g[2]) : name; };
 
-// Asks one question at a time and skips any that do not apply to the vehicle.
-export default function VehiclePicker({ start = {}, onDone }) {
+const DETAIL = ['generation', 'fuel', 'engine', 'trans', 'variant'];
+// Asks one question at a time and skips any that do not apply to the vehicle. `quick` stops after the year: the rest is asked on the phone.
+export default function VehiclePicker({ start = {}, quick, onDone }) {
   const { data, error, retry } = useData(loadVehicles);
   const [a, setA] = useState(start); // answers so far
   const [filter, setFilter] = useState('');
@@ -25,7 +26,8 @@ export default function VehiclePicker({ start = {}, onDone }) {
   if (step === 'make' && data[a.type][a.make]) step = 'model';
   if (model) {
     const { type, make, model: _, ...rest } = a;
-    const next = nextQuestion(model, a.type, rest);
+    let next = nextQuestion(model, a.type, rest);
+    while (quick && DETAIL.includes(next.ask)) next = nextQuestion(model, a.type, { ...next.values, [next.ask]: '' });
     step = next.done ? 'done' : next.ask; options = next.options || []; values = next.values;
   }
   useEffect(() => { if (step === 'done') onDone(finishVehicle(a.type, a.make, model, values)); }, [step]); // eslint-disable-line

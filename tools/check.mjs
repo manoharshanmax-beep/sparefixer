@@ -1,6 +1,6 @@
 // npm test: checks the rules that decide fit, price, search and import.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { lacks, canBuy, finishVehicle, fitFor, fromMrp, known, lineProblem, nextQuestion, onePerPart, plain, priceFor, withId } from '../src/services/fitment.js';
 import { distance, findVehicle, searchParts, suggest } from '../src/services/search.js';
 import { parseCsv, toCsv, totalText } from '../src/services/text.js';
@@ -14,6 +14,9 @@ import { logoFile, TYPES } from '../src/data/types.js';
 import { applies, PART_TYPES, partTypeByName } from '../src/data/partTypes.js';
 import { POINTS } from '../src/data/hero.js';
 import { SEE_THROUGH } from '../src/data/seeThrough.js';
+import { LICENCES, MODELS } from '../src/data/models.js';
+import { PHOTOS, PHOTO_LICENCES } from '../src/data/photos.js';
+import { modelInAddress } from '../src/services/looking.js';
 import { clean, cleanAccount, mobile, visible } from '../worker/rules.js';
 
 const root = new URL('../public/', import.meta.url), read = (n) => JSON.parse(readFileSync(new URL(`data/${n}.json`, root)));
@@ -122,9 +125,10 @@ for (const p of parts) { assert(!p.img || has('products/' + p.img), p.img); asse
 assert.equal(new Set(parts.map((p) => p.id)).size, parts.length);
 
 // Every part type has its page details and a picture, and every vehicle gets a full parts list.
-for (const c of CATEGORIES) { assert(has(`parts/${c.pic}.webp`), c.pic); for (const [s] of c.subs) assert(partTypeByName(s), s); }
-for (const t of PART_TYPES) { assert(has(`parts/${t.pic}.webp`) && has(`models/${t.pic}.glb`), t.pic); assert(t.does && t.signs.length && t.match, t.name); }
-for (const t of TYPES) { assert(!t.pic || has(`parts/${t.pic}.webp`), t.pic); for (const ev of [false, true]) assert(PART_TYPES.filter((p) => applies(p, t.id, { ev })).length > 50, t.id); }
+const pictured = (pic) => (PHOTOS[pic] ? existsSync(new URL(PHOTOS[pic].file, root)) : has(`parts/${pic}.webp`) && has(`models/${pic}.glb`));
+for (const c of CATEGORIES) { assert(pictured(c.pic), c.pic); for (const [s] of c.subs) assert(partTypeByName(s), s); }
+for (const t of PART_TYPES) { assert(pictured(t.pic), t.pic); assert(t.does && t.signs.length && t.match, t.name); }
+for (const t of TYPES) { assert(!t.pic || pictured(t.pic), t.pic); for (const ev of [false, true]) assert(PART_TYPES.filter((p) => applies(p, t.id, { ev })).length > 50, t.id); }
 const names = (type, o) => PART_TYPES.filter((p) => applies(p, type, o)).map((p) => p.name);
 assert(!names('scooter', { ev: true }).some((n) => ['Spark plugs', 'Engine oils', 'Exhausts'].includes(n)) && names('scooter', { ev: true }).includes('Motor controllers'));
 assert(!names('car', { fuel: 'Petrol' }).includes('Glow plugs') && !names('car', { fuel: 'Diesel' }).includes('Spark plugs') && !names('car', {}).includes('Battery packs'));
@@ -181,8 +185,19 @@ assert(d > 415 && d < 430);
 assert(POINTS.length === 36 && POINTS.every((p) => p.length === 7 && p.flat().every(Number.isFinite)));
 for (const f of ['shut', 'open', 'shut-s', 'open-s', 'bay', 'shop', 'map', ...POINTS.flatMap((_, i) => [`l/${i}`, `s/${i}`])]) assert(existsSync(new URL(`images/hero/${f}.webp`, root)), `images/hero/${f}.webp is missing`);
 // The see-through car and bike: the list beside each one names exactly the parts that are inside it, and every one has a page.
+// Every model file is in the list of models, and a real one names its maker, its source and a licence that allows a shop.
+assert.deepEqual(readdirSync(new URL('images/models/', root)).filter((f) => f.endsWith('.glb')).sort(), Object.values(MODELS).map((m) => m.file.split('/').pop()).sort());
+for (const m of Object.values(MODELS)) { assert(m.name && m.category && m.fits && m.scale && existsSync(new URL(m.thumbnail, root)), m.id); if (m.real) assert(m.by && m.source.startsWith('https://') && m.licence in LICENCES, m.id); }
+// A page that names a model hands it to the vehicle questions, with spaces in the name put back.
+const grande = { type: 'scooter', make: 'TVS', model: 'Jupiter Grande' };
+assert.deepEqual(modelInAddress({ pathname: '/brands/scooter/TVS/Jupiter%20Grande', search: '' }), grande);
+assert.deepEqual(modelInAddress({ pathname: '/part/brake-discs', search: '?type=scooter&make=TVS&model=Jupiter%20Grande' }), grande);
+for (const pathname of ['/', '/brands/scooter/TVS', '/brands/scooter/TVS/%']) assert.equal(modelInAddress({ pathname, search: '?type=scooter' }), null);
+// Every photo has its file and no old drawing beside it, and names its source and a licence that allows a shop. Where the licence asks for a name, there is one.
+assert.deepEqual(readdirSync(new URL('images/photos/', root)).sort(), Object.values(PHOTOS).map((p) => p.file.split('/').pop()).sort());
+for (const p of Object.values(PHOTOS)) { assert(p.source.startsWith('https://') && p.licence in PHOTO_LICENCES && (p.by || !/^(CC BY|Free)/.test(p.licence)), p.name); assert(!has(`parts/${p.name}.webp`) && !has(`models/${p.name}.glb`), `${p.name} still has its old drawing`); }
 for (const [kind, groups] of Object.entries(SEE_THROUGH)) {
-  const glb = readFileSync(new URL(`images/models/see-through-${kind}.glb`, root)), { scenes, nodes } = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
+  const glb = readFileSync(new URL(`images/models/${kind === 'body' ? 'concept-car' : `see-through-${kind}`}.glb`, root)), { scenes, nodes } = JSON.parse(glb.subarray(20, 20 + glb.readUInt32LE(12)));
   const listed = groups.flatMap(([, list]) => list); for (const [pic, type] of listed) assert(type, `${pic} has no page`);
   assert.deepEqual(listed.map(([pic]) => pic).sort(), scenes[0].nodes.map((i) => nodes[i].name).filter((n) => !['shell', 'lines', 'body'].includes(n)).sort());
   assert(has(`hero/see-${kind}.webp`));
