@@ -3,13 +3,13 @@ import { Minus, Plus, Rotate3d, RotateCcw } from 'lucide-react';
 import { can3d } from '../services/can3d.js';
 import { LICENCES, MODELS } from '../data/models.js';
 import { PHOTOS, PHOTO_LICENCES } from '../data/photos.js';
-import { PartPic } from './ui.jsx';
+import { PartPic, STAGE } from './ui.jsx';
 
 // A part you can turn. It starts as the picture, and the live model takes over once it has loaded.
 // A part with a real photo shows only that: a tap zooms in. Without 3D (an old phone, data saver, no connection) the picture stays, and a tap still zooms in.
 export const PhotoCredit = ({ photo: p }) => <p className="small faint" style={{ marginTop: 8 }}>Photo: <a className="link" href={p.source} target="_blank" rel="noreferrer">{p.by || p.site}</a>{p.by && <>, {PHOTO_LICENCES[p.licence] ? <a className="link" href={PHOTO_LICENCES[p.licence]} target="_blank" rel="noreferrer">{p.licence}</a> : p.licence}, {p.cut ? 'cut out' : 'cropped'} and edited</>}</p>;
 
-export default function Turntable({ pic, alt }) {
+export default function Turntable({ pic, alt, below }) {
   const box = useRef(null), stage = useRef(null), drag = useRef(null), fingers = useRef(new Map()), close = useRef(1);
   const [live, setLive] = useState(false), [near, setNear] = useState(false), [used, setUsed] = useState(false), [share, setShare] = useState(null);
   const model = MODELS[pic], photo = PHOTOS[pic];
@@ -57,7 +57,7 @@ export default function Turntable({ pic, alt }) {
   return (
     <div className="turn-box">
       <button ref={box} type="button" className={`stage turn ${live ? 'live' : ''} ${near ? 'near' : ''}`} aria-label={`${alt}. ${live ? 'Drag or use the arrow keys to turn it. ' : ''}Press to zoom ${near ? 'out' : 'in'}`} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClick={click} onKeyDown={key}>
-        <PartPic pic={pic} eager />
+        <PartPic pic={pic} eager={!below} sizes={STAGE} />
         {live && !used && <span className="hint"><Rotate3d size={18} aria-hidden="true" />Drag to turn</span>}
         {!live && share !== null && <span className="hint late" role="status">Loading 3D view{share > 0 && ` ${Math.round(share * 100)}%`}</span>}
       </button>

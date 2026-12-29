@@ -9,8 +9,8 @@ import { mixed } from './Listing.jsx';
 import ProductCard from './ProductCard.jsx';
 import { Note, PartPic } from './ui.jsx';
 
-export const PartTile = ({ type: t, count, to = `/part/${t.id}` }) => (
-  <Link className="tile" to={to}><span className="tile-pic"><PartPic pic={t.pic} /></span>
+export const PartTile = ({ type: t, count, to = `/part/${t.id}`, eager }) => (
+  <Link className="tile" to={to}><span className="tile-pic"><PartPic pic={t.pic} eager={eager} /></span>
     <span className="tile-name">{t.name}<small>{count ? plural(count, 'part number') : FUEL_NOTE[t.fuel]}</small></span></Link>
 );
 

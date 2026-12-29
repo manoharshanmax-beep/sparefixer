@@ -2,6 +2,7 @@ import { Component, StrictMode, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import '@fontsource-variable/archivo/wdth.css';
+import './styles/fonts.css';
 import './styles/app.css';
 import { StoreProvider } from './context/Store.jsx';
 import { LiveStoreProvider } from './live/LiveStore.jsx';

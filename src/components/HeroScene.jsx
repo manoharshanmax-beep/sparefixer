@@ -53,12 +53,12 @@ export default function HeroScene() {
     return () => { live = false; cancelAnimationFrame(raf); removeEventListener('load', load); removeEventListener('scroll', scroll); hero.removeEventListener('pointermove', move); hero.removeEventListener('pointerleave', leave); };
   }, []);
 
-  const still = (n) => ({ src: asset(`images/hero/${n}.webp`), srcSet: `${asset(`images/hero/${n}-s.webp`)} 1200w, ${asset(`images/hero/${n}.webp`)} 2400w`, sizes: '(max-width: 900px) 160vw, 110vw', width: 2400, height: 1290 });
+  const still = (n) => ({ src: asset(`images/hero/${n}.webp`), srcSet: `${asset(`images/hero/${n}-s.webp`)} 1200w, ${asset(`images/hero/${n}.webp`)} 2400w`, sizes: '(max-width: 900px) 150vw, 110vw', width: 2400, height: 1290 });
   return (
     <div ref={box} className="scene">
       <img {...still('shut')} alt="A wheel in a dark garage. Its parts come apart: strut, wheel hub, brake caliper, brake pads, brake disc, tyre and alloy wheel" fetchPriority="high" />
       <canvas ref={canvas} width="1360" height="731" aria-hidden="true" />
-      <img {...still('open')} className="open" alt="" />
+      <img {...still('open')} className="open" alt="" fetchPriority="low" />
       {LABELS.map(([id, label, side], n) => <Link key={id} className={side} to={`/part/${id}`} style={{ '--px': POINTS[OPEN][n][0], '--py': POINTS[OPEN][n][1] }}><span>{label}</span></Link>)}
     </div>
   );

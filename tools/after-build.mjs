@@ -1,5 +1,5 @@
-// Runs after `vite build`: writes the sitemap, and a 404.html copy of the app so that
-// GitHub Pages can open addresses like /products directly.
+// Runs after `vite build`: writes the sitemap, a 404.html copy of the app so that
+// GitHub Pages can open addresses like /products directly, and the headers Cloudflare sends (dist/_headers).
 import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { CATEGORIES, GROUPED } from '../src/data/categories.js';
@@ -17,7 +17,18 @@ writeFileSync('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urls
 copyFileSync('dist/index.html', 'dist/404.html');
 console.log(`sitemap.xml: ${paths.length} pages`);
 
-const files = readdirSync('dist/assets'), first = readFileSync('dist/index.html', 'utf8').match(/assets\/(index-[\w-]+\.js)/)[1];
+// Tells the browser with the page itself what it needs next, in place of after the app has started: the main picture, the code of that page and the parts.
+const files = readdirSync('dist/assets'), chunk = (name) => files.find((f) => f.startsWith(name + '-') && f.endsWith('.js')), first = readFileSync('dist/index.html', 'utf8').match(/assets\/(index-[\w-]+\.js)/)[1];
+const imports = (f, all = new Set()) => { if (f !== first && !all.has(f)) { all.add(f); for (const [, x] of readFileSync('dist/assets/' + f, 'utf8').matchAll(/(?:from|import)\s*"\.\/([\w-]+\.js)"/g)) imports(x, all); } return all; };
+const code = (name) => [...imports(chunk(name))].map((f) => `</assets/${f}>; rel=modulepreload`);
+const hero = '</images/hero/shut-s.webp>; rel=preload; as=image; imagesrcset="/images/hero/shut-s.webp 1200w, /images/hero/shut.webp 2400w"; imagesizes="(max-width: 900px) 150vw, 110vw"; fetchpriority=high', [parts, models] = ['parts', 'vehicles'].map((n) => `</data/${n}.json>; rel=preload; as=fetch; crossorigin`);
+const early = [['/', [hero, ...code('Home')]], ['/product/*', [parts, ...code('Product')]], ['/products', [parts, ...code('Catalogue')]], ['/search', [parts, models, ...code('Catalogue')]], ['/part/*', [parts, ...code('Catalogue')]], ['/brands/:type/:make/:model', ['</images/hero/bay.webp>; rel=preload; as=image']], ...['/brands', '/brands/*'].map((p) => [p, [models, ...code('Catalogue')]]), ...['/categories', '/categories/*', '/parts'].map((p) => [p, code('Catalogue')]), ...['/shops', '/shops/*', '/mechanics'].map((p) => [p, code('Shops')])];
+writeFileSync('dist/_headers', [
+  // File names in assets/ change with every build, so they are kept for a year.
+  ['/assets/*', ['Cache-Control: public, max-age=31536000, immutable']], ['/images/*', ['Cache-Control: public, max-age=86400']],
+  ...early.map(([path, links]) => [path, links.map((l) => 'Link: ' + l)]),
+].map(([path, lines]) => [path, ...lines.map((l) => '  ' + l)].join('\n')).join('\n') + '\n');
+
 // What every visitor downloads before the first page shows. A build over the limit fails, so Cloudflare keeps the version that is online. Speed itself is measured by `npm run speed`.
 if (!process.env.VITE_API_URL) for (const [what, file, most] of [['code', first, 160], ['styles', files.find((f) => /^index-.*\.css$/.test(f)), 22]]) {
   const kb = gzipSync(readFileSync('dist/assets/' + file)).length / 1024; console.log(`first download, ${what}: ${kb.toFixed(0)} of ${most} KB`);

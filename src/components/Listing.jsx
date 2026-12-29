@@ -6,7 +6,7 @@ import { CATEGORIES, categoryOf } from '../data/categories.js';
 import { typeOf } from '../data/types.js';
 import { canBuy, fitFor, priceFor, sure, vehicleName } from '../services/fitment.js';
 import { onePerPart } from '../services/catalogue.js';
-import { metres } from '../services/location.js';
+import { metres } from '../services/metres.js';
 import { plural } from '../services/text.js';
 import ProductCard, { asSold } from './ProductCard.jsx';
 import { Dialog, Empty, LoadError, Loading, Note, Plate } from './ui.jsx';
@@ -31,7 +31,7 @@ export function Cards({ list, vehicle: v, model, className = 'grid' }) {
     [rest.filter((p) => v && state(p) === 'maybe'), 'Check before you buy', v?.year ? `The maker lists these for the ${at}, but not for your exact version. Match the part number with your old part. They are not guaranteed to fit.` : `The makers list these for the ${at}. Choose the year and engine, then match the part number with your old part.`],
     [rest.filter((p) => v && state(p) === 'no'), `Not compatible with your ${at}`, 'These are for other vehicles.'],
   ].filter(([l]) => l.length);
-  return <div className="stack">{group.map(([l, title, text]) => <section key={title || 'fit'} className="stack-s">{title && <div style={{ marginBottom: 4 }}><h3>{title}</h3><p className="small soft measure">{text}</p></div>}<div className={className}>{l.map((p) => <ProductCard key={p.id} product={p} model={model} />)}</div></section>)}</div>;
+  return <div className="stack">{group.map(([l, title, text], g) => <section key={title || 'fit'} className="stack-s">{title && <div style={{ marginBottom: 4 }}><h3>{title}</h3><p className="small soft measure">{text}</p></div>}<div className={className}>{l.map((p, i) => <ProductCard key={p.id} product={p} model={model} eager={!g && i < 2} />)}</div></section>)}</div>;
 }
 
 export default function Listing({ products, empty, fixed = {}, sortDefault = '' }) {

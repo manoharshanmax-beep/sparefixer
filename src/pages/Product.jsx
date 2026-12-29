@@ -14,7 +14,7 @@ import BuyButtons, { Instead, sellersOf, toBuy } from '../components/BuyButtons.
 import { Cards } from '../components/Listing.jsx';
 import { asSold, byDate, daysFor, Fit, Price, useCompare } from '../components/ProductCard.jsx';
 import { logoFile } from '../data/types.js';
-import { Dialog, Loading, LoadError, MakeLogo, Note, ProductPhoto, Qty, shotsOf, Stars, useSeo } from '../components/ui.jsx';
+import { Dialog, Loading, LoadError, MakeLogo, Note, ProductPhoto, Qty, shotsOf, Stars, useSeo, STAGE } from '../components/ui.jsx';
 import ReportForm from '../components/ReportForm.jsx';
 import { useLoad } from '../live/parts.jsx';
 import Turntable from '../components/Turntable.jsx';
@@ -71,7 +71,7 @@ function Detail({ p, s }) {
           <div className="gallery">
             {kind === 'type' ? <Turntable key={p.pic} pic={p.pic} alt={`Typical ${p.name.toLowerCase()}`} /> : <button className={`main ${zoom ? 'zoom' : ''}`} aria-label={zoom ? 'Zoom out' : 'Zoom in on photo'} onClick={(e) => { if (zoom) return setZoom(null); const r = e.currentTarget.getBoundingClientRect(); setZoom(e.detail ? `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%` : '50% 50%'); }}
               onPointerMove={(e) => { if (!zoom) return; const r = e.currentTarget.getBoundingClientRect(); setZoom(`${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`); }}>
-              <span style={{ display: 'grid', width: '100%', height: '100%', minHeight: 0, transform: zoom ? 'scale(2.4)' : 'none', transformOrigin: zoom || 'center', transition: 'transform .2s' }}><ProductPhoto product={p} index={shot} eager /></span>
+              <span style={{ display: 'grid', width: '100%', height: '100%', minHeight: 0, transform: zoom ? 'scale(2.4)' : 'none', transformOrigin: zoom || 'center', transition: 'transform .2s' }}><ProductPhoto product={p} index={shot} eager sizes={STAGE} /></span>
             </button>}
             {shots.length > 1 && <div className="thumbs">{shots.map((x, i) => <button key={x.id || x.src} aria-current={i === shot || undefined} aria-label={`Photo ${i + 1}`} onClick={() => { setShot(i); setZoom(null); }}><ProductPhoto product={p} index={i} /></button>)}</div>}
             <p className="small faint" style={{ marginTop: 8 }}>{{ seller: 'Photo added by the seller.', drawing: 'Drawing from the maker’s parts listing.', maker: 'Photo from the maker’s catalogue. The part you receive may be marked differently.' }[kind] || `Picture of a typical part, not of this exact number.${shots.some((x) => x.kind === 'maker') ? ' The maker’s own photo is the next one.' : ''}`}</p>

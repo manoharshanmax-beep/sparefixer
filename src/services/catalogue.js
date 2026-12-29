@@ -10,7 +10,9 @@ const cache = {};
 export function fetchData(name) {
   // With the marketplace server these two come from its database.
   const url = LIVE && name === 'parts' ? API + '/v1/catalogue' : LIVE && name === 'vehicles' ? API + '/v1/vehicles' : asset(`data/${name}.json`);
-  return (cache[name] ||= fetch(url).then((r) => {
+  // Pages that open with a picture show that first. Only the pages of a part or product, a list of products and the search cannot start without the parts.
+  const later = name === 'parts' && !/^\/(products?|part|search|compare|wishlist|cart|checkout)\b/.test(location.pathname);
+  return (cache[name] ||= fetch(url, later ? { priority: 'low' } : {}).then((r) => {
     if (!r.ok) throw Error('Data unavailable');
     return r.json();
   }).catch((e) => { delete cache[name]; throw e; }));

@@ -162,7 +162,7 @@ export function PartTypePage() {
         <nav className="small soft row-s" aria-label="Breadcrumb" style={{ flexWrap: 'wrap' }}><Link className="link" to="/categories">Categories</Link>/<Link className="link" to={`/categories/${cat.id}`}>{cat.name}</Link>{v && <>/<Link className="link" to={home}>{v.make} {v.model}</Link></>}</nav>
         <div><h1>{t.name}{v && ok && (same ? ` for your ${[v.model, v.year].filter(Boolean).join(' ')}` : ` for the ${name}`)}</h1><p className="soft" style={{ marginTop: 6 }}>{t.does}{FUEL_NOTE[t.fuel] && <> <span className="tag">{FUEL_NOTE[t.fuel]}</span></>}</p></div>
         {!ok ? <NotApplicable vehicle={v} parts={home} /> : <>
-          {catalogue.loading ? <Loading rows={2} /> : list.length ? <>{!sale && <p className="soft">{live ? 'No shop sells one yet. Press Notify me on the part you need, and the message comes as soon as one does.' : 'No shop has one in stock. Order the part you need, and we get it from a shop and confirm the price by phone.'}</p>}<Cards list={list.slice(0, 12)} vehicle={v} model={v?.model} />
+          {catalogue.loading ? <Loading rows={8} /> : list.length ? <>{!sale && <p className="soft">{live ? 'No shop sells one yet. Press Notify me on the part you need, and the message comes as soon as one does.' : 'No shop has one in stock. Order the part you need, and we get it from a shop and confirm the price by phone.'}</p>}<Cards list={list.slice(0, 12)} vehicle={v} model={v?.model} />
             {list.length > 12 && <Link className="btn line" style={{ justifySelf: 'start' }} to={`/categories/${cat.id}?sub=${encodeURIComponent(t.name)}${v && !same ? `&fit=0&make=${encodeURIComponent(v.make)}&model=${encodeURIComponent(v.model)}` : ''}`}>See all {list.length}</Link>}</>
             : <div className="sheet row" style={{ gap: 20 }}><ShopIcon size={28} aria-hidden="true" /><p className="measure" style={{ flex: 1, minWidth: 240 }}>{v ? <><b>Compatible part information is currently unavailable.</b> The makers’ lists we hold do not give a number for this part on the {v.model}.</> : 'No part number on file yet.'} {live ? 'Ask for it, or take your old part to a shop near you.' : `Order it here. We find the right number${v ? ` for your ${v.model}` : ''}, get it from a shop and call you with the price before we send it. If you do not agree, cancel the order.`}</p></div>}
           {!live && list.length > 0 && <p className="soft">Not sure which number is yours? Order the part here and we match it for your vehicle.</p>}
@@ -170,7 +170,7 @@ export function PartTypePage() {
       </div>
       <section className="stack"><h2>About {inSentence(t.name)}</h2>
         <div className="product">
-          <div><Turntable key={t.pic} pic={t.pic} alt={`Typical ${t.name.toLowerCase()}`} /><p className="small faint" style={{ marginTop: 8 }}>The picture shows a typical part. Yours may look different.</p></div>
+          <div><Turntable key={t.pic} below pic={t.pic} alt={`Typical ${t.name.toLowerCase()}`} /><p className="small faint" style={{ marginTop: 8 }}>The picture shows a typical part. Yours may look different.</p></div>
           <div className="stack-l" style={{ gap: 24 }}>
             <div><h3>Signs it needs replacing</h3><ul className="ticks">{t.signs.map((s) => <li key={s}>{s[0].toUpperCase() + s.slice(1)}</li>)}</ul></div>
             <div><h3>What to match when you buy</h3><p className="measure">{t.match}.</p></div>
@@ -210,7 +210,7 @@ export function Category() {
   const fit = names.map(partTypeByName).filter((t) => t && (!vehicle || !forMine || applies(t, vehicle.type, vehicle))), ok = fit.length > 0, types = fit.filter((t) => searchable(t.name).includes(searchable(find)));
   const sale = (forMine ? mine : list).some(canBuy); // something can be bought: that comes first, the pictures of every kind come after it
   const parts = ok && list.length > 0 && !find && <section className="stack">{!subs.length && !sale && <h2>Part numbers</h2>}<Listing products={all} fixed={{ cat: id }} /></section>;
-  const tiles = types.length ? <div className="tiles">{types.map((t) => <PartTile key={t.id} type={t} count={(forMine ? mine : list).filter((p) => p.sub === t.name).length} />)}</div> : <p className="soft">No part here matches “{find}”.</p>;
+  const tiles = types.length ? <div className="tiles">{types.map((t, i) => <PartTile key={t.id} type={t} eager={i < 2} count={(forMine ? mine : list).filter((p) => p.sub === t.name).length} />)}</div> : <p className="soft">No part here matches “{find}”.</p>;
   return (
     <div className="wrap page stack-l"><div className="head" style={{ marginBottom: 0 }}><div><h1>{subs.length === 1 ? subs[0] : c.name}</h1>{forMine && ok && <p className="soft">For your {vehicleName(vehicle)}</p>}</div><Link className="link" to="/categories">All categories</Link></div>
       {!ok && <NotApplicable vehicle={vehicle} parts="/parts" many><Link className="link" to={`/categories/${id}?fit=0`}>Browse all parts here anyway</Link></NotApplicable>}
@@ -239,7 +239,7 @@ export function SearchPage() {
   const [params] = useSearchParams();
   const typed = (params.get('q') || '').trim(), strict = params.get('exact') === '1';
   const { published, visibleShops, vehicle, place, catalogue } = useStore();
-  const { data: vehicles } = useData(loadVehicles);
+  const { data: vehicles, error } = useData(loadVehicles);
   const meant = useMemo(() => (typed && vehicles && !strict ? correct(typed, { products: published, vehicles, shops: visibleShops }) : { text: typed }), [typed, strict, published, vehicles, visibleShops]), q = meant.text;
   useSeo(q ? `Results for ${q}` : 'Search', '', { index: false });
   useEffect(() => { if (LIVE && q) call('GET', `/products?size=1&q=${encodeURIComponent(q)}`).catch(() => {}); }, [q]); // the server counts what people look for
@@ -253,6 +253,8 @@ export function SearchPage() {
   // Local shops stocking a match, and shops whose name or town matches.
   const shops = visibleShops.filter((s) => found.results.some((p) => p.shopId === s.id) || (q.length > 2 && searchable(s.name + s.city).includes(searchable(q)))).map((s) => ({ ...s, metres: place ? metres(place, s.point) : null })).sort((a, b) => (a.metres ?? 1e9) - (b.metres ?? 1e9));
   if (!q) return <div className="wrap page"><Empty top title="What are you looking for?">Type a part, a part number or a vehicle in the search bar. For example, “Swift 2020 brake pads” or “F 002 H23 605”.</Empty></div>;
+  // Nothing is shown before the spelling is checked, so the results do not jump.
+  if ((!vehicles || catalogue.loading) && !error && !catalogue.error) return <div className="wrap page stack-l"><h1>Results for “{typed}”</h1><Loading rows={8} /></div>;
   const sale = !none && found.results.some((p) => canBuy(p) && (!forV?.model || fitFor(p, same ? vehicle : forV).state !== 'no')); // what can be bought comes before the pictures
   const near = shops.length > 0 && <section><div className="head"><h2>Shops</h2></div><div className="sheet rows" style={{ paddingBlock: 4 }}>{shops.map((s) => <div key={s.id} className="between" style={{ paddingBlock: 12 }}><div><Link className="link" to={`/shops/${s.slug}`}>{s.name}</Link> <span className="soft small">{s.city}{s.metres != null && `, ${distanceText(s.metres)} straight line`}</span></div><Link className="btn line sm" to={`/shops/${s.slug}?q=${encodeURIComponent(found.terms?.join(' ') || '')}`}>View shop</Link></div>)}</div></section>;
   const at = m?.model ? `?type=${m.type}&make=${encodeURIComponent(m.make)}&model=${encodeURIComponent(m.model.m)}` : '';
@@ -262,9 +264,9 @@ export function SearchPage() {
       {m && !m.model && !none && <BrandModels make={m.make} vehicles={vehicles} words={found.terms} />}
       {m?.model && !same && <div className="mine" style={{ gridTemplateColumns: 'minmax(120px, 200px) 1fr' }}><div className="pic"><VehiclePic type={m.type} photo={photoOf(m.model)} /></div><div className="stack-s"><h3>{m.make} {m.model.m} {m.year}</h3><p className="soft">{vehicle ? `Your selected vehicle is still the ${vehicleName(vehicle)}, and the part numbers below are for that one.` : 'Confirm this vehicle to see what fits it.'}</p><div className="row"><Link className="btn sm" to={`/vehicle${at}${m.year ? `&year=${m.year}` : ''}`}>Use this vehicle</Link><Link className="btn line sm" to={modelPath(m.type, m.make, m.model.m)}>All {m.model.m} parts</Link></div></div></div>}
       {none && <NotApplicable vehicle={m?.model ? forV : vehicle} parts={m?.model ? modelPath(m.type, m.make, m.model.m) : '/parts'} />}
-      {used.length > 0 && (sale ? <KindChips types={used} at={at} /> : <section><div className="tiles">{used.map((t) => <PartTile key={t.id} type={t} to={`/part/${t.id}${at}`} />)}</div></section>)}
+      {used.length > 0 && (sale ? <KindChips types={used} at={at} /> : <section><div className="tiles">{used.map((t, i) => <PartTile key={t.id} type={t} eager={i < 2} to={`/part/${t.id}${at}`} />)}</div></section>)}
       {!sale && near}
-      {!vehicles && !catalogue.error ? <Loading /> : !none && <Listing products={found.results} fixed={{ keepOrder: true }} empty={!found.results.length ? <Empty title={`No products found for “${q}”`} action="Browse all categories" to="/categories">{used.length > 0 ? 'No part number is on file for it. Open the kind of part above to order it, and we match the number for your vehicle.' : 'Check the spelling, search by the number printed on your old part, or drop the year.'}</Empty> : undefined} />}
+      {!none && <Listing products={found.results} fixed={{ keepOrder: true }} empty={!found.results.length ? <Empty title={`No products found for “${q}”`} action="Browse all categories" to="/categories">{used.length > 0 ? 'No part number is on file for it. Open the kind of part above to order it, and we match the number for your vehicle.' : 'Check the spelling, search by the number printed on your old part, or drop the year.'}</Empty> : undefined} />}
       {sale && near}
     </div>
   );

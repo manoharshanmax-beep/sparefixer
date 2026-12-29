@@ -51,7 +51,7 @@ export function useCompare() {
 // The day a delivery ordered now is expected.
 export const byDate = (days) => new Date(Date.now() + days * 864e5).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
 export const daysFor = (shop, settings) => shop?.deliveryDays ?? (+settings.deliveryDays || null);
-export default function ProductCard({ product: p, model }) {
+export default function ProductCard({ product: p, model, eager }) {
   const s = useStore(), { vehicle, data, toggle, toast, bestOffer } = s, offer = bestOffer?.(p), at = offer?.shop, days = offer && canBuy(offer) && at?.delivers !== false && daysFor(at, s.settings);
   const compare = useCompare();
   const saved = data.wishlist.includes(p.id), comparing = data.compare.includes(p.id);
@@ -62,7 +62,7 @@ export default function ProductCard({ product: p, model }) {
         <button className="icon-btn" aria-pressed={saved} aria-label={`${saved ? 'Remove' : 'Save'} ${p.name} ${saved ? 'from' : 'to'} wishlist`} onClick={() => toast(toggle('wishlist', p.id) === 'added' ? 'Saved to wishlist' : 'Removed from wishlist')}><Heart size={18} /></button>
         <button className="icon-btn cmp" aria-pressed={comparing} aria-label={`${comparing ? 'Remove' : 'Add'} ${p.name} ${comparing ? 'from' : 'to'} compare`} onClick={() => compare(p.id)}><GitCompareArrows size={18} /></button>
       </div>
-      <Link to={to} className="tile-pic" tabIndex={-1} aria-hidden="true"><ProductPhoto product={p} /></Link>
+      <Link to={to} className="tile-pic" tabIndex={-1} aria-hidden="true"><ProductPhoto product={p} eager={eager} /></Link>
       <div><h3><Link to={to}>{p.name}</Link></h3><p className="meta">{p.brand} <span className="code">{p.partNo}</span></p></div>
       <Fit product={p} vehicle={vehicle} model={model} />
       <div className="buy"><Price product={p} vehicle={vehicle} /></div>

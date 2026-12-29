@@ -36,7 +36,7 @@ export function Img({ src, alt, missing = 'Photo not available', eager, ...rest 
   const [bad, setBad] = useState(false);
   useEffect(() => setBad(false), [src]);
   if (!src || bad) return typeof missing === 'string' && missing ? <span className="noimg">{missing}</span> : missing || null;
-  return <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setBad(true)} {...rest} />;
+  return <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} fetchPriority={eager ? 'high' : undefined} decoding="async" onError={() => setBad(true)} {...rest} />;
 }
 // A photo someone added: online, or kept in IndexedDB on this device.
 export const Stored = (p) => (p.id?.startsWith('http') ? <Img src={p.id} alt={p.alt} missing={p.missing} /> : p.id?.startsWith('web-') ? <Img src={'/api/photos/' + p.id} alt={p.alt} missing={p.missing} /> : <OnDevice {...p} />);
@@ -54,12 +54,15 @@ function OnDevice({ id, alt, missing }) {
 export const vehiclePhoto = (path) => (path ? asset('images/vehicles/' + path) : '');
 // The picture of a part or vehicle type: a real photo when we have one, otherwise our own 3D picture.
 export const partPic = (pic) => asset(PHOTOS[pic]?.file || `images/parts/${pic}.webp`);
-export const PartPic = ({ pic, alt = '', eager }) => <Img src={pic && partPic(pic)} alt={alt} eager={eager} width="720" height="720" />;
+// Phones take the copy in images/small, 480 px wide. `npm test` names a picture that has none.
+const inTwo = (src, sizes = '(max-width: 720px) 46vw, 240px') => ({ srcSet: `${src.replace('images/', 'images/small/')} 480w, ${src} 800w`, sizes });
+export const STAGE = '(max-width: 720px) 235px, 560px'; // the big picture of a part or product
+export const PartPic = ({ pic, alt = '', eager, sizes }) => <Img src={pic && partPic(pic)} {...(pic && inTwo(partPic(pic), sizes))} alt={alt} eager={eager} width="720" height="720" />;
 // The pictures of a product, best first: the seller's photos, then our picture of the part type, then the maker's own small photo.
 export const shotsOf = (p) => [...(p.photos || []).map((id) => ({ kind: 'seller', id })), ...(p.pic ? [{ kind: 'type', src: partPic(p.pic) }] : []), ...(p.img ? [{ kind: p.drawing ? 'drawing' : 'maker', src: asset('images/products/' + p.img) }] : [])];
-export function ProductPhoto({ product: p, index = 0, eager }) {
+export function ProductPhoto({ product: p, index = 0, eager, sizes }) {
   const shot = shotsOf(p)[index], alt = `${p.brand} ${p.name}`;
-  return shot?.id ? <Stored id={shot.id} alt={alt} missing={p.pic && <PartPic pic={p.pic} />} /> : <Img src={shot?.src} alt={shot?.kind === 'type' ? `Typical ${p.name.toLowerCase()}` : `${alt}, part number ${p.partNo}`} eager={eager} />;
+  return shot?.id ? <Stored id={shot.id} alt={alt} missing={p.pic && <PartPic pic={p.pic} />} /> : <Img src={shot?.src} {...(shot?.kind === 'type' && inTwo(shot.src, sizes))} alt={shot?.kind === 'type' ? `Typical ${p.name.toLowerCase()}` : `${alt}, part number ${p.partNo}`} eager={eager} />;
 }
 // A model photo, or our drawing of that kind of vehicle when we hold no photo.
 export const VehiclePic = ({ type, photo, alt = '', eager }) => { const t = typeOf(type); return photo ? <Img src={vehiclePhoto(photo)} alt={alt} missing="Photo not available" eager={eager} /> : t?.pic ? <PartPic pic={t.pic} alt={alt && `Typical ${inSentence(t.label)}`} eager={eager} /> : <span className="noimg">Photo not available</span>; };

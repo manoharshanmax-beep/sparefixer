@@ -141,6 +141,8 @@ assert.equal(new Set(parts.map((p) => p.id)).size, parts.length);
 
 // Every part type has its page details and a picture, and every vehicle gets a full parts list.
 const pictured = (pic) => (PHOTOS[pic] ? existsSync(new URL(PHOTOS[pic].file, root)) : has(`parts/${pic}.webp`) && has(`models/${pic}.glb`));
+// Phones get a copy of each part picture that is 480 px wide.
+for (const dir of ['parts', 'photos']) for (const f of readdirSync(new URL(`images/${dir}/`, root))) assert(f === 'hero.webp' || has(`small/${dir}/${f}`), `images/small/${dir}/${f} is missing: make a copy of images/${dir}/${f}, 480 px wide`);
 for (const c of CATEGORIES) { assert(pictured(c.pic), c.pic); for (const [s] of c.subs) assert(partTypeByName(s), s); }
 // Every kind of part is in a group that customers see, and a hidden category leaves its parts out.
 const grouped = new Set(GROUPED.flatMap(kindsIn)); for (const t of PART_TYPES) assert(grouped.has(t.name), `${t.name} is in no group`);
