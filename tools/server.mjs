@@ -27,6 +27,8 @@ globalThis.fetch = async (url, o = {}) => {
 };
 const pay = (order, more = {}) => { const p = { id: id('pay'), order_id: order.orderId, amount: order.amount, currency: 'INR', status: 'captured', method: 'upi', ...more }; rzp.payments[p.id] = p; return { razorpay_order_id: p.order_id, razorpay_payment_id: p.id, razorpay_signature: createHmac('sha256', SECRET).update(`${p.order_id}|${p.id}`).digest('hex') }; };
 
+// A message from Razorpay about an order.
+const hook = async (w, order, { made = Date.now() / 1000, event = 'evt_' + ++rzp.n, key = 'hook' } = {}) => { const body = JSON.stringify({ payload: { payment: { entity: { notes: { order } } } }, created_at: Math.floor(made) }), r = await w.site.fetch(new Request('https://x.test/api/razorpay', { method: 'POST', body, headers: { 'x-razorpay-event-id': event, 'x-razorpay-signature': createHmac('sha256', key).update(body).digest('hex') } })); return { http: r.status, ...await r.json() }; };
 function start(env = {}, before = '') {
   const db = new DatabaseSync(':memory:'), store = { alarm: null }; db.exec(before);
   const sql = { exec(q, ...v) { const many = q.trim().split(';').filter((x) => x.trim()).length > 1; if (many) { db.exec(q); return { toArray: () => [] }; } const s = db.prepare(q), rows = s.all(...v.map((x) => (x === undefined ? null : x instanceof ArrayBuffer ? new Uint8Array(x) : x))); return { toArray: () => rows.map((r) => ({ ...r })) }; } };
@@ -149,7 +151,7 @@ async function world(env) {
   assert.equal((await a('POST', `shop/orders/${id}/pay`)).orderId, r.pay.orderId, 'another try uses the same Razorpay order');
   const good = pay(r.pay, { status: 'authorized' }), two = await Promise.all([a('POST', `shop/orders/${id}/paid`, good), a('POST', `shop/orders/${id}/paid`, good)]); assert.deepEqual(two.map((x) => x.status), ['placed', 'placed']); assert.equal((await now(id)).log.filter((e) => e.status === 'placed').length, 1);
   assert.equal((await a('GET', 'data')).mine.cart.length, 0); assert.equal((await w.s1('GET', 'data')).orders.length, 1);
-  pay(r.pay); await w.site.fetch(new Request('https://x.test/api/razorpay', { method: 'POST', body: JSON.stringify({ payload: { payment: { entity: { notes: { order: id } } } } }), headers: { 'x-razorpay-signature': createHmac('sha256', 'hook').update(JSON.stringify({ payload: { payment: { entity: { notes: { order: id } } } } })).digest('hex') } }));
+  pay(r.pay); await hook(w, id);
   let o = await now(id); assert.deepEqual([o.status, o.refunds.length, o.refunds[0].amount, o.refunds[0].status], ['placed', 1, 250, 'processing'], 'paid twice goes back');
   assert.equal((await w.visitor()('POST', 'razorpay', { payload: {} })).http, 401);
   o = await a('POST', `shop/orders/${id}/cancel`, { reason: 'Ordered by mistake' }); assert.deepEqual([o.status, o.refunds.length, w.stock(1)], ['cancelled', 2, 5]); assert.equal(o.refunds[1].status, 'processing', 'not “paid back” before Razorpay says so');
@@ -157,7 +159,12 @@ async function world(env) {
   // never paid: closed after 15 minutes, the parts are on sale again, and late money goes back
   r = await buy(2); assert.equal(w.stock(1), 3); ahead += 16 * 6e4; await w.alarm(); assert.deepEqual([(await now(r.order.id)).status, w.stock(1), (await money(r.order.id)).status], ['cancelled', 5, 'cancelled']);
   pay(r.pay); await w.site.wake(1); w.site.write('orders', { ...w.site.read('orders', r.order.id) }); assert.equal((await a('POST', `shop/orders/${r.order.id}/pay`)).http, 409);
-  await w.site.fetch(new Request('https://x.test/api/razorpay', { method: 'POST', body: JSON.stringify({ payload: { payment: { entity: { notes: { order: r.order.id } } } } }), headers: { 'x-razorpay-signature': createHmac('sha256', 'hook').update(JSON.stringify({ payload: { payment: { entity: { notes: { order: r.order.id } } } } })).digest('hex') } })); assert.equal((await now(r.order.id)).refunds.length, 1);
+  await hook(w, r.order.id); assert.equal((await now(r.order.id)).refunds.length, 1);
+  // Razorpay's messages: an old one and one that came before do nothing, a wrong signature is refused, and one that could not be handled may come again
+  r = await buy(); pay(r.pay); const stay = async () => (await w.b('GET', 'data')).orders.some((x) => x.id === r.order.id), day = 86400;
+  assert.equal((await hook(w, r.order.id, { key: 'wrong' })).http, 401); assert.deepEqual(await hook(w, r.order.id, { made: Date.now() / 1000 - 2 * day }), { http: 200, ignored: 'too old' }); assert.equal((await hook(w, r.order.id, { made: NaN })).ignored, 'too old'); assert.equal(await stay(), false);
+  rzp.down = true; const when = Date.now() / 1000 - 3600; assert.equal((await hook(w, r.order.id, { event: 'evt_A', made: when })).http, 503); rzp.down = false; assert.deepEqual(await hook(w, r.order.id, { event: 'evt_A', made: when }), { http: 200 }, 'an hour late is still in time'); assert.equal(await stay(), true);
+  assert.equal((await hook(w, r.order.id, { event: 'evt_A' })).ignored, 'seen before', 'the same event'); assert.equal((await hook(w, r.order.id, { event: 'evt_B', made: when })).ignored, 'seen before', 'the same text under another number');
   // cash instead, a wrong amount, and Razorpay not answering
   r = await buy(); assert.equal((await a('POST', `shop/orders/${r.order.id}/cash`)).payment, 'cod'); assert.equal((await now(r.order.id)).status, 'placed');
   r = await buy(); const cheap = pay({ ...r.pay, amount: 100 }); assert.equal((await a('POST', `shop/orders/${r.order.id}/paid`, cheap)).http, 409); assert.equal((await now(r.order.id)).status, 'payment_pending');

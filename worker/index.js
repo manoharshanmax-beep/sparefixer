@@ -119,8 +119,14 @@ export class SiteData extends DurableObject {
     if (go === 'POST razorpay') {
       const text = await request.text(), secret = this.env.RAZORPAY_WEBHOOK_SECRET;
       if (!secret || !(await signed(secret, text, request.headers.get('x-razorpay-signature')))) throw new Refused('Wrong signature', 401);
-      const p = JSON.parse(text).payload || {}, id = p.payment?.entity?.notes?.order || p.refund?.entity?.notes?.order;
-      if (id && this.read('orders', id)) await look(this, id);
+      const { payload: p = {}, created_at: made } = JSON.parse(text), id = p.payment?.entity?.notes?.order || p.refund?.entity?.notes?.order, age = Date.now() / 1000 - made;
+      // Razorpay tries again for 24 hours. Anything older, or without a time, is somebody repeating an old message. The answer is still 200, because Razorpay switches the messages off after too many errors.
+      if (!(age < 25 * 3600 && age > -300)) return reply({ ignored: 'too old' });
+      // Each message counts once: by its event number, and by its signed text, since the number itself is not signed.
+      const seen = [request.headers.get('x-razorpay-event-id'), await sha(text)].filter(Boolean).map((x) => 'event ' + x.slice(0, 80)), is = seen.map(() => '?').join(', '), until = Date.now() + 2 * DAY;
+      if (this.one(`SELECT id FROM tries WHERE id IN (${is}) AND until > ?`, ...seen, Date.now())) return reply({ ignored: 'seen before' });
+      for (const x of seen) this.sql.exec('INSERT OR REPLACE INTO tries VALUES (?, 1, ?)', x, until);
+      try { if (id && this.read('orders', id)) await look(this, id); } catch (e) { this.sql.exec(`DELETE FROM tries WHERE id IN (${is})`, ...seen); throw e; } // it did not count, so Razorpay may send it again
       return reply({});
     }
     if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) throw new Refused('This request did not come from the Sparefixer site', 403);
