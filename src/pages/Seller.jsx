@@ -146,10 +146,12 @@ export function Inventory() {
   return <div className="stack"><div><h1>Inventory and prices</h1><p className="soft">{shop.name}. Changes save when you leave a box.</p></div>{own.length ? <div className="sheet scroll-x" style={{ padding: 8 }}><table className="table"><thead><tr><th>Product</th><th>Price (₹)</th><th>Stock</th><th>Available</th></tr></thead><tbody>{own.map((p) => <StockRow key={p.id} p={p} />)}</tbody></table></div> : <Empty title="No products yet" action="Add parts" to="/seller/products/quick">Stock and prices will be listed here.</Empty>}</div>;
 }
 function StockRow({ p }) {
-  const { put, toast } = useStore(), [bad, setBad] = useState('');
-  const save = async (field, text) => { const n = text.trim() === '' ? null : Number(text); if (n != null && !(field === 'stock' ? Number.isInteger(n) && n >= 0 : n > 0)) return setBad(field); setBad(''); if (n === (p[field] ?? null)) return; const { shop, ...item } = p; await put('products', { ...item, [field]: n }); toast(`${field === 'price' ? 'Price' : 'Stock'} updated for ${p.partNo}`); };
+  const { put, toast } = useStore(), [bad, setBad] = useState(''), now = useRef(p), work = useRef(Promise.resolve()); now.current = p;
+  // One change after the other, each on top of the last answer: a price and a stock count typed quickly are both kept.
+  const send = (change, say) => { work.current = work.current.then(async () => { const { shop, ...item } = now.current; now.current = (await put('products', { ...item, ...change })) || { ...item, ...change }; if (say) toast(say); }).catch(() => { /* the store has shown why */ }); };
+  const save = (field, text) => { const n = text.trim() === '' ? null : Number(text); if (n != null && !(field === 'stock' ? Number.isInteger(n) && n >= 0 : n > 0)) return setBad(field); setBad(''); if (n !== (p[field] ?? null)) send({ [field]: n }, `${field === 'price' ? 'Price' : 'Stock'} updated for ${p.partNo}`); };
   const box = (field, label) => <><input className="input" style={{ width: 110 }} inputMode="decimal" aria-label={`${label} of ${p.name}`} aria-invalid={bad === field} defaultValue={p[field] ?? ''} key={p[field]} onBlur={(e) => save(field, e.target.value)} />{bad === field && <p className="err">{field === 'stock' ? 'Use a whole number' : 'Use a number above zero'}</p>}</>;
-  return <tr><td>{p.name}<br /><span className="small soft">{p.brand} <span className="code">{p.partNo}</span></span></td><td>{box('price', 'Price')}</td><td>{box('stock', 'Stock')}</td><td><label className="check"><input type="checkbox" checked={!p.paused} onChange={async () => { const { shop, ...item } = p; await put('products', { ...item, paused: !p.paused }); }} /><span className="sr">{p.name} available</span></label></td></tr>;
+  return <tr><td>{p.name}<br /><span className="small soft">{p.brand} <span className="code">{p.partNo}</span></span></td><td>{box('price', 'Price')}</td><td>{box('stock', 'Stock')}</td><td><label className="check"><input type="checkbox" checked={!p.paused} onChange={() => send({ paused: !p.paused })} /><span className="sr">{p.name} available</span></label></td></tr>;
 }
 
 function OrderList({ orders }) {

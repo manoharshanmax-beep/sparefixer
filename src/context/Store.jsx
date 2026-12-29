@@ -88,7 +88,7 @@ export function StoreProvider({ children }) {
     lists.overrides.forEach((o) => o.category && Object.assign(categoryOf(o.category) || {}, o.fields));
     setShared(lists); setWeb(web);
     if (web) {
-      setSettingsState({ deliveryFee: '', notice: '', ...web.settings });
+      setSettingsState({ deliveryFee: '', notice: '', rev: 0, ...web.settings });
       setSession((s) => {
         if (web.me) { if (s.id === web.me.id && !(web.mine?.at > s.data.at)) return s; const next = s.id === web.me.id ? { id: s.id, data: loadUser(s.id, web.mine) } : enter(s, web.me, web.mine); if (next.data.at === web.mine?.at) saved.current = next.data; return next; }
         if (s.id === GUEST) return s;
@@ -120,12 +120,17 @@ export function StoreProvider({ children }) {
   // Anything the server refuses is shown, also where the page itself does not handle the error.
   const ask = useCallback(async (work) => { try { return await work; } catch (e) { toast(e.message); if (e.status === 401 && db.server.me) reload(true); throw e; } }, [toast, reload]);
   const seen = useRef([]); seen.current = shared.products;
+  // The server refuses to save over a change this page has not seen, once. Whoever saves again after reading that keeps their own version.
+  const told = useRef({});
+  const versioned = useCallback(async (id, item, work) => {
+    try { const r = await work(item.rev == null ? item : { ...item, rev: Math.max(item.rev, told.current[id] || 0) }); delete told.current[id]; return r; } catch (e) { if (e.code === 'changed') told.current[id] = e.rev; throw e; }
+  }, []);
   const put = useCallback(async (store, sent) => {
-    const item = await ask(db.put(store, store === 'products' && db.server.on ? { was: seen.current.find((p) => p.id === sent.id)?.stock, ...sent } : sent));
+    const item = await ask(versioned(sent.id, store === 'products' && db.server.on ? { was: seen.current.find((p) => p.id === sent.id)?.stock, ...sent } : sent, (x) => db.put(store, x)));
     setShared((s) => ({ ...s, [store]: [...s[store].filter((x) => x.id !== item.id), item] }));
     if (store === 'orders' || store === 'reviews') tellNews({ kind: 'order' });
     return item;
-  }, [ask]);
+  }, [ask, versioned]);
   const drop = useCallback(async (store, id) => {
     await ask(db.remove(store, id));
     setShared((s) => ({ ...s, [store]: s[store].filter((x) => x.id !== id), ...(store === 'shops' && { products: s.products.filter((p) => p.shopId !== id) }) }));
@@ -217,7 +222,9 @@ export function StoreProvider({ children }) {
       const some = []; let size = 0;
       while (i < list.length && some.length < 200 && (size += JSON.stringify(list[i]).length) < 15e4) some.push(list[i++]);
       if (!some.length) some.push(list[i++]);
+      some.forEach((p, n) => { if (told.current[p.id]) some[n] = { ...p, rev: Math.max(p.rev || 0, told.current[p.id]) }; });
       const r = await ask(api('POST', 'records/products', { items: some })), ids = new Set(r.saved.map((p) => p.id)); bad.push(...r.bad);
+      for (const b of r.bad) if (b.code === 'changed') told.current[b.id] = b.rev;
       setShared((s) => ({ ...s, products: [...s.products.filter((p) => !ids.has(p.id)), ...r.saved] }));
     }
     return bad;
@@ -256,7 +263,7 @@ export function StoreProvider({ children }) {
   const setLang = useCallback((l) => { db.save('lang', l); update({ lang: l }); setLanguage(l).catch(() => toast('That language did not load. Check your internet and try again.')); }, [update, toast]);
   useEffect(() => { if (data.lang && data.lang !== language()) { db.save('lang', data.lang); setLanguage(data.lang).catch(() => {}); } }, [accountId, data.lang]);
   const setPlace = useCallback((p) => { setPlaceState(p); db.save('place', p); }, []);
-  const setSettings = useCallback(async (s) => { if (db.server.on) await ask(api('PUT', 'records/settings/site', s)); else db.save('settings', s); setSettingsState(s); }, [ask]);
+  const setSettings = useCallback(async (s) => { if (db.server.on) s = (await ask(versioned('site', s, (x) => api('PUT', 'records/settings/site', x)))).item; else db.save('settings', s); setSettingsState(s); return s; }, [ask, versioned]);
 
   // The checkout and the orders: asked from the site's server, which gets the newest cart and addresses first, or from the demo desk in this browser.
   const server = useCallback(async (method, path, body) => {

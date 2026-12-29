@@ -52,12 +52,12 @@ export async function api(method, path, body) {
   const answer = await fetch('/api/' + path, { method, body: file ? body : body && JSON.stringify(body), headers: body && { 'content-type': file ? body.type : 'application/json' }, signal: AbortSignal.timeout(30000) })
     .catch(() => { throw Error('No connection to Sparefixer. Check your internet and try again.'); });
   const data = await answer.json().catch(() => null);
-  if (!answer.ok || !data) throw Object.assign(Error(data?.error || 'Sparefixer is not answering. Try again in a minute.'), { status: answer.status, code: data?.code, left: data?.left, missing: !data && (answer.ok || answer.status === 404) });
+  if (!answer.ok || !data) throw Object.assign(Error(data?.error || 'Sparefixer is not answering. Try again in a minute.'), { status: answer.status, code: data?.code, left: data?.left, rev: data?.rev, missing: !data && (answer.ok || answer.status === 404) });
   return data;
 }
 let loading;
 // Everything the visitor may see, or null when this copy of the site has no server.
-export const fromServer = (again) => (loading = (!again && loading) || api('GET', 'data').then((d) => { Object.assign(server, { on: true, me: d.me }); return d; }, (e) => {
+export const fromServer = (again) => (loading = (!again && loading) || api('GET', 'data').then((d) => { for (const x of [...d.shops, ...d.products, ...d.overrides, ...(d.riders || []), d.settings]) if (x) x.rev ??= 0; Object.assign(server, { on: true, me: d.me }); return d; }, (e) => {
   if (e.missing) return null;
   server.on = true;
   return { down: e.message };

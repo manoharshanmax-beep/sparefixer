@@ -299,13 +299,16 @@ export class SiteData extends DurableObject {
   // A whole price list at once. A part that cannot be saved is named and does not stop the others.
   saveMany({ items }, me) {
     const saved = [], bad = [];
-    for (const x of (Array.isArray(items) ? items : []).slice(0, 300)) try { saved.push(this.keep('products', String(x?.id || ''), x || {}, me).item); } catch (e) { if (!(e instanceof Refused)) throw e; bad.push({ id: x?.id, error: e.message }); }
+    for (const x of (Array.isArray(items) ? items : []).slice(0, 300)) try { saved.push(this.keep('products', String(x?.id || ''), x || {}, me).item); } catch (e) { if (!(e instanceof Refused)) throw e; bad.push({ id: x?.id, error: e.message, ...e.more }); }
     if (saved.length) this.note(me.name, `saved prices and stock of ${saved.length} part${saved.length > 1 ? 's' : ''}`);
     return reply({ saved, bad });
   }
   keep(store, id, body, me) {
     if (store === 'reports') throw new Refused('Nothing is saved there', 404);
-    const old = this.read(store, id), item = clean(store, id, body, me, old, store === 'products' && this.read('shops', body.shopId));
+    const old = this.read(store, id), item = clean(store, id, body, me, old, store === 'products' && this.read('shops', body.shopId)), rev = old?.rev || 0;
+    // `rev` is the version that was opened. A change made by someone else in the meantime is not written over unseen. Without it (an import) nothing is compared.
+    if (old && body.rev != null && body.rev !== rev) throw new Refused(`${item.name || 'This'} was changed after you opened it, so nothing was saved yet. Save again to keep your version, or reload the page to see the other one.`, 409, { code: 'changed', rev });
+    item.rev = rev + 1;
     if (store === 'shops' && !this.one('SELECT id FROM accounts WHERE id = ?', item.sellerId)) item.sellerId = me.id;
     // `was` is the stock the shop saw. When it only changed something else, what was sold in the meantime stays sold.
     if (store === 'products' && old && body.was !== undefined && item.stock === body.was) item.stock = old.stock;

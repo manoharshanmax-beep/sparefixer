@@ -290,4 +290,16 @@ async function world(env) {
   // a question to customer service reaches the admin
   assert.equal((await w.visitor()('POST', 'reports', { kind: 'support', ref: 'support', label: 'Delivery', reason: 'Delivery question', text: 'When? Call 9812300001', by: 'Asha' })).http, 200); assert.ok((await w.b('GET', 'data')).notices.some((n) => n.text === 'Delivery question from Asha')); assert.ok((await w.b('GET', 'data')).reports.some((x) => x.kind === 'support'));
 }
+// ---- 11. Two people change the same thing: the second one is told, and nothing is written over unseen ----
+{
+  const w = await world(), shopNow = () => w.site.read('shops', 'shop-1'), opened = { ...shop(1), id: 'shop-1', sellerId: shopNow().sellerId, rev: shopNow().rev };
+  assert.equal(opened.rev, 1); let r = await w.s1('PUT', 'records/shops/shop-1', { ...opened, phone: '9876511111' }); assert.deepEqual([r.http, r.item.rev], [200, 2]);
+  r = await w.b('PUT', 'records/shops/shop-1', { ...opened, about: 'By the admin' }); assert.deepEqual([r.http, r.code, r.rev], [409, 'changed', 2]); assert.deepEqual([shopNow().phone, shopNow().about], ['9876511111', ''], 'nothing was saved');
+  r = await w.b('PUT', 'records/shops/shop-1', { ...opened, about: 'By the admin', rev: r.rev }); assert.deepEqual([r.http, r.item.rev, shopNow().about], [200, 3, 'By the admin'], 'saving again keeps the own version');
+  // a record from before there were versions, a sale in between, an import, a price list, and the settings
+  const { rev, ...before } = w.site.read('products', 'sp-1'); w.site.write('products', before); assert.equal((await w.b('PUT', 'records/products/sp-1', part(1, { rev: 0, price: 300 }))).http, 200); assert.equal((await w.s1('PUT', 'records/products/sp-1', part(1, { rev: 0 }))).http, 409);
+  const a = await enter(w), c = await w.cart(a, [[1, 1]]); assert.equal((await a('POST', `shop/checkout/${c.id}/order`, { payment: 'cod' })).http, 200); assert.equal((await w.b('PUT', 'records/products/sp-1', part(1, { rev: 1, was: 5, price: 310 }))).http, 200, 'a sale is no edit'); assert.deepEqual([w.stock(1), w.site.read('products', 'sp-1').price], [4, 310]);
+  assert.equal((await w.b('PUT', 'records/products/sp-1', part(1))).http, 200, 'an import has no version'); r = await w.b('POST', 'records/products', { items: [{ ...part(1, { rev: 1 }), id: 'sp-1' }] }); assert.deepEqual([r.saved.length, r.bad[0].code, r.bad[0].rev], [0, 'changed', 3]);
+  assert.equal((await w.b('PUT', 'records/settings/site', { returnDays: '7', rev: 0 })).http, 200); assert.equal((await w.b('PUT', 'records/settings/site', { returnDays: '9', rev: 0 })).http, 409);
+}
 console.log('All server checks passed: codes, accounts, own stock, orders, photos, delivery boys, stock, payments, returns and refunds.');
