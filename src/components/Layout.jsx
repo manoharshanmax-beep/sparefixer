@@ -102,7 +102,7 @@ export default function Layout() {
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
-      <div className="bar"><div className="wrap">{offline ? 'You are offline. Saved pages still work, but maps and new photos may not load.' : s.settings.notice || s.site.ordersOpen ? s.settings.notice || `Delivery in the ${AREA} area.${s.live ? ' Pick up at the shop anywhere.' : ''}` : s.live || s.online ? 'Test mode: Sparefixer is not open for real orders yet. Part numbers and printed MRPs come from makers’ lists.' : 'Demo store: orders and payments are not real yet. Part numbers and printed MRPs come from makers’ lists.'}</div></div>
+      <div className="bar"><div className="wrap">{offline ? 'You are offline. Saved pages still work, but maps and new photos may not load.' : s.settings.notice || s.site.ordersOpen ? s.settings.notice || `Delivery in the ${AREA} area.${s.live ? ' Pick up at the shop anywhere.' : ''}` : s.live || s.online || !s.ready ? 'Test mode: Sparefixer is not open for real orders yet. Part numbers and printed MRPs come from makers’ lists.' : 'Demo store: orders and payments are not real yet. Part numbers and printed MRPs come from makers’ lists.'}</div></div>
       <header className="top">
         <div className="wrap">
           <div className="top-1">
