@@ -5,6 +5,7 @@ import { useStore } from '../context/Store.jsx';
 import { api } from '../services/storage.js';
 import { MARK, WORD } from '../data/logo.js';
 import { Dialog, Field, Loading, Note, isEmail, isPhone, need, useForm } from './ui.jsx';
+import Language from './Language.jsx';
 import Otp from './Otp.jsx';
 import { LIVE } from '../services/live.js';
 import { demoCheck, demoCode } from '../services/otp.js';
@@ -86,7 +87,7 @@ export function LoginForm({ onDone, role = 'customer', roles = ['customer'] }) {
     </form>
   );
 }
-export const WHO = { customer: [ShoppingBag, 'Customer', 'Buy parts and save your vehicles'], seller: [Store, 'Seller', 'Shops, garages and service centres'], admin: [ShieldUser, 'Admin', 'Look after the whole site'] };
+export const WHO = { customer: [ShoppingBag, 'Customer', 'Buy parts and follow your orders'], seller: [Store, 'Seller', 'Shops, garages and service centres'], admin: [ShieldUser, 'Admin', 'Look after the whole site'] };
 const ten = (v) => String(v || '').replace(/\D/g, '').slice(-10);
 const spaced = (n, at) => `${n.slice(0, at)} ${n.slice(at)}`;
 // The floating sign-in window: who are you, then a code by SMS or a password.
@@ -125,7 +126,7 @@ function Window({ onClose, onDone, reason, start, forgot }) {
       : <Link className="btn" to="/admin" onClick={onClose}>Open the admin demo</Link>;
   return (
     <Dialog className="glass" top={<LogoStamp />} title={sent ? 'Enter the code' : who ? `${WHO[who][1]} sign-in` : 'Who is signing in?'} onClose={onClose}>
-      <div className="stack step" key={who + sent?.at + byCode}>{body}{who && !sent && <button className="btn quiet" onClick={back}><ArrowLeft size={16} aria-hidden="true" />Someone else</button>}</div>
+      <div className="stack step" key={who + sent?.at + byCode}>{!sent && <Language />}{body}{who && !sent && <button className="btn quiet" onClick={back}><ArrowLeft size={16} aria-hidden="true" />Someone else</button>}</div>
     </Dialog>
   );
 }

@@ -3,6 +3,9 @@
   "private": true,
   "version": "2.0.0",
   "type": "module",
+  "imports": {
+    "#i18n/*": "./src/i18n/*.js"
+  },
   "scripts": {
     "dev": "vite",
     "local": "npm --prefix backend run local",

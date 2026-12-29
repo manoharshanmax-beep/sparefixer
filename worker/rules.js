@@ -22,7 +22,8 @@ const rules = (v) => (Array.isArray(v) ? v : []).filter((r) => typeof r?.k === '
   .map((r) => Object.fromEntries(Object.entries(r).filter(([, x]) => ['string', 'number', 'boolean'].includes(typeof x) && String(x).length < 600)));
 
 const SHAPES = {
-  shops: { name: text(80, 3), owner: text(80), kinds: list(12), groups: list(12), about: text(2000), phone: text(20, 10), email: text(120), gst: text(15), logo: photo, photos, cover: photo, opens: text(5, 4), closes: text(5, 4), days: list(7), services: list(60), types: list(20), brands: text(400), parts: text(400), address: text(300, 3), landmark: text(120), city: text(80, 2), district: text(80), state: text(60, 2), pin: text(6, 6), point, closed: yes, delivers: (v) => v !== false, pickup: yes, deliveryDays: days },
+  shops: { name: text(80, 3), owner: text(80), kinds: list(12), groups: list(12), about: text(2000), phone: text(20, 10), email: text(120), gst: text(15), logo: photo, photos, cover: photo, opens: text(5, 4), closes: text(5, 4), days: list(7), services: list(60), types: list(20), brands: text(400), parts: text(400), cats: list(20), address: text(300, 3), landmark: text(120), city: text(80, 2), district: text(80), state: text(60, 2), pin: text(6, 6), point, closed: yes, delivers: (v) => v !== false, pickup: yes, deliveryDays: days },
+  riders: { name: text(80, 2), phone: mobile, areas: text(300), note: text(300), available: (v) => v !== false },
   products: { name: text(120, 2), brand: text(80, 1), partNo: text(60, 1), oem: text(80), cat: text(40, 2), sub: text(60), kind: text(20), price: number, mrp: number, stock: number, paused: yes, warranty: text(200), contents: text(300), fitting: text(500), about: text(3000), specs: pairs, photos, rules, universal: yes, shopId: text(80, 3), from: text(80) },
 };
 const kebab = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'shop';
@@ -35,6 +36,7 @@ export function clean(store, id, item, me, old, shop) {
   if (store === 'overrides' || store === 'settings') { if (!boss) throw new Refused('Only the admin can change this', 403); return { ...item, id }; }
   const shape = SHAPES[store];
   if (!shape) throw new Refused('Nothing is saved there', 404);
+  if (store === 'riders') { if (!boss) throw new Refused('Only the admin can change this', 403); return { ...Object.fromEntries(Object.entries(shape).map(([k, f]) => [k, f(item[k], `the ${k}`)])), id, at: old?.at || Date.now(), hidden: item.hidden === true }; }
   const owner = store === 'products' ? shop?.sellerId : old?.sellerId ?? me.id;
   if (store === 'products' && !shop) throw new Refused('Choose the shop that sells this part');
   if (!boss && (owner !== me.id || (old && old.sellerId !== me.id))) throw new Refused('This belongs to another account', 403);
@@ -57,16 +59,19 @@ export function mobile(v) {
 // Where an order goes. A customer can write anything into a saved address, so it is checked once more when it is used.
 export function cleanAddress(a) {
   const out = { ...Object.fromEntries(['id', 'kind', 'house', 'street', 'line', 'area', 'landmark', 'city', 'district', 'state', 'pin', 'instructions'].map((k) => [k, text(300)(a[k], 'The address')])), name: text(80, 2)(a.name, 'the name of the person who gets the parts'), phone: mobile(a.phone), altPhone: a.altPhone ? mobile(a.altPhone) : '', point: a.point ? point(a.point) : null, country: 'India' };
+  if (out.point) Object.assign(out, a.source === 'gps' && a.accuracy > 0 ? { source: 'gps', accuracy: Math.min(99999, Math.round(+a.accuracy)) } : { source: 'manual' }); // how exact the pin is, for whoever drives there
   if (a.kind === 'roadside') { if (!out.point) throw new Refused('Place the pin for the delivery first', 422); return { ...out, details: Object.fromEntries(['colour', 'plate', 'handover'].map((k) => [k, text(60)(a.details?.[k], 'That')])) }; }
   if (!out.line || !out.city || !/^\d{6}$/.test(out.pin)) throw new Refused('The address is not complete. Edit it, then try again.', 422);
   return out;
 }
-// A customer's own cart, vehicles, addresses and lists.
+// A customer's own cart, addresses, lists and language. There is always exactly one default address. A vehicle belongs to a cart line and is not kept on its own.
 export function cleanMine(d) {
   const out = { at: Number(d?.at) || Date.now() };
-  for (const k of ['vehicles', 'cart', 'later', 'addresses', 'savedShops']) out[k] = (Array.isArray(d?.[k]) ? d[k] : []).filter((x) => x && (typeof x === 'object' || k === 'savedShops')).slice(0, 100);
+  for (const k of ['cart', 'later', 'addresses', 'savedShops']) out[k] = (Array.isArray(d?.[k]) ? d[k] : []).filter((x) => x && (typeof x === 'object' || k === 'savedShops')).slice(0, 100);
   for (const k of ['wishlist', 'compare', 'recent', 'searches']) out[k] = list(300, 200)(d?.[k]);
-  for (const k of ['vehicleId', 'mainId']) out[k] = typeof d?.[k] === 'string' ? d[k].slice(0, 300) : null;
+  const own = out.addresses.filter((a) => !a.once), main = own.find((a) => a.isDefault === true) || own[0];
+  out.addresses = out.addresses.map((a) => ({ ...a, isDefault: a === main }));
+  out.lang = ['en', 'ta', 'hi'].includes(d?.lang) ? d.lang : '';
   return out;
 }
 export function cleanAccount(a, old) {

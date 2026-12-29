@@ -12,7 +12,7 @@ export default function PlacePicker({ onDone, problem }) {
   const { place, setPlace } = useStore();
   const [busy, setBusy] = useState(''), [error, setError] = useState(problem || ''), [text, setText] = useState(''), [found, setFound] = useState(null), [map, setMap] = useState(false), [pin, setPin] = useState(null);
   const choose = (p) => { setPlace(p); onDone?.(p); };
-  const locate = async () => { setBusy('gps'); setError(''); try { choose(await gps()); } catch (e) { setError(e.message); } setBusy(''); };
+  const locate = async () => { setBusy('gps'); setError(''); try { choose(await gps(5000)); } catch (e) { setError(e.message); } setBusy(''); };
   const look = async (e) => { e.preventDefault(); if (!text.trim()) return; setBusy('find'); setError(''); try { setFound(await findPlaces(text, place)); } catch (err) { setError(err.message); } setBusy(''); };
   return (
     <div className="stack">

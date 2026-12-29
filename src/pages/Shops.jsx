@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { BadgeCheck, Bookmark, CalendarClock, Flag, MapPin, MessageCircleQuestion, Navigation, Phone, Plus } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
-import { DAYS } from '../data/categories.js';
+import { categoryOf, DAYS } from '../data/categories.js';
 import { typeOf } from '../data/types.js';
 import { clock } from '../services/hours.js';
 import { directionsUrl, distanceText, metres } from '../services/location.js';
@@ -62,6 +62,7 @@ function Profile({ shop, s }) {
         {shop.about && <section className="stack-s"><h2>About</h2><p className="measure">{shop.about}</p></section>}
         <section className="stack-s"><h2>Services</h2>{shop.serviceList?.some((x) => x.price) ? <dl className="dl">{shop.serviceList.map((x) => [<dt key={x.id}>{x.name}</dt>, <dd key={x.id + 'p'}>{x.price ? `${inr(x.price)}, about ${x.minutes} minutes` : 'Price on request'}</dd>])}</dl> : shop.services.length ? <div className="chips">{shop.services.map((x) => <span key={x} className="tag">{x}</span>)}</div> : <p className="soft">None listed.</p>}</section>
         <section className="stack-s"><h2>Vehicles</h2><p>{shop.types.map((t) => typeOf(t)?.many).join(', ') || 'Not listed'}</p>{shop.brands && <p className="soft">{shop.brands}</p>}{shop.parts && <p className="soft">Stocks: {shop.parts}</p>}</section>
+        {shop.cats?.length > 0 && <section className="stack-s"><h2>Parts it sells</h2><div className="chips">{shop.cats.map((c) => categoryOf(c)).filter(Boolean).map((c) => <Link key={c.id} className="chip" to={`/categories/${c.id}`}>{c.name}</Link>)}</div></section>}
         {gallery.length > 0 && <section className="stack-s"><h2>Photos</h2><div className="pics">{gallery.map((id) => <button key={id} className="photo cover" style={{ aspectRatio: 1 }} aria-label="Open photo" onClick={() => setShot(id)}><Stored id={id} alt={`${shop.name} photo`} /></button>)}</div></section>}
         <section className="stack-s"><h2>Customer reviews</h2>{mine.length ? <div className="sheet rows">{mine.map((r) => <div key={r.id} style={{ paddingBlock: 12 }}><div className="row"><Stars value={r.stars} /><b>{r.name}</b><span className="small faint">{dateText(r.at)}</span></div><p>{r.text}</p>{r.reply && <p className="small soft">The shop answered: {r.reply}</p>}</div>)}</div> : <p className="soft">Not yet rated.</p>}</section>
       </div>

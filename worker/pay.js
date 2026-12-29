@@ -1,6 +1,6 @@
 // Razorpay. The keys are Cloudflare secrets: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and, for its messages, RAZORPAY_WEBHOOK_SECRET.
 // An order is paid only when Razorpay itself says so. What the browser reports is a reason to ask, never a proof.
-import { UNPAID } from '../src/services/orders.js';
+import { isGone, UNPAID } from '../src/services/orders.js';
 import { cancelParts, no, tellPlaced } from '../src/services/desk.js';
 
 const MINUTES = 15; // how long the parts are kept while someone pays
@@ -36,7 +36,7 @@ export async function payMethods(env) {
 export async function startPay(site, id) {
   const { env } = site;
   let o = read(site, id);
-  if (o.status !== UNPAID) no(o.status === 'Cancelled' ? 'The time to pay for this order is over. Place it again from your cart.' : 'This order needs no online payment any more', 409, 'not_pending');
+  if (o.status !== UNPAID) no(isGone(o.status) ? 'The time to pay for this order is over. Place it again from your cart.' : 'This order needs no online payment any more', 409, 'not_pending');
   if (!o.rzp) {
     const made = await razorpay(env, 'POST', 'orders', { amount: paise(o.total), currency: 'INR', receipt: o.id, notes: { order: o.id } });
     o = read(site, id); if (!o.rzp) o = save(site, { ...o, rzp: made.id });
@@ -70,7 +70,7 @@ function settle(site, id, p) {
     return;
   }
   // Paid twice, too late, after choosing cash, or with another amount.
-  const why = o.paid ? 'paid twice' : o.status === 'Cancelled' ? 'paid after the order was closed' : o.payment === 'cod' ? 'paid online after choosing cash on delivery' : `a payment of ₹${p.amount / 100} in place of ₹${o.total}`;
+  const why = o.paid ? 'paid twice' : isGone(o.status) ? 'paid after the order was closed' : o.payment === 'cod' ? 'paid online after choosing cash on delivery' : `a payment of ₹${p.amount / 100} in place of ₹${o.total}`;
   save(site, { ...o, refunds: [...(o.refunds || []), { id: `${o.id}-R${(o.refunds?.length || 0) + 1}`, amount: p.amount / 100, status: 'pending', payment: p.id, at: Date.now() }] });
   site.tell(o.accountId, `₹${p.amount / 100} for order ${o.id} is on its way back to you: ${why}`, `/orders/${o.id}/refund`); site.tellAdmins(`Order ${o.id}: ${why}. The money is being returned.`, '/admin/orders');
 }
@@ -99,7 +99,7 @@ export async function sweep(site) {
       if (o.payBy > Date.now()) { site.wake(o.payBy - Date.now() + 2e4); continue; }
       if (o.rzp && ['paid', 'pending'].includes(await look(site, o.id))) { site.wake(12e4); continue; } // the bank is still working on it
       const now = read(site, o.id);
-      if (now.status === UNPAID) cancelParts(site.desk(null), now, [...new Set(now.lines.map((l) => l.shopId))], 'Not paid in time', 'time');
+      if (now.status === UNPAID) site.once(() => cancelParts(site.desk(null), now, [...new Set(now.lines.map((l) => l.shopId))], 'Not paid in time', 'time'));
     } catch (e) { console.error('Order', o.id, e.message); site.wake(3e5); }
   }
 }

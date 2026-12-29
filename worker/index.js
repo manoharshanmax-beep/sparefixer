@@ -28,6 +28,8 @@ async function scramble(password, salt = random(16)) {
 const reply = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { 'cache-control': 'no-store', ...headers } });
 const cookie = (token, days, name = COOKIE) => ({ 'set-cookie': `${name}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${days * 86400}` });
 const sent = (request, name) => request.headers.get('cookie')?.match(new RegExp(`${name}=([0-9a-f]{64})`))?.[1];
+// What a photo really is, by its first bytes and not by what the browser says.
+const isImage = (type, b) => { const at = (i, ...x) => x.every((v, n) => b[i + n] === v); return { 'image/jpeg': at(0, 0xff, 0xd8, 0xff), 'image/png': at(0, 0x89, 0x50, 0x4e, 0x47), 'image/webp': at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50) }[type]; };
 const CODE_ROLE = (r) => (['customer', 'admin'].includes(r) ? r : 'seller');
 const PUBLIC = ({ id, name, email, phone, role, blocked, at, guess }) => ({ id, name, email, phone, role, blocked: !!blocked, at, ...(guess && { guess: true }) });
 
@@ -44,13 +46,21 @@ export class SiteData extends DurableObject {
       CREATE TABLE IF NOT EXISTS unproven (account TEXT PRIMARY KEY, device TEXT);
       CREATE TABLE IF NOT EXISTS tries (id TEXT PRIMARY KEY, n INTEGER, until INTEGER);
       CREATE TABLE IF NOT EXISTS log (n INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, who TEXT, what TEXT);
-      CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);`);
+      CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+      CREATE TABLE IF NOT EXISTS order_photos (photo TEXT PRIMARY KEY REFERENCES photos (id) ON DELETE CASCADE, kind TEXT NOT NULL, account TEXT NOT NULL, order_id TEXT, at INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS order_photos_by_order ON order_photos (order_id);
+      CREATE INDEX IF NOT EXISTS orders_by_account ON records (json_extract(body, '$.accountId')) WHERE store = 'orders';
+      CREATE INDEX IF NOT EXISTS orders_by_status ON records (json_extract(body, '$.status')) WHERE store = 'orders';
+      CREATE INDEX IF NOT EXISTS notices_by_reader ON records (json_extract(body, '$.to')) WHERE store = 'notices';
+      CREATE INDEX IF NOT EXISTS accounts_by_phone ON accounts (phone);
+      CREATE INDEX IF NOT EXISTS sessions_by_account ON sessions (account);`);
   }
   all(q, ...v) { return this.sql.exec(q, ...v).toArray(); }
   one(q, ...v) { return this.all(q, ...v)[0]; }
   list(store) { return this.all('SELECT body FROM records WHERE store = ?', store).map((r) => JSON.parse(r.body)); }
   read(store, id) { const r = this.one('SELECT body FROM records WHERE store = ? AND id = ?', store, id); return r && JSON.parse(r.body); }
   write(store, item) { this.sql.exec('INSERT OR REPLACE INTO records VALUES (?, ?, ?)', store, item.id, JSON.stringify(item)); }
+  once(work) { return this.state.storage.transactionSync(work); }
   note(who, what) { this.sql.exec('INSERT INTO log (at, who, what) VALUES (?, ?, ?)', Date.now(), who, what); this.sql.exec('DELETE FROM log WHERE n <= (SELECT MAX(n) FROM log) - 2000'); }
 
   newId(prefix) { return `${prefix}-${random(6)}`; }
@@ -99,8 +109,8 @@ export class SiteData extends DurableObject {
   }
   async route(request) {
     const url = new URL(request.url), [, , area, a1, a2] = url.pathname.split('/').map(decodeURIComponent), go = `${request.method} ${area}`;
-    if (go === 'GET photos') return this.photo(a1);
     const me = await this.who(request), ip = request.headers.get('cf-connecting-ip') || 'local';
+    if (go === 'GET photos') return this.photo(a1, me);
     if (go === 'GET data') return this.data(me);
     if (go === 'GET bill') return new Response(bill(this, me, a1 || ''), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
     // Razorpay's messages only say where to look. The answer is always asked from Razorpay itself.
@@ -113,7 +123,7 @@ export class SiteData extends DurableObject {
     }
     if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) throw new Refused('This request did not come from the Sparefixer site', 403);
     const admin = () => { if (me?.role !== 'admin') throw new Refused(me ? 'Only the admin can do this' : 'Sign in first', me ? 403 : 401); };
-    if (go === 'POST photos') { if (!me) throw new Refused('Sign in first', 401); if (me.role === 'customer') throw new Refused('A customer account cannot add photos', 403); return this.addPhoto(request, me); }
+    if (go === 'POST photos') { if (!me) throw new Refused('Sign in first', 401); const kind = url.searchParams.get('for'); if (kind ? !['vehicle', 'part'].includes(kind) : me.role === 'customer') throw new Refused('A customer account cannot add photos here', 403); return this.addPhoto(request, me, kind); }
     if (go === 'GET log') { admin(); return reply({ log: this.all('SELECT at, who, what FROM log ORDER BY n DESC LIMIT 300') }); }
 
     const raw = await request.text();
@@ -156,7 +166,7 @@ export class SiteData extends DurableObject {
     return reply({ app: 'sparefixer', me: me && { ...this.read('profiles', me.id), ...PUBLIC(me), byCode: !!this.one('SELECT id FROM codes WHERE id = ? AND until > ?', 'password ' + me.session, Date.now()) }, setup: this.one("SELECT v FROM meta WHERE k = 'setup'")?.v !== key, sms: !!this.env.SMS_KEY, pay: payMode(this.env, settings?.open), ...seen, overrides: this.list('overrides'), settings, reviews: this.list('reviews').map(({ accountId, ...r }) => r),
       ...(me && { mine: this.read('mine', me.id)?.data || null, notices: this.all("SELECT body FROM records WHERE store = 'notices' AND json_extract(body, '$.to') = ? ORDER BY json_extract(body, '$.at') DESC LIMIT 100", me.id).map((r) => JSON.parse(r.body)) }),
       ...(works && { orders: this.list('orders').filter((o) => o.status !== UNPAID && (boss || o.lines.some((l) => l.sellerId === me.id))).map((o) => forShop(o, me)) }),
-      ...(boss && { reports: this.list('reports'), accounts: this.all('SELECT a.*, u.account IS NOT NULL AS guess FROM accounts a LEFT JOIN unproven u ON u.account = a.id ORDER BY a.at').map(PUBLIC) }) });
+      ...(boss && { reports: this.list('reports'), riders: this.list('riders'), accounts: this.all('SELECT a.*, u.account IS NOT NULL AS guess FROM accounts a LEFT JOIN unproven u ON u.account = a.id ORDER BY a.at').map(PUBLIC) }) });
   }
 
   // ---- Accounts ----
@@ -252,6 +262,7 @@ export class SiteData extends DurableObject {
   async accounts(method, id, b, me) {
     const old = id && this.one('SELECT * FROM accounts WHERE id = ?', id);
     if (id && !old) throw new Refused('That account no longer exists', 404);
+    if (method === 'GET' && old) return reply({ account: PUBLIC(old), addresses: (this.read('mine', id)?.data?.addresses || []).filter((a) => !a.once), sessions: this.one('SELECT COUNT(*) AS n FROM sessions WHERE account = ? AND until > ?', id, Date.now()).n });
     if (method === 'DELETE' && old) {
       if (id === me.id) throw new Refused('You cannot delete your own account');
       // Its shops stay, and move to the admin.
@@ -259,7 +270,14 @@ export class SiteData extends DurableObject {
       this.sql.exec('DELETE FROM sessions WHERE account = ?', id); this.sql.exec('DELETE FROM accounts WHERE id = ?', id); this.sql.exec("DELETE FROM records WHERE store IN ('profiles', 'mine') AND id = ?", id); this.sql.exec('DELETE FROM unproven WHERE account = ?', id); this.note(me.name, `deleted the account of ${old.name}`); return reply({});
     }
     if (method !== 'POST' && !(method === 'PUT' && old)) return reply({ error: 'Not found' }, 404);
-    if (old?.role === 'customer') throw new Refused('Customers change their own details');
+    // A customer's number is how they sign in, so the admin can correct the name and close or open the account, and nothing else.
+    if (old?.role === 'customer') {
+      const name = cleanAccount({ name: b.name, email: 'x@x.in', role: 'seller' }, old).name, blocked = b.blocked === true;
+      this.sql.exec('UPDATE accounts SET name = ?, blocked = ? WHERE id = ?', name, +blocked, id);
+      if (blocked) this.sql.exec('DELETE FROM sessions WHERE account = ?', id);
+      this.note(me.name, `${blocked && !old.blocked ? 'blocked' : !blocked && old.blocked ? 'unblocked' : 'edited'} the account of ${name}`);
+      return reply({ account: PUBLIC(this.one('SELECT * FROM accounts WHERE id = ?', id)) });
+    }
     const f = cleanAccount(b, old), blocked = b.blocked === true; this.freePhone(f.phone, old);
     if (old?.id === me.id && (f.role !== 'admin' || blocked)) throw new Refused('You cannot block yourself or stop being the admin');
     if (this.one('SELECT id FROM accounts WHERE email = ? AND id != ?', f.email, id || '')) throw new Refused('Another account already uses this email');
@@ -275,7 +293,7 @@ export class SiteData extends DurableObject {
   // ---- Shops, products, the admin's edits and settings ----
   save(store, id, body, me) {
     const { item, old } = this.keep(store, id, body, me), name = item.name || item.vehicle?.m || item.fields?.name || id;
-    this.note(me.name, store === 'settings' ? 'changed the website settings' : item.place ? `removed the map listing ${name}` : store === 'overrides' ? `edited the catalogue: ${name}` : `${old ? (item.hidden !== !!old.hidden ? (item.hidden ? 'hid' : 'showed') : 'edited') : 'added'} the ${store === 'shops' ? 'shop' : 'part'} ${name}`);
+    this.note(me.name, store === 'settings' ? 'changed the website settings' : item.place ? `removed the map listing ${name}` : store === 'overrides' ? `edited the catalogue: ${name}` : `${old ? (item.hidden !== !!old.hidden ? (item.hidden ? 'hid' : 'showed') : 'edited') : 'added'} the ${{ shops: 'shop', riders: 'delivery boy' }[store] || 'part'} ${name}`);
     return reply({ item });
   }
   // A whole price list at once. A part that cannot be saved is named and does not stop the others.
@@ -320,7 +338,7 @@ export class SiteData extends DurableObject {
   report(b, ip, me) {
     const back = b.kind === 'back';
     this.limit((back ? 'wait ' : 'report ') + ip, back ? 30 : 5, 60);
-    const cut = (v, n) => String(v || '').trim().slice(0, n), item = { id: 'report-' + random(8), kind: ['shop', 'back'].includes(b.kind) ? b.kind : 'product', ...(me && { account: me.id }), ref: cut(b.ref, 80), label: cut(b.label, 200), reason: cut(b.reason, 80), text: cut(b.text, 1000), by: cut(b.by, 80) || 'A visitor', at: Date.now() };
+    const cut = (v, n) => String(v || '').trim().slice(0, n), item = { id: 'report-' + random(8), kind: ['shop', 'back', 'support'].includes(b.kind) ? b.kind : 'product', ...(me && { account: me.id }), ref: cut(b.ref, 80), label: cut(b.label, 200), reason: cut(b.reason, 80), text: cut(b.text, 1000), by: cut(b.by, 80) || 'A visitor', at: Date.now() };
     if (!isId(item.ref) || !item.text) throw new Refused('Tell us what is wrong');
     if (this.one("SELECT COUNT(*) AS n FROM records WHERE store = 'reports'").n >= 500) throw new Refused('Reports are full right now. Please call or email us.', 429);
     if (back) {
@@ -328,6 +346,7 @@ export class SiteData extends DurableObject {
       if (mine) return reply({ item: mine }); // pressed again
       if (p && !waits.length) this.tell(p.sellerId, `A customer waits for ${p.name} ${p.partNo}. Add ${p.price > 0 ? 'stock' : 'a price and stock'}, and it can be bought at once.`, `/seller/products/${p.id}`);
     }
+    if (item.kind === 'support') this.tellAdmins(`${item.reason} from ${item.by}`, '/admin/reports');
     this.write('reports', item); return reply({ item });
   }
 
@@ -335,17 +354,29 @@ export class SiteData extends DurableObject {
   // Deletes the photos of an old record that nothing uses any more.
   // shortcut: a photo uploaded in a form that is never saved stays, clear those by age if the free 1 GB fills up
   tidy(old) { for (const id of JSON.stringify(old).match(/web-[0-9a-f]{24}/g) || []) this.sql.exec('DELETE FROM photos WHERE id = ? AND NOT EXISTS (SELECT 1 FROM records WHERE instr(body, ?))', id, id); }
-  async addPhoto(request, me) {
-    this.limit('photo ' + me.id, 300, 60);
+  // `kind` is 'vehicle' or 'part' for a photo that belongs to an order. Those are private, see photo().
+  async addPhoto(request, me, kind) {
+    this.limit('photo ' + me.id, kind ? 60 : 300, 60);
     const type = request.headers.get('content-type'), body = await request.arrayBuffer();
     if (!['image/webp', 'image/jpeg', 'image/png'].includes(type)) throw new Refused('Choose a JPG, PNG or WebP photo');
-    if (!body.byteLength || body.byteLength > 1.5e6) throw new Refused('That photo is too big', 413);
-    const id = 'web-' + random(12); this.sql.exec('INSERT INTO photos VALUES (?, ?, ?, ?, ?)', id, type, body, me.id, Date.now());
+    if (!body.byteLength) throw new Refused('That photo is empty');
+    if (body.byteLength > 1.5e6) throw new Refused('That photo is too big', 413);
+    if (!isImage(type, new Uint8Array(body, 0, Math.min(12, body.byteLength)))) throw new Refused('That file is not a photo');
+    const id = 'web-' + random(12), at = Date.now();
+    this.once(() => {
+      this.sql.exec('INSERT INTO photos VALUES (?, ?, ?, ?, ?)', id, type, body, me.id, at);
+      if (kind) this.sql.exec('INSERT INTO order_photos VALUES (?, ?, ?, NULL, ?)', id, kind, me.id, at);
+      // Photos of orders that were never placed go after three days.
+      this.sql.exec('DELETE FROM photos WHERE id IN (SELECT photo FROM order_photos WHERE order_id IS NULL AND at < ?)', at - 3 * DAY);
+      this.sql.exec('DELETE FROM order_photos WHERE order_id IS NULL AND at < ?', at - 3 * DAY);
+    });
     return reply({ id });
   }
-  photo(id) {
-    const p = this.one('SELECT type, body FROM photos WHERE id = ?', id || '');
-    if (!p) return reply({ error: 'Not found' }, 404);
-    return new Response(p.body, { headers: { 'content-type': p.type, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } });
+  // A photo of an order is for the customer, the shop that sells that part, and the admin. Every other photo is on public pages.
+  photo(id, me) {
+    const p = this.one('SELECT p.type, p.body, o.photo, o.account, o.order_id FROM photos p LEFT JOIN order_photos o ON o.photo = p.id WHERE p.id = ?', id || '');
+    const sells = () => p.order_id && this.read('orders', p.order_id)?.lines.some((l) => l.sellerId === me.id && Object.values(l.photos || {}).includes(id));
+    if (!p || (p.photo && !(me && (me.role === 'admin' || me.id === p.account || sells())))) return reply({ error: 'Not found' }, 404);
+    return new Response(p.body, { headers: { 'content-type': p.type, 'cache-control': p.photo ? 'private, no-store' : 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } });
   }
 }

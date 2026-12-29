@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CATEGORIES } from '../data/categories.js';
+import { GROUPED, kindsIn } from '../data/categories.js';
 import { applies, FUEL_NOTE, partTypeByName } from '../data/partTypes.js';
 import { plural, searchable } from '../services/text.js';
 import { useStore } from '../context/Store.jsx';
@@ -29,16 +29,16 @@ export function NotApplicable({ vehicle: v, parts, many, children }) {
   return <Note kind="warn"><b>{what} not applicable to {mine ? 'your selected vehicle' : `the ${v.make} ${v.model}`}.</b>{children && <> {children}</>}<span className="row" style={{ marginTop: 12 }}><Link className="btn sm" to={parts}>View compatible parts</Link><button className="btn line sm" onClick={() => setDialog({ name: 'vehicle' })}>{mine ? 'Change vehicle' : 'Select your vehicle'}</button><button className="btn line sm" onClick={() => document.querySelector('.searchbox input')?.focus()}>Search another part</button></span>{mine && <span className="small soft" style={{ display: 'block', marginTop: 8 }}>Your vehicle: {vehicleName(v)}</span>}</Note>;
 }
 
-// Every kind of part a vehicle uses, grouped by category. `parts` are the listed products that fit it.
+// Every kind of part a vehicle uses, in the same groups as on the categories page. `parts` are the listed products that fit it.
 export default function PartsList({ type, ev, fuel, trans, parts = [], query = '', limit }) {
   const [find, setFind] = useState('');
   const counts = useMemo(() => { const m = new Map(); for (const p of parts) m.set(p.sub, (m.get(p.sub) || 0) + 1); return m; }, [parts]);
   const groups = useMemo(() => {
-    const seen = new Set(), q = searchable(find);
-    return CATEGORIES.filter((c) => !c.hidden).map((c) => [c, c.subs.map(([s]) => partTypeByName(s)).filter((t) => t && !seen.has(t.id) && applies(t, type, { ev, fuel, trans }) && seen.add(t.id))
+    const q = searchable(find);
+    return GROUPED.map((c) => [c, kindsIn(c).map(partTypeByName).filter((t) => t && applies(t, type, { ev, fuel, trans }))
       .filter((t) => searchable(t.name).includes(q) || searchable(c.name).includes(q)).sort((a, b) => !!counts.get(b.name) - !!counts.get(a.name))]).filter(([, l]) => l.length);
   }, [type, ev, fuel, trans, find, counts]);
-  const total = groups.reduce((n, [, l]) => n + l.length, 0);
+  const total = new Set(groups.flatMap(([, l]) => l)).size; // some are in two groups
   return (
     <div className="stack-l parts-list">
       <div className="between"><p className="soft" aria-live="polite">{plural(total, 'kind')} of part</p><input className="input" style={{ maxWidth: 300 }} type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a part" aria-label="Find a part" /></div>

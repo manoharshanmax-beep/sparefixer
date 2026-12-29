@@ -6,12 +6,46 @@ import { fitFor } from './fitment.js';
 export const words = (s) => String(s || '').toLowerCase().replace(/([a-z])-(?=[a-z])/g, '$1 ').split(/[^a-z0-9.]+/).filter(Boolean);
 const squash = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 // Everyday names, and what the catalogue calls the same part.
-const SAME = [['shocker|shockers|shock up|shockup', 'shock absorber'], ['silencer pipe|muffler|muffler box', 'silencer'], ['stepney|spare wheel', 'tyre'], ['tire', 'tyre'], ['tires', 'tyres'], ['disc pad|disk pad|disc brake pad|disk brake pad', 'brake pad'], ['disc rotor|brake rotor|disk rotor|rotor disc|brake disk', 'brake disc'], ['brake liner|brake lining', 'brake shoe'],
+const PAIRS = [['break', 'brake'], ['vw', 'volkswagen'], ['merc|mercedez', 'mercedes'], ['motor oil|engine lubricant', 'engine oil'], ['bike battery|scooter battery', 'two wheeler battery'], ['speedometer|speedo meter|speedo', 'instrument cluster'], ['shocker|shockers|shock up|shockup', 'shock absorber'], ['silencer pipe|muffler|muffler box', 'silencer'], ['stepney|spare wheel', 'tyre'], ['tire', 'tyre'], ['tires', 'tyres'], ['disc pad|disk pad|disc brake pad|disk brake pad', 'brake pad'], ['disc rotor|brake rotor|disk rotor|rotor disc|brake disk', 'brake disc'], ['brake liner|brake lining', 'brake shoe'],
   ['self motor|self starter|self start motor', 'starter motor'], ['dynamo', 'alternator'], ['head lamp|headlamp|head light', 'headlight'], ['tail lamp|taillight|brake light|rear light', 'tail light'], ['blinker|turn signal|side indicator', 'indicator'], ['wind shield|windscreen|front glass', 'windshield'], ['hood', 'bonnet'], ['ac filter|a c filter|pollen filter|cabin air filter', 'cabin filter'],
-  ['petrol filter|diesel filter', 'fuel filter'], ['clutch disc|clutch disk|clutch friction plate', 'clutch plate'], ['fan belt|serpentine belt|alternator belt', 'drive belt'], ['cam belt', 'timing belt'], ['antifreeze|radiator water', 'coolant'], ['link rod|stabilizer link|sway bar link', 'stabiliser link'], ['lower arm|wishbone|suspension arm', 'control arm'], ['chain set|chain kit|chain sprocket', 'chain sprocket'], ['side mirror|rear view mirror|orvm', 'mirror'], ['gear box', 'gearbox'], ['carb|carburetor', 'carburettor'], ['spark plugs?', 'spark plug']].map(([from, to]) => [new RegExp(`\\b(?:${from})\\b`, 'g'), to]);
+  ['petrol filter|diesel filter', 'fuel filter'], ['clutch disc|clutch disk|clutch friction plate', 'clutch plate'], ['fan belt|serpentine belt|alternator belt', 'drive belt'], ['cam belt', 'timing belt'], ['antifreeze|radiator water', 'coolant'], ['link rod|stabilizer link|sway bar link', 'stabiliser link'], ['lower arm|wishbone|suspension arm', 'control arm'], ['chain set|chain kit|chain sprocket', 'chain sprocket'], ['side mirror|rear view mirror|orvm', 'mirror'], ['gear box', 'gearbox'], ['carb|carburetor', 'carburettor'], ['spark plugs?', 'spark plug']], SAME = PAIRS.map(([from, to]) => [new RegExp(`\\b(?:${from})\\b`, 'g'), to]);
 const known = (q) => SAME.reduce((s, [from, to]) => s.replace(from, to), String(q || '').toLowerCase().replace(/-/g, ' '));
 const STOP = new Set('for the a an and of in to my with near me part parts spare price buy online genuine'.split(' '));
 const stem = (w) => (w.length > 3 ? w.replace(/(sses)$/, 'ss').replace(/([^s])s$/, '$1') : w);
+
+// ---- Spelling ----
+const PLAIN = 'front rear left right upper lower inner outer top bottom side new old original genuine cheap best price rate cost set kit pair full half size small big black chrome repair service fitting change replacement for my car bike scooter truck bus lorry auto tractor van petrol diesel cng electric hybrid manual automatic number part parts spare near me shop mechanic garage workshop puncture'.split(' ');
+let book = {};
+// Every word the site knows, and how it is written: kinds of parts first, then everyday names, vehicles, part makers and shops.
+function wordBook(products, vehicles, shops) {
+  if (book.products === products && book.vehicles === vehicles && book.shops === shops) return book.words;
+  const m = new Map(), cap = (w) => w[0].toUpperCase() + w.slice(1), add = (text, write = cap) => { for (const t of String(text).split(/[\s/()&,-]+/)) { const [k] = words(t); if (k && !/\d/.test(k) && !m.has(k)) m.set(k, write(t.replace(/[^\p{L}'.]/gu, ''))); } };
+  CATEGORIES.forEach((c) => { add(c.name); c.subs.forEach(([label]) => { add(label); add(label.split(' ').map((w) => w.replace(/([^s])s$/, '$1')).join(' ')); }); }); PLAIN.forEach((w) => add(w));
+  PAIRS.slice(1).forEach(([from, to]) => add(`${from.replace(/\?/g, '').replaceAll('|', ' ')} ${to}`));
+  for (const type in vehicles || {}) for (const make in vehicles[type]) { add(make, (t) => t); vehicles[type][make].forEach((x) => add(x.m, (t) => t)); }
+  products.forEach((p) => add(p.name + ' ' + p.brand)); shops.forEach((s) => add(s.name + ' ' + s.city, (t) => t));
+  book = { products, vehicles, shops, words: m };
+  return m;
+}
+// What someone most likely meant: “Engin oill” is “Engine Oil”. The words of a part number, and words the site knows, stay as they are.
+export function correct(typed, { products = [], vehicles, shops = [] }) {
+  const m = wordBook(products, vehicles, shops); let changed = false;
+  const list = String(typed).trim().split(/\s+/).filter(Boolean).map((word) => {
+    const [w, more] = words(word);
+    if (!w || more || /\d/.test(w) || w.length < 3) return word;
+    if (w === 'break') { changed = true; return 'Brake'; }
+    if (m.has(w) || m.has(stem(w)) || STOP.has(w)) return word;
+    let best = null;
+    for (const [k, written] of m) {
+      const max = w.length < 4 ? +PART_WORDS.has(stem(k)) : w.length > 6 ? 2 : 1;
+      const cost = k.startsWith(w) ? 0.4 + (k.length - w.length) * 0.05 : max && k.length > 2 ? distance(w, k, max) + (k[0] === w[0] ? 0 : 0.5) : 9;
+      if (cost <= max + 0.5 && (!best || cost < best.cost)) best = { cost, written };
+    }
+    if (!best) return word;
+    changed = true; return best.written;
+  });
+  return { text: changed ? list.map((w) => (STOP.has(w.toLowerCase()) ? w : m.get(words(w)[0]) || w)).join(' ') : String(typed).trim(), changed };
+}
 
 export function distance(a, b, max) {
   if (Math.abs(a.length - b.length) > max) return max + 1;
@@ -38,7 +72,7 @@ export function likeness(q, w) {
 
 // A word that names a part is never taken for the start of a vehicle's name: "air filter" is not an Aircross, "disc" is not a Discover.
 const PART_WORDS = new Set(CATEGORIES.flatMap((c) => [c.name, ...c.subs.map(([label]) => label)]).flatMap(words).map(stem));
-const names = (w, m) => { const s = likeness(w, m); return s === 1 || (s >= 0.6 && !STOP.has(w) && !PART_WORDS.has(stem(w))); };
+const names = (w, m) => { const s = likeness(w, m); return s === 1 || (s >= 0.6 && !STOP.has(w) && !PART_WORDS.has(stem(w)) && !PLAIN.includes(w)); };
 
 // Finds a vehicle mentioned in the text: { type, make, model, year, used: Set of words }.
 export function findVehicle(query, vehicles) {
@@ -62,7 +96,8 @@ export function findVehicle(query, vehicles) {
   return best && { ...best, year: year || null };
 }
 
-export function searchParts(typed, products, vehicles) {
+// `strict` finds the words as they are typed, for someone who did not want the corrected spelling.
+export function searchParts(typed, products, vehicles, strict) {
   const query = known(typed);
   const found = vehicles ? findVehicle(query, vehicles) : null;
   const code = squash(typed);
@@ -73,10 +108,10 @@ export function searchParts(typed, products, vehicles) {
     let score = 0;
     if (code.length > 3 && [p.partNo, p.oem].some((n) => squash(n).includes(code))) score = 100;
     else {
-      const name = words(p.name), rest = words([p.brand, p.sub, CATEGORIES.find((c) => c.id === p.cat)?.name, p.partNo].join(' '));
+      const like = (t, w) => { const s = likeness(t, w); return strict && s < 0.85 ? 0 : s; }, name = words(p.name), rest = words([p.brand, p.sub, CATEGORIES.find((c) => c.id === p.cat)?.name, p.partNo].join(' '));
       let ok = true;
       for (const t of terms) {
-        const s = Math.max(...name.map((w) => likeness(t, w) * 2), ...rest.map((w) => likeness(t, w)), 0);
+        const s = Math.max(...name.map((w) => like(t, w) * 2), ...rest.map((w) => like(t, w)), 0);
         if (!s) { ok = false; break; }
         score += s;
       }
@@ -95,10 +130,11 @@ export function searchParts(typed, products, vehicles) {
 
 // Suggestions follow the vehicle named in the text, or else the chosen one (`mine`), so they never offer a part it cannot use.
 export function suggest(typed, { products, vehicles, shops, mine }) {
-  const query = known(typed), q = words(query).filter((w) => !STOP.has(w)), out = [];
+  const meant = correct(typed, { products, vehicles, shops }), query = known(meant.text), q = words(query).filter((w) => !STOP.has(w)), out = [];
+  if (meant.changed) out.push({ kind: 'Did you mean', label: meant.text, to: `/search?q=${encodeURIComponent(meant.text)}` });
   if (/\b(mechanic|garage|workshop|puncture|repair)/i.test(query)) out.push({ kind: 'Services', label: 'Mechanics near me', to: '/mechanics' });
   if (!q.length) return out;
-  const { results, vehicle, terms } = searchParts(typed, products, vehicles), v = vehicle ? (vehicle.model ? { type: vehicle.type, make: vehicle.make, model: vehicle.model.m, year: vehicle.year, ev: !!vehicle.model.ev } : null) : mine;
+  const { results, vehicle, terms } = searchParts(meant.text, products, vehicles), v = vehicle ? (vehicle.model ? { type: vehicle.type, make: vehicle.make, model: vehicle.model.m, year: vehicle.year, ev: !!vehicle.model.ev } : null) : mine;
   if (vehicle?.model) out.push({ kind: 'Vehicle', label: `${vehicle.make} ${vehicle.model.m}`, to: `/brands/${vehicle.type}/${encodeURIComponent(vehicle.make)}/${encodeURIComponent(vehicle.model.m)}` });
   else if (vehicle) out.push({ kind: 'Brand', label: vehicle.make, to: `/brands/${vehicle.type}/${encodeURIComponent(vehicle.make)}` });
   if (terms.length) for (const c of CATEGORIES) {

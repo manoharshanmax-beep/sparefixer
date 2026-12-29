@@ -1,3 +1,4 @@
+import { tr } from '../i18n/index.js';
 import { inSentence } from '../services/text.js';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -13,7 +14,7 @@ export function useSeo(title, description, extra = {}) {
   const { schema, index = true } = extra;
   const json = schema ? JSON.stringify(schema) : '';
   useEffect(() => {
-    const full = title ? `${title} | Sparefixer` : 'Sparefixer | Find the right part. Fix it right.';
+    const full = title ? `${tr(title)} | Sparefixer` : 'Sparefixer | Find the right part. Fix it right.';
     const url = SITE + location.pathname;
     document.title = full;
     const set = (sel, attr, value) => document.head.querySelector(sel)?.setAttribute(attr, value);

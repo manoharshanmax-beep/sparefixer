@@ -126,6 +126,9 @@ Lamp bezels|lamp-bezel|CSPBO||The trim ring round a lamp.|Cracked; missing after
 Windshields|windshield|CSPATUX||The laminated front glass.|Crack in the driver’s view; chips that spread|Sensor or antenna cut-outs, tint band and year
 Window glass|window-glass|CSPTUX||Door and quarter glass.|Scratches; slow or tilted movement|Side, front or rear, and hole positions
 Mudguards|mudguard|BOATUR||Stops mud and stones thrown by the tyre.|Cracks; rubs on the tyre|Front or rear, tyre size and mounting holes
+Door handles|car-door|CSPTUX||Opens a door from outside or inside.|Handle is loose or broken; door opens from one side only; handle does not spring back|Front or rear door, left or right side, inside or outside, and colour
+Dashboard parts|ac-vents|CSPATU||The panels, vents and trims in front of the driver.|Cracked or faded panel; broken vent; rattling trim|Which panel or vent, its colour, and with or without an airbag
+Car seats|seat-covers|CSPTU||Seats with their frames and rails.|Torn cushion; seat does not slide or lock; broken recline lever|Front or rear, left or right side, and fabric or leather
 Body panels|body-panel|*||Outer panels such as tailgates, side covers and quarter panels.|Dents; rust; broken lugs|Panel name, side, colour code and year
 #lighting
 Headlights|headlight|*||Lights the road ahead.|Yellowed lens; water inside; weak beam|Left or right, bulb or LED, and levelling motor

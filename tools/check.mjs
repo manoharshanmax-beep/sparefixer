@@ -1,15 +1,17 @@
 // npm test: checks the rules that decide fit, price, search and import.
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { lacks, canBuy, finishVehicle, fitFor, fromMrp, known, lineProblem, nextQuestion, onePerPart, plain, priceFor, withId } from '../src/services/fitment.js';
-import { distance, findVehicle, searchParts, suggest } from '../src/services/search.js';
+import { lacks, canBuy, finishVehicle, fitFor, fromMrp, isQuick, lineProblem, nextQuestion, onePerPart, plain, priceFor, sameVehicle, typeItem, withId } from '../src/services/fitment.js';
+import { correct, distance, findVehicle, searchParts, suggest } from '../src/services/search.js';
 import { parseCsv, toCsv, totalText } from '../src/services/text.js';
 import { missing } from '../src/services/account.js';
-import { cancelReason, delivers, reaches, REASONS } from '../src/data/delivery.js';
+import { cancelReason, delivers, reaches, REASONS, RETURN_REASONS } from '../src/data/delivery.js';
 import { inIndia, readFound, readPlace, savedTowns, uniquePlaces } from '../src/services/address.js';
-import { cancelled, moved, nextStep, orderJson, quote, stateOf, STATUSES } from '../src/services/orders.js';
+import { cancelled, isGone, moved, needsPhotos, nextSteps, orderJson, quote, stateOf, STATUSES } from '../src/services/orders.js';
+import { judge } from '../src/services/photoCheck.js';
+import { perPeriod, splitBy, totals } from '../src/services/sales.js';
 import { OSM } from '../src/services/osm.js';
-import { CATEGORIES, subOf } from '../src/data/categories.js';
+import { CATEGORIES, GROUPED, kindsIn, subOf } from '../src/data/categories.js';
 import { logoFile, TYPES } from '../src/data/types.js';
 import { applies, PART_TYPES, partTypeByName } from '../src/data/partTypes.js';
 import { POINTS } from '../src/data/hero.js';
@@ -18,6 +20,7 @@ import { LICENCES, MODELS } from '../src/data/models.js';
 import { PHOTOS, PHOTO_LICENCES } from '../src/data/photos.js';
 import { modelInAddress } from '../src/services/looking.js';
 import { clean, cleanAccount, mobile, visible } from '../worker/rules.js';
+import { inside, setWords, shown, tr } from '../src/i18n/index.js';
 
 const root = new URL('../public/', import.meta.url), read = (n) => JSON.parse(readFileSync(new URL(`data/${n}.json`, root)));
 const vehicles = read('vehicles'), parts = read('parts').items.map((p) => ({ ...p, sub: subOf(p) }));
@@ -39,9 +42,11 @@ assert.equal(fitFor(pads, swift24).state, 'yes');
 assert.equal(fitFor(pads, swift19).state, 'no', 'a 2024 part must not fit a 2019 car');
 assert.equal(fitFor(pads, { ...swift24, variant: '' }).state, 'maybe', 'an unknown variant is never confirmed');
 assert.equal(priceFor(pads, null).state, 'locked');
-{ // a vehicle in the garage is found again, by model and, when one is said, by year
+{ // the vehicle in use is known again, by model and, when one is said, by year
   const own = { type: 'car', make: 'Maruti Suzuki', model: 'Swift', year: 2022 }, ask = { type: 'car', make: 'Maruti Suzuki', model: 'Swift' };
-  assert.deepEqual([known([own], ask), known([own], { ...ask, year: '2022' }), known([own], { ...ask, year: 2018 }), known([own], { ...ask, type: 'bike' }), known([own], null)], [own, own, null, null, null]);
+  assert.deepEqual([sameVehicle(own, ask), sameVehicle(own, { ...ask, year: '2022' }), sameVehicle(own, { ...ask, year: 2018 }), sameVehicle(own, { ...ask, type: 'bike' }), sameVehicle(own, null), sameVehicle(null, ask)], [true, true, false, false, false, false]);
+  // engine parts depend on the fuel and engine, brakes and lamps do not, and a polish depends on nothing
+  const kind = (n) => typeItem(partTypeByName(n)); assert.deepEqual([isQuick(kind('Oil filters')), isQuick(kind('Brake pads')), isQuick(kind('Headlights')), kind('Car care').universal, kind('Brake pads').universal], [false, true, true, true, undefined]);
   // a part that the catalogue and three shops have is one entry: the cheapest that can be bought, and one that fits before one that does not
   const base = { id: 'c', brand: 'Bosch', partNo: 'F 1', universal: true }, shop = (id, price, stock, more) => ({ ...base, id, partNo: 'f-1', shopId: id, price, stock, ...more }), one = (...l) => onePerPart(l, own).map((p) => p.id);
   assert.deepEqual(one(shop('a', 90, 0), shop('b', 120, 3), shop('d', 100, 2), base), ['d']); assert.deepEqual(one(shop('a', 90, 0), base), ['a']); assert.deepEqual(one(shop('a', 90, 5, { universal: false, rules: [] }), shop('b', 120, 3), base), ['b']);
@@ -78,21 +83,31 @@ for (const t of PART_TYPES) for (const v of [swift24, choose('bike', 'Bajaj', 'P
   const nexon = (fuel, d) => fitFor({ rules: [{ k: 'suv|Tata|Nexon', d }] }, { type: 'suv', make: 'Tata', model: 'Nexon', year: 2022, fuel, ev: fuel === 'Electric' }).state;
   assert.deepEqual([nexon('Electric', 'Nexon 1.2'), nexon('Electric', 'Nexon EV'), nexon('Petrol', 'Nexon 1.5 diesel')], ['no', 'maybe', 'no']);
 }
-// Buying needs a shop's price and stock, a part that fits, and a vehicle that is still in the garage.
-const swiftId = swift24.id, cartLine = (state, product, vehicle = null, qty = 1) => ({ product, vehicle, qty, price: { state } }), fine = { price: 500, stock: 3 };
-assert.equal(lineProblem(cartLine('price', fine, swift24), [swiftId]), '');
+// Buying needs a shop's price and stock, and a part that fits.
+const cartLine = (state, product, vehicle = null, qty = 1) => ({ product, vehicle, qty, price: { state } }), fine = { price: 500, stock: 3 };
+assert.equal(lineProblem(cartLine('price', fine, swift24)), '');
 const listedAt = (p) => ({ sellerId: 'x', shopId: 's', shop: {}, ...p }); // listed by a shop
-for (const l of [cartLine('mrp', listedAt({ mrp: 500, stock: null })), cartLine('unavailable', listedAt({ stock: 5 })), cartLine('price', listedAt({ price: 500, stock: null })), cartLine('price', listedAt({ price: 500, stock: 0 })), cartLine('price', listedAt(fine), null, 4), cartLine('unlisted', fine, swift24), cartLine('gone'), cartLine('price', fine, swift19), cartLine('mrp', { mrp: 500, hidden: true }), cartLine('unlisted', { mrp: 500 }, swift24), cartLine('locked', { mrp: 500 })]) assert(lineProblem(l, [swiftId]), JSON.stringify(l).slice(0, 90));
+for (const l of [cartLine('mrp', listedAt({ mrp: 500, stock: null })), cartLine('unavailable', listedAt({ stock: 5 })), cartLine('price', listedAt({ price: 500, stock: null })), cartLine('price', listedAt({ price: 500, stock: 0 })), cartLine('price', listedAt(fine), null, 4), cartLine('unlisted', fine, swift24), cartLine('gone'), cartLine('mrp', { mrp: 500, hidden: true }), cartLine('unlisted', { mrp: 500 }, swift24), cartLine('locked', { mrp: 500 })]) assert(lineProblem(l), JSON.stringify(l).slice(0, 90));
 assert.deepEqual([totalText(500, 0), totalText(500, 2), totalText(0, 1)], ['₹500', '₹500 + 2 to confirm', 'To be confirmed']);
-assert.equal(lineProblem(cartLine('mrp', { mrp: 500 }, swift24), [swiftId]), '', 'a part no shop has listed can be ordered for the vehicle it fits');
+assert.equal(lineProblem(cartLine('mrp', { mrp: 500 }, swift24)), '', 'a part no shop has listed can be ordered for the vehicle it fits');
 // Every shop moves its own part of an order, and the order is as far as its slowest part. What is cancelled is not paid for.
 const two = { id: 'SF9', status: 'Placed', fee: 40, total: 640, log: [], lines: [{ price: 500, qty: 1, shopId: 's' }, { price: 50, qty: 2, shopId: 't' }] }, ahead = moved(two, STATUSES[1], ['s']);
 assert.deepEqual([ahead.status, stateOf(ahead, 's'), stateOf(ahead, 't'), moved(ahead, STATUSES[1], ['t']).status], ['Placed', 'Confirmed', 'Placed', 'Confirmed']);
 const half = cancelled(ahead, ['t'], 'why').order, none = cancelled(half, ['s'], 'why').order, paidOne = cancelled({ ...two, paid: 'pay_1' }, ['t'], 'why').order;
 assert.deepEqual([half.status, half.total, none.status, none.total, paidOne.total, paidOne.refunds[0].amount, cancelled(paidOne, ['s'], 'why').order.refunds[1].amount], ['Confirmed', 540, 'Cancelled', 540, 640, 100, 540]);
+// Declined and Cancelled are told apart, and a courier is only one of two ways on.
+assert.deepEqual([cancelled(two, ['s', 't'], '', 'Declined').order.status, cancelled(cancelled(two, ['s'], '', 'Declined').order, ['t'], '').order.status, ['Declined', 'Cancelled', 'Delivered'].map(isGone), nextSteps({ ...two, status: 'Packed' }, 's'), nextSteps({ ...two, status: 'Shipped' }, 's'), nextSteps({ ...two, status: 'Declined' }, 's')], ['Declined', 'Cancelled', [true, true, false], ['Out for delivery', 'Shipped'], ['Out for delivery'], []]);
+// Sales: what was stopped does not count, revenue is money that came in, and a day begins at midnight in India.
+{
+  const late = Date.parse('2026-12-28T23:30:00+05:30'), next = Date.parse('2026-12-29T00:30:00+05:30'), o = (more, at = next) => ({ id: 'SF' + at, at, status: 'Placed', total: 0, fee: 0, log: [], lines: [{ price: 100, qty: 2, shopId: 's', shop: 'A', productId: 'x' }, { price: null, qty: 1, shopId: 't', shop: 'B' }], ...more });
+  const list = [o({ total: 200 }, late), o({ status: 'Delivered', total: 240, fee: 40 }), o({ status: 'Cancelled' }), o({ status: 'Declined' }), o({ paid: 'p1', total: 200, refunds: [{ amount: 50, status: 'processed', payment: 'p1' }, { amount: 200, status: 'processed', payment: 'twice' }] })], t = totals(list);
+  assert.deepEqual([t.orders, t.active, t.completed, t.cancelled, t.declined, t.sales, t.revenue, t.pending, t.refunded, Math.round(t.average)], [5, 2, 1, 1, 1, 640, 390, 200, 250, 213]);
+  const days = perPeriod(list, 'day', next); assert.deepEqual([days.length, days.at(-1).sales, days.at(-2).sales, days.at(-1).orders], [14, 440, 200, 4]); for (const k of ['week', 'month', 'year']) assert.equal(perPeriod(list, k, next).at(-1).sales, 640, k); assert.equal(perPeriod(list, 'week', Date.parse('2026-12-27T12:00:00+05:30')).at(-1).sales, 0, 'a week begins on Monday');
+  assert.deepEqual(splitBy(list, (l) => l.shop), [['A', 600]]);
+}
 // A part that is picked up is never “shipped”, and one that is sent never waits at the shop. A price from the MRP is never above it.
-const way = (method) => { const seen = []; let o = { status: 'Placed', log: [], lines: [{ price: 1, qty: 1, shopId: 's', method }] }, at; while ((at = nextStep(o, 's'))) { seen.push(at); o = moved(o, at); } return seen.join(); };
-assert.deepEqual([way('pickup'), way('delivery')], ['Confirmed,Processing,Packed,Ready for pickup,Delivered', 'Confirmed,Processing,Packed,Shipped,Out for delivery,Delivered']);
+const way = (method) => { const seen = []; let o = { status: 'Placed', log: [], lines: [{ price: 1, qty: 1, shopId: 's', method }] }, at; while (([at] = nextSteps(o, 's')) && at) { seen.push(at); o = moved(o, at); } return seen.join(); };
+assert.deepEqual([way('pickup'), way('delivery')], ['Confirmed,Processing,Packed,Ready for pickup,Delivered', 'Confirmed,Processing,Packed,Out for delivery,Delivered']);
 assert.deepEqual([fromMrp(290, 0), fromMrp(123.5, 0), fromMrp(290, 10), fromMrp(99, 15), fromMrp(.6, 0)], [290, 123, 261, 84, .6]);
 // What is missing decides which button a part gets.
 assert.deepEqual([[], [{ price: 5, stock: null }], [{ price: null, stock: 4 }], [{ price: 5, stock: 0 }], [{ price: 5, stock: 0 }, { price: 6, stock: null }]].map(lacks), ['quote', 'stock', 'price', 'back', 'stock']);
@@ -106,7 +121,7 @@ assert.equal(REASONS.length, 14);
 // The checkout of the demo store: a part without a price is refused, and what cannot be bought says why.
 const stock = { a: { id: 'a', name: 'Pad', price: 500, universal: true, stock: 3, shopId: 's', sellerId: 'x', shop: { id: 's', name: 'Shop', pickup: true } }, b: { id: 'b', name: 'Plug', universal: true, stock: 2, shopId: 's', sellerId: 'x' }, c: { id: 'c', name: 'Belt', universal: true, mrp: 300 } };
 stock.b.shop = stock.a.shop;
-const shopStore = { data: { vehicles: [], addresses: [{ id: 'in', pin: '625001' }, { id: 'out', pin: '600001' }] }, settings: { deliveryFee: '40' }, reviews: [], shopById: new Map([['s', stock.a.shop]]), productById: new Map(Object.entries(stock)) };
+const shopStore = { data: { addresses: [{ id: 'in', pin: '625001' }, { id: 'out', pin: '600001' }] }, settings: { deliveryFee: '40' }, reviews: [], shopById: new Map([['s', stock.a.shop]]), productById: new Map(Object.entries(stock)) };
 const asked = (list, more) => quote(shopStore, { items: list.map(([offerId, qty]) => ({ offerId, qty, vehicle: null })), ...more });
 assert.deepEqual([asked([['a', 2], ['b', 1]]).total, asked([['a', 2]], { methods: { s: 'pickup' } }).total], [1040, 1000]);
 assert.deepEqual([asked([['a', 4]]).lines[0].problem, asked([['b', 1]]).lines[0].problem, asked([['gone', 1]]).lines[0].problem], ['Only 3 left', 'No shop has given a price yet', 'This part is no longer sold']);
@@ -127,6 +142,10 @@ assert.equal(new Set(parts.map((p) => p.id)).size, parts.length);
 // Every part type has its page details and a picture, and every vehicle gets a full parts list.
 const pictured = (pic) => (PHOTOS[pic] ? existsSync(new URL(PHOTOS[pic].file, root)) : has(`parts/${pic}.webp`) && has(`models/${pic}.glb`));
 for (const c of CATEGORIES) { assert(pictured(c.pic), c.pic); for (const [s] of c.subs) assert(partTypeByName(s), s); }
+// Every kind of part is in a group that customers see, and a hidden category leaves its parts out.
+const grouped = new Set(GROUPED.flatMap(kindsIn)); for (const t of PART_TYPES) assert(grouped.has(t.name), `${t.name} is in no group`);
+for (const g of GROUPED) { assert(pictured(g.pic) && !CATEGORIES.some((c) => c.id === g.id), g.id); for (const s of [...g.subs, ...kindsIn(g)]) assert(partTypeByName(s), s); }
+{ const lights = CATEGORIES.find((c) => c.id === 'lighting'); lights.hidden = true; assert(!kindsIn(GROUPED[0]).includes('Headlights') && kindsIn(GROUPED[0]).includes('Mirrors')); delete lights.hidden; }
 for (const t of PART_TYPES) { assert(pictured(t.pic), t.pic); assert(t.does && t.signs.length && t.match, t.name); }
 for (const t of TYPES) { assert(!t.pic || pictured(t.pic), t.pic); for (const ev of [false, true]) assert(PART_TYPES.filter((p) => applies(p, t.id, { ev })).length > 50, t.id); }
 const names = (type, o) => PART_TYPES.filter((p) => applies(p, type, o)).map((p) => p.name);
@@ -149,6 +168,14 @@ assert.equal(findVehicle('Tata Ace fuel filter', vehicles).model.m, 'Ace');
 assert.equal(distance('brkae', 'brake', 2), 1);
 const only = (q, sub) => { const r = find(q).results; return r.length > 0 && r.every((p) => partTypeByName(subOf(p)).name === sub); };
 assert(only('disc pad', 'Brake pads') && only('head lamp', 'Headlights') === only('headlight', 'Headlights') && only('shocker', 'Shock absorbers') === only('shock absorber', 'Shock absorbers') && find('cam belt').results.length === find('timing belt').results.length);
+// What someone meant. Known words, numbers and part numbers stay, and nothing is made up for a word that is like no other.
+{
+  const say = (q) => { const c = correct(q, { products: parts, vehicles }); return c.changed ? c.text : ''; };
+  assert.deepEqual(['Engin oill', 'Break pad', 'Headlmp', 'hundai creta cluch plate', 'swfit 2022 oil filtr', 'Marooti suzki', 'hed light', 'bettery', 'royal enfild bullet'].map(say), ['Engine Oil', 'Brake Pad', 'Headlamp', 'Hyundai Creta Clutch Plate', 'Swift 2022 Oil Filter', 'Maruti Suzuki', 'Head Light', 'Battery', 'Royal Enfield Bullet']);
+  for (const q of ['Audi', 'brake pads', 'front bumper', 'air filter', 'F 002 H23 605', '55810M50S00', 'activa 6g', 'xyzzyq', 'left mirror for my swift']) assert.equal(say(q), '', q);
+  assert.equal(find('front bumper').vehicle, null, '“front” is not a Fronx'); assert.equal(find('Audi').vehicle.make, 'Audi'); assert(suggest('Engin oill', { products: parts, vehicles, shops: [] })[0].label === 'Engine Oil');
+  assert.equal(searchParts('brak pds', parts, vehicles, true).results.length, 0, 'the words as they were typed'); assert(searchParts('brake pad', parts, vehicles, true).results.length > 50);
+}
 // Suggestions for a car never offer a motorcycle part, whatever is typed.
 const offered = (q, mine) => suggest(q, { products: parts.map((p) => ({ ...p, sub: subOf(p) })), vehicles, shops: [], mine }).map((x) => x.label);
 assert(offered('chain sprocket').some((l) => /Chain and sprocket/.test(l)) && !offered('chain sprocket', swift24).some((l) => /sprocket/i.test(l)) && offered('brake pads', swift24).includes('Brake pads for Swift'));
@@ -173,6 +200,12 @@ assert(offered('chain sprocket').some((l) => /Chain and sprocket/.test(l)) && !o
   const towns = savedTowns(read('towns'), 'kovilpatti'); assert(towns.length === 2 && towns[0].note !== towns[1].note, towns.map((t) => t.note).join());
 }
 
+// A photo that is dark, blank or blurred is told apart from one that shows something.
+{
+  const w = 60, shot = (f) => Float32Array.from({ length: w * w }, (_, i) => f(i % w, Math.floor(i / w))), sharp = (x, y) => ((x >> 2) + (y >> 2)) % 2 * 200 + 20;
+  assert.deepEqual(judge(shot(sharp), w), {}); assert(judge(shot(() => 5), w).bad.includes('dark') && judge(shot(() => 130), w).bad && judge(shot((x, y) => 120 + 60 * Math.sin(x / 9) * Math.cos(y / 9)), w).warn);
+  assert.deepEqual([{ cat: 'brakes' }, { cat: 'brakes', universal: true }, { cat: 'lubricants' }].map(needsPhotos), [true, false, false]);
+}
 // CSV round trip, quotes and formula safety.
 const rows = [{ name: 'Pad "front", set', note: 'two\nlines', price: '-5', evil: '=1+1' }];
 const back = parseCsv(toCsv(['name', 'note', 'price', 'evil'], rows));
@@ -220,6 +253,22 @@ for (const [kind, groups] of Object.entries(SEE_THROUGH)) {
   no(() => clean('shops', 'shop-3333', form, { id: 'acc-4', role: 'customer' }), 403);
   const all = { shops: [shop, { ...shop, id: 'shop-2222', hidden: true }], products: [{ id: 'a', shopId: 'shop-1111' }, { id: 'b', shopId: 'shop-2222' }] }, seen = visible(all, null);
   assert.deepEqual([seen.shops.length, seen.products.length, seen.shops[0].gst, seen.shops[0].owner], [1, 1, undefined, undefined]); assert.equal(visible(all, ravi).shops[1].gst, 'SECRET');
+}
+
+// Tamil and Hindi: the same texts in both, nothing lost on the way, and names, codes and saved answers stay as they are.
+{
+  const read = (l) => JSON.parse(readFileSync(new URL(`../src/i18n/${l}.json`, import.meta.url))), ta = read('ta'), hi = read('hi'), holes = (x) => (x.match(/#|[{<]\d[}>]/g) || []).sort().join();
+  assert.deepEqual(Object.keys(ta), Object.keys(hi)); for (const words of [ta, hi]) for (const [k, to] of Object.entries(words)) assert(to && holes(k) === holes(to), k);
+  const missing = new Set(); globalThis.__miss = missing;
+  for (const words of [ta, hi]) {
+    setWords(words); const same = (a, b) => assert.equal(tr(a), b);
+    for (const t of PART_TYPES) for (const x of [t.name, t.does, ...t.signs, `${t.match}.`]) tr(x); for (const c of CATEGORIES) tr(c.name); for (const g of GROUPED) tr(g.name); for (const x of [...STATUSES, ...REASONS, ...RETURN_REASONS]) tr(x);
+    same('About brake pads', words['About {0}'].replace('{0}', words['Brake pads'])); same('12 parts', words['# parts'].replace('#', '12')); same('many parts', 'many parts'); same('Bosch', 'Bosch'); same('SFMY8NY3OL516', 'SFMY8NY3OL516');
+    same('No charge. We tell you when it is ready.', `${words['No charge.']} ${words['We tell you when it is ready.']}`);
+    assert.deepEqual(inside(['Order ', 'SF1', ' is now ', 'delivered']), words['Order {0} is now {1}'].replace('{0}', 'SF1').replace('{1}', words.Delivered)); const link = { a: 1 }; assert(inside(['See ', link]).includes(link)); assert(inside(['Thank you, ', 'Asha', '. ', link]).includes(link));
+    assert.equal(shown('option', { children: 'Tamil Nadu' }).value, 'Tamil Nadu'); assert.equal(shown('input', { placeholder: 'PIN code', value: 'Car' }).value, 'Car');
+  }
+  assert.deepEqual([...missing].filter((x) => !['many parts', 'Bosch', 'SF1', 'Asha', 'See'].includes(x)), []); setWords(null); delete globalThis.__miss; assert.equal(tr('Add to cart'), 'Add to cart');
 }
 
 console.log(`All checks passed: ${parts.length} part numbers, ${PART_TYPES.length} part types.`);

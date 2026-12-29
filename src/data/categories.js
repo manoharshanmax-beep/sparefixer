@@ -13,7 +13,7 @@ export const CATEGORIES = [
   { id: 'battery', pic: 'car-battery', name: 'Batteries', subs: S('Car batteries=car|Two-wheeler batteries=bike,wheeler|Commercial batteries=truck,commercial|Chargers=charger') },
   { id: 'cooling', pic: 'radiator', name: 'Cooling', subs: S('Radiators=radiator|Cooling fans=fan|Thermostats=thermostat|Coolant reservoirs=reservoir|Radiator hoses=hose|Water pumps=pump|Coolant=coolant') },
   { id: 'ac', pic: 'ac-vents', name: 'Air conditioning', subs: S('AC compressors=compressor|Condensers=condenser|Evaporators=evaporator|Blower motors=blower|Expansion valves=expansion|AC switches=switch') },
-  { id: 'body', pic: 'mirrors', name: 'Body and wipers', subs: S('Wiper blades=wiper|Bumpers=bumper|Bonnets=bonnet|Doors=door|Fenders=fender|Grilles=grille|Mirrors=mirror|Lamp bezels=bezel|Windshields=windshield|Window glass=glass|Mudguards=mudguard|Body panels=panel') },
+  { id: 'body', pic: 'mirrors', name: 'Body and wipers', subs: S('Wiper blades=wiper|Bumpers=bumper|Bonnets=bonnet|Door handles=handle|Doors=door|Fenders=fender|Grilles=grille|Mirrors=mirror|Lamp bezels=bezel|Windshields=windshield|Window glass=glass|Mudguards=mudguard|Dashboard parts=dashboard|Car seats=seat|Body panels=panel') },
   { id: 'lighting', pic: 'headlight', name: 'Lighting', subs: S('Headlights=head|Tail lights=rear comb,tail|Fog lamps=fog|Indicators=indicator|DRLs=drl|Interior lights=interior|Number plate lights=plate|Bulbs=bulb') },
   { id: 'wheels', pic: 'tyre', name: 'Wheels and tyres', subs: S('Tyres=tyre|Tubes=tube|Alloy wheels=alloy|Steel wheels=steel|Wheel bearings=bearing|Wheel hubs=hub|Nuts and bolts=nut,bolt|Tyre valves=valve') },
   { id: 'twowheeler', pic: 'chain-sprocket', name: 'Two-wheeler parts', subs: S('Chain and sprocket kits=sprocket|Drive chains=chain|Cables=cable|Carburettors=carb|Footrests=footrest|Handlebars=handle|Grips and levers=grip,lever|Stands=stand|Seats=seat|Fuel tanks=tank|Fairings=fairing|Exhausts=exhaust|Scooter CVT belts=belt|Variators and rollers=variator,roller|Kick-start parts=kick') },
@@ -23,6 +23,30 @@ export const CATEGORIES = [
   { id: 'accessories', pic: 'seat-covers', name: 'Accessories and care', subs: S('Floor mats=mat|Seat covers=seat|Mobile holders=mobile,phone|Dashboard accessories=dash|Vehicle covers=cover|Cleaning products=clean|Car care=care,polish|Maintenance kits=kit') },
 ];
 export const categoryOf = (id) => CATEGORIES.find((c) => c.id === id);
+
+// How the parts are laid out for customers: the main groups, then what only some vehicles have. A group takes whole categories (`cats`)
+// and single kinds of part (`subs`), and a kind can be in two groups, like a tail light. Products are found by their kind, never listed here.
+const G = (id, name, pic, cats, subs = '') => ({ id, name, pic, cats: cats.split('|').filter(Boolean), subs: subs.split('|').filter(Boolean) });
+export const GROUPED = [
+  G('exterior', 'Upper body and exterior', 'headlight', '', 'Headlights|Tail lights|Mirrors|Door handles|Instrument clusters|Indicators|Bumpers|Windshields|Body panels|Fog lamps|DRLs|Bulbs|Lamp bezels|Number plate lights|Bonnets|Doors|Fenders|Grilles|Window glass|Wiper blades|Mudguards|Fairings|Fuel tanks'),
+  G('engine-parts', 'Engine parts', 'crankshaft', 'engine', 'Engine oils|Oil filters|Air filters|Fuel filters|Carburettors'),
+  G('rear', 'Rear parts', 'tail-light', '', 'Tail lights|Number plate lights|Bumpers|Body panels|Mudguards|Shock absorbers|Coil springs|Leaf springs|Silencers|Exhausts|Axles|Differential parts'),
+  G('tyres-wheels', 'Tyres and wheels', 'tyre', 'wheels'),
+  G('brake-system', 'Brake system', 'brake-disc', 'brakes', 'Air brake parts'),
+  G('electrical-parts', 'Electrical parts', 'alternator', 'electrical|battery'),
+  G('suspension-steering', 'Suspension and steering', 'strut', 'suspension|steering'),
+  G('interior', 'Interior parts', 'steering-wheel', '', 'Dashboard parts|Car seats|Switches|Door handles|Interior lights|Instrument clusters|AC switches|Cabin filters|Floor mats|Seat covers|Dashboard accessories|Mobile holders|Cabin parts'),
+  G('clutch-gearbox', 'Clutch and gearbox', 'gearbox', 'clutch|transmission'),
+  G('cooling-ac', 'Cooling and air conditioning', 'radiator', 'cooling|ac', 'Cabin filters'),
+  G('two-wheeler', 'Two-wheeler parts', 'chain-sprocket', 'twowheeler'),
+  G('electric', 'Electric vehicle parts', 'charging-port', 'ev'),
+  G('truck-bus', 'Truck and bus parts', 'vehicle-truck', 'commercial'),
+  G('oils-care', 'Oils, care and accessories', 'engine-oil', 'lubricants|accessories'),
+];
+export const MAIN = 9; // the first ones, shown on the homepage. Nine fill its grid, where the first tile is a large one
+export const groupOf = (id) => GROUPED.find((g) => g.id === id);
+// The kinds of part in a group, by name. A category that the admin has hidden is left out.
+export const kindsIn = (g) => { const open = CATEGORIES.filter((c) => !c.hidden), all = new Set(open.flatMap((c) => c.subs.map(([s]) => s))); return [...new Set([...g.subs.filter((s) => all.has(s)), ...g.cats.flatMap((id) => open.find((c) => c.id === id)?.subs.map(([s]) => s) || [])])]; };
 // Names whose first matching word would pick the wrong part type.
 const SPECIAL = [[/cabin/, 'Cabin filters'], [/fluid reservoir/, 'Master cylinders'], [/(crank ?shaft|camshaft) bearing/, 'Engine bearings'], [/main shaft bearing/, 'Bearing kits'], [/idler/, 'Tensioners'], [/strut support/, 'Suspension mounts']];
 export function subOf(product) {

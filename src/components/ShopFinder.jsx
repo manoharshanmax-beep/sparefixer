@@ -24,7 +24,7 @@ function useNearby(groups, at, own) {
   const [area, setArea] = useState(null); // a map area being searched instead of `place`
   const [raw, setFound] = useState(null), found = useMemo(() => raw && { ...raw, list: withoutRemoved(raw.list, overrides) }, [raw, overrides]);
   const point = at?.point || area?.point || place, radius = at?.radius || area?.radius || km * 1000;
-  const locate = useCallback(async () => { setFinding(true); setProblem(''); try { setArea(null); setPlace(await gps()); } catch (e) { setProblem(e.message); } setFinding(false); }, [setPlace]);
+  const locate = useCallback(async () => { setFinding(true); setProblem(''); try { setArea(null); setPlace(await gps(5000)); } catch (e) { setProblem(e.message); } setFinding(false); }, [setPlace]);
   const asked = useRef(false);
   // Opening a list or the map asks for GPS, unless the visitor already chose a place by hand or opened one exact shop.
   useEffect(() => { if (!asked.current && !at) { asked.current = true; if (place?.source !== 'manual') locate(); } }, []); // eslint-disable-line

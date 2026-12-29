@@ -1,5 +1,6 @@
 // Small pieces shared by the pages that ask the marketplace server, or the demo store in its place (`server` in the store).
 import { useCallback, useEffect, useState } from 'react';
+import { locale } from '../i18n/index.js';
 import { useStore } from '../context/Store.jsx';
 import { vehicleName } from '../services/fitment.js';
 import { Dialog, Empty, Field, Loading, Note, need, useForm } from '../components/ui.jsx';
@@ -34,7 +35,7 @@ export const Acts = ({ children }) => <div className="row-s" style={{ gap: 16, m
 export const Tabs = ({ list, at, set, label }) => <div className="chips slide" role="group" aria-label={label}>{list.map(([k, name, n]) => <button key={k} className="chip" aria-pressed={at === k} onClick={() => set(k)}>{name}{n > 0 && <span className="num" style={{ opacity: .7 }}>{n}</span>}</button>)}</div>;
 export const Bars = ({ list }) => { const max = Math.max(...list.map((x) => x[1]), 1); return <div className="bars">{list.map(([k, n, text]) => <div key={k}><span>{k}</span><i style={{ width: `${(n / max) * 100}%` }} /><span className="num">{text ?? n}</span></div>)}</div>; };
 export const forVehicle = (v) => (v ? vehicleName(v) : 'any vehicle');
-export const when = (t) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+export const when = (t) => new Date(t).toLocaleString(locale(), { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 export const rupee = (n) => (n == null ? '' : '₹' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }));
 // A total in which some prices are still to be agreed by phone.
 export const owed = (n, open) => (open ? totalText(n, open) : rupee(n));

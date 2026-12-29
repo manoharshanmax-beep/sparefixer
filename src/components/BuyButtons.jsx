@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, LoaderCircle, ShoppingCart } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
-import { canBuy, fitFor, lacks, onRequest, plain, sure, vehicleName } from '../services/fitment.js';
+import { canBuy, fitFor, isQuick, lacks, onRequest, plain, sure, vehicleName } from '../services/fitment.js';
 import { productPath, samePart } from '../services/catalogue.js';
 import { applies, partTypeByName } from '../data/partTypes.js';
+import { PHONE, PHONE_TEXT } from '../data/contact.js';
 import { newId } from '../services/storage.js';
 import { looking } from '../services/looking.js';
 import { Price } from './ProductCard.jsx';
@@ -36,7 +37,7 @@ export function useBuy() {
   const s = useStore(), checkout = useCheckout(), { vehicle, setDialog, toast, addToCart } = s;
   const finish = (act, p, qty, v, how, lock) => (act === 'cart' ? addToCart(p, qty, v) : (lock?.(), checkout({ source: 'now', items: [{ offerId: p.id, qty, vehicle: p.universal ? null : plain(v) }], ...(how && p.shopId && { methods: { [p.shopId]: how } }) }), true));
   return function go(act, p, qty = 1, v = vehicle, how = '', lock) {
-    if (!v && !p.universal && act !== 'back') { setDialog({ name: 'vehicle', quick: p.asType, start: looking.at, then: (picked) => go(act, p, qty, picked, how, lock) }); return false; }
+    if (!v && !p.universal && act !== 'back') { setDialog({ name: 'vehicle', quick: isQuick(p), start: looking.at, then: (picked) => go(act, p, qty, picked, how, lock) }); return false; }
     if (fitFor(p, v).state === 'no') { toast(`This part is not compatible with your ${vehicleName(v)}.`); return false; }
     // Signed in there is nothing to ask: the message comes by itself.
     if (act === 'back' && s.account?.phone && !s.live) return waitFor(s, p, v, s.account.phone).then(() => { toast('We tell you under Notifications when a shop has it.'); return true; }, () => false);
@@ -101,5 +102,5 @@ export function AskStock({ product: p, vehicle: v, about, onClose }) {
       toast(!online ? 'Saved for the admin on this device' : back ? account ? 'We tell you under Notifications when a shop has it' : 'We call you when a shop has it' : 'Sent to Sparefixer. We call you back.'); onClose();
     } catch (err) { form.setErrors({ [back ? 'phone' : 'text']: err.message }); setBusy(false); }
   };
-  return <Dialog title={title} onClose={onClose}><form className="form" noValidate onSubmit={send}><p><b>{p.name}</b> <span className="code soft">{p.partNo}</span><br /><span className="small soft">{p.shop ? `${p.shop.name}, ${p.shop.city}. Call the shop for a quicker answer: ` : back ? 'No shop sells it on Sparefixer yet. Leave your number and we tell you as soon as one does. You can also call ' : 'No shop has confirmed a price and stock for this part yet, so it cannot be ordered online. Sparefixer reads your question and calls you. You can also call '}<a className="link" href={`tel:${p.shop?.phone || '+919626750414'}`}>{p.shop?.phone || '+91 96267 50414'}</a></span></p>{!back && <Field label="Your question" name="text" as="textarea" form={form} />}<Field label="Mobile number" name="phone" type="tel" form={form} autoComplete="tel" /><button className="btn" disabled={busy}>{busy ? 'Sending' : action}</button></form></Dialog>;
+  return <Dialog title={title} onClose={onClose}><form className="form" noValidate onSubmit={send}><p><b>{p.name}</b> <span className="code soft">{p.partNo}</span><br /><span className="small soft">{p.shop ? `${p.shop.name}, ${p.shop.city}. Call the shop for a quicker answer: ` : back ? 'No shop sells it on Sparefixer yet. Leave your number and we tell you as soon as one does. You can also call ' : 'No shop has confirmed a price and stock for this part yet, so it cannot be ordered online. Sparefixer reads your question and calls you. You can also call '}<a className="link" href={`tel:${p.shop?.phone || PHONE}`}>{p.shop?.phone || PHONE_TEXT}</a></span></p>{!back && <Field label="Your question" name="text" as="textarea" form={form} />}<Field label="Mobile number" name="phone" type="tel" form={form} autoComplete="tel" /><button className="btn" disabled={busy}>{busy ? 'Sending' : action}</button></form></Dialog>;
 }

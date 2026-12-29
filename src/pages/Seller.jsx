@@ -14,7 +14,7 @@ import PhotoUpload from '../components/PhotoUpload.jsx';
 import { Confirm, Empty, Field, Loading, need, Note, priceOk, ProductPhoto, ShopScene, Stars, useForm, useSeo } from '../components/ui.jsx';
 import OrderWork, { Payments } from '../components/OrderWork.jsx';
 import StockList, { useImport } from '../components/StockList.jsx';
-import { stateOf } from '../services/orders.js';
+import { canStop, isGone, stateOf } from '../services/orders.js';
 import { LIVE } from '../services/live.js';
 import NotFound from './NotFound.jsx';
 
@@ -52,7 +52,7 @@ export function SellerHome() {
   const { account, shop, own, orders, mine } = useSeller(), { notices } = useStore();
   useSeo('Seller dashboard', '', { index: false });
   if (!mine.length) return <Empty top title={`Welcome, ${account.name}`} action="Add my shop" to="/seller/shops/new">Your account starts empty. Add your shop first, then list the parts it stocks.</Empty>;
-  const low = own.filter((p) => p.stock != null && p.stock <= 5), open = orders.filter((o) => !['Delivered', 'Cancelled'].includes(stateOf(o, shop.id)));
+  const low = own.filter((p) => p.stock != null && p.stock <= 5), open = orders.filter((o) => canStop(stateOf(o, shop.id)));
   const visits = notices.filter((n) => n.to === account.id && n.text.startsWith('Visit request')).sort((a, b) => b.at - a.at);
   return <div className="stack"><div className="between"><div><h1>{shop.name}</h1><p className="row-s soft">{shop.city} <OpenState shop={shop} /></p></div><div className="row"><Link className="btn" to={`/shops/${shop.slug}`}>See my shop page</Link><Link className="btn line" to="/shops">Shops page</Link></div></div>
     <div className="stats"><div><b>{own.length}</b>Products listed</div><div><b>{open.length}</b>Orders to handle</div><div><b>{low.length}</b>Low or out of stock</div><div><b>{visits.length}</b>Visit requests</div></div>
@@ -163,7 +163,7 @@ export function Analytics() {
   const { shop, own, orders, account } = useSeller();
   useSeo('Shop analytics', '', { index: false });
   if (!shop) return <NeedShop />;
-  const done = orders.filter((o) => stateOf(o, shop.id) !== 'Cancelled'), units = new Map(), cats = new Map();
+  const done = orders.filter((o) => !isGone(stateOf(o, shop.id))), units = new Map(), cats = new Map();
   for (const o of done) for (const l of o.lines) if (l.sellerId === account.id && l.shopId === shop.id) units.set(l.name, (units.get(l.name) || 0) + l.qty);
   for (const p of own) cats.set(categoryOf(p.cat).name, (cats.get(categoryOf(p.cat).name) || 0) + 1);
   const bars = (m) => { const list = [...m].sort((a, b) => b[1] - a[1]).slice(0, 8), top = list[0]?.[1]; return <div className="bars">{list.map(([k, n]) => <div key={k}><span>{k}</span><i style={{ width: `${(n / top) * 100}%` }} /><span className="num">{n}</span></div>)}</div>; };

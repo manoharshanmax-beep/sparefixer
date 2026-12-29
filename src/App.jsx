@@ -43,6 +43,7 @@ const ROUTES = (
       <Route path="compare" element={page(shopping, 'Compare')} />
       <Route path="cart" element={page(shopping, 'Cart')} />
       <Route path="checkout" element={page(checkout, 'Checkout')} />
+      <Route path="checkout/vehicle" element={page(checkout, 'Vehicle')} />
       <Route path="checkout/address" element={page(checkout, 'Address')} />
       <Route path="checkout/summary" element={page(checkout, 'Summary')} />
       <Route path="checkout/payment" element={page(checkout, 'Payment')} />
@@ -60,7 +61,6 @@ const ROUTES = (
       <Route path="notifications" element={page(account, 'Notifications')} />
       <Route path="account" element={page(account, 'AccountLayout')}>
         <Route index element={page(account, 'Profile')} />
-        <Route path="vehicles" element={page(account, 'Vehicles')} />
         <Route path="addresses" element={page(account, 'Addresses')} />
         <Route path="orders" element={page(orders, 'Orders')} />
         <Route path="orders/:id" element={page(orders, 'OrderDetails')} />
@@ -97,7 +97,8 @@ const ROUTES = (
       </Route> : <Route path="delivery/*" element={page(info, 'DeliveryOff')} />}
 
       <Route path="about" element={page(info, 'About')} />
-      <Route path="contact" element={page(info, 'Contact')} />
+      <Route path="support" element={page(() => import('./pages/Support.jsx'), 'default')} />
+      <Route path="contact" element={<Navigate to="/support" replace />} />
       <Route path="faq" element={page(info, 'Faq')} />
       <Route path="help" element={page(info, 'Help')} />
       <Route path="privacy" element={page(info, 'Privacy')} />

@@ -11,15 +11,17 @@ const GPS_ERRORS = {
   2: 'Your device could not find its position. Choose your area below.',
   3: 'Finding your position took too long. Try again, or choose your area below.',
 };
+export const ROUGH = 50; // metres. A pin that is less exact than this is never used before someone has checked it.
+export const AREA_ONLY = 1000; // a computer without GPS guesses from its network and can be a whole town away, so this places no pin at all
 // Always a fresh position, never one the browser kept from another place. A phone's first answer is often rough, so with `wait`
-// (milliseconds) it keeps listening for a better one and stops early once it is within 25 m.
-export function gps(wait = 0) {
+// (milliseconds) it keeps listening for a better one and stops early once it is within 20 m. `heard` gets how exact it is so far.
+export function gps(wait = 0, heard = () => {}) {
   return new Promise((resolve, reject) => {
     const geo = navigator.geolocation;
     if (!geo) return reject(Error('This browser cannot share its location. Choose your area below.'));
     let best = null, over = !wait;
     const finish = (code) => { geo.clearWatch(id); clearTimeout(timer); if (best && !inIndia(best)) reject(Error('Your device gave a position outside India. Search for the place, or move the pin.')); else if (best) resolve(best); else reject(Error(GPS_ERRORS[code] || GPS_ERRORS[2])); };
-    const got = ({ coords: c }) => { if (!best || c.accuracy <= best.accuracy) best = { lat: c.latitude, lng: c.longitude, accuracy: Math.round(c.accuracy), source: 'gps', label: 'Your location' }; if (over || c.accuracy <= 25) finish(); };
+    const got = ({ coords: c }) => { if (!best || c.accuracy <= best.accuracy) best = { lat: c.latitude, lng: c.longitude, accuracy: Math.round(c.accuracy), source: 'gps', label: 'Your location' }; heard(best.accuracy); if (over || c.accuracy <= 20) finish(); };
     // Indoors the exact way can fail where the rough one still answers.
     const failed = (e) => { if (best) finish(); else if (e.code === 1) finish(1); else { over = true; geo.getCurrentPosition(got, (e2) => finish(e2.code), { timeout: 12000, maximumAge: 0 }); } };
     const id = geo.watchPosition(got, failed, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });

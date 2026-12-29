@@ -14,7 +14,7 @@ export const reaches = (a, area) => delivers(a.pin, area) || (a.kind === 'roadsi
 export const cannotReach = (a, name = AREA) => (a.kind === 'roadside' ? `We do not reach this spot yet, only up to ${ROADSIDE_KM} km around ${name}.` : `We do not deliver to ${a.pin} yet, only in the ${name} area.`);
 
 // ---- What an address and a roadside stop can say ----
-export const KINDS = { home: 'Home', work: 'Work', other: 'Other' };
+export const KINDS = { home: 'Home', work: 'Office', other: 'Other' };
 export const HANDOVER = { here: 'Bring it to the pinned location', call: 'Call me on arrival', pin: 'Meet me at the pinned location', mechanic: 'Deliver to my mechanic', workshop: 'Deliver to a nearby workshop' };
 export const REASONS = ['Ordered by mistake', 'Selected the wrong spare part', 'Selected the wrong vehicle', 'Product is incompatible with my vehicle', 'Incorrect delivery address', 'Delivery is taking too long', 'Found a better price elsewhere', 'Product is no longer required', 'Purchased from a nearby shop', 'My vehicle has already been repaired', 'Payment-related issue', 'Seller requested cancellation', 'Delivery charges are too high', 'Other reason'];
 export const RETURN_REASONS = ['It is damaged or broken', 'It does not fit my vehicle', 'The wrong part was sent', 'It does not work', 'I do not need it any more'];

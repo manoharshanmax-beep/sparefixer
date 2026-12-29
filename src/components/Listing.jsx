@@ -35,7 +35,7 @@ export function Cards({ list, vehicle: v, model, className = 'grid' }) {
 }
 
 export default function Listing({ products, empty, fixed = {}, sortDefault = '' }) {
-  const { bestOffer, vehicle, setDialog, place, reviews, catalogue } = useStore();
+  const { bestOffer, vehicle, clearVehicle, setDialog, place, reviews, catalogue } = useStore();
   const [q, setQ] = useSearchParams();
   const [drawer, setDrawer] = useState(false);
   const many = (k) => q.getAll(k);
@@ -85,8 +85,8 @@ export default function Listing({ products, empty, fixed = {}, sortDefault = '' 
   const filters = (
     <div className="filters">
       <div className="stack-s">
-        {vehicle ? <><Plate vehicle={vehicle} /><label className="check"><input type="checkbox" checked={fitOn} onChange={fitFlip} />Only parts for this vehicle</label><button className="link small" style={{ justifySelf: 'start' }} onClick={() => setDialog({ name: 'vehicle' })}>Change vehicle, year or engine</button></>
-          : <><p className="small soft">Choose your vehicle to filter by model, year, engine and variant, and to see prices.</p><button className="btn sm" onClick={() => setDialog({ name: 'vehicle' })}>Add your vehicle</button></>}
+        {vehicle ? <><Plate vehicle={vehicle} /><label className="check"><input type="checkbox" checked={fitOn} onChange={fitFlip} />Only parts for this vehicle</label><button className="link small" style={{ justifySelf: 'start' }} onClick={() => setDialog({ name: 'vehicle' })}>Change vehicle, year or engine</button><button className="link small" style={{ justifySelf: 'start' }} onClick={clearVehicle}>Show all vehicles</button></>
+          : <><p className="small soft">Choose your vehicle to filter by model, year, engine and variant, and to see prices.</p><button className="btn sm" onClick={() => setDialog({ name: 'vehicle' })}>Select your vehicle</button></>}
       </div>
       {!fixed.cat && <Group title="Category" open>{boxes('cat', (c) => categoryOf(c)?.name || c)}</Group>}
       {(fixed.cat || many('cat').length === 1) && <Group title="Part type" open>{boxes('sub')}</Group>}

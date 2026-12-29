@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Bell, CalendarClock, Car, Heart, LifeBuoy, MapPin, MessageCircleQuestion, Package, ReceiptText, Store as Shop, Undo2, User } from 'lucide-react';
+import { Bell, CalendarClock, Heart, LifeBuoy, MapPin, MessageCircleQuestion, Package, ReceiptText, Store as Shop, Undo2, User } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { dateText } from '../services/text.js';
 import { ROLES } from '../components/LoginDialog.jsx';
@@ -12,12 +12,12 @@ import { auth, call } from './api.js';
 import { Do, forVehicle, Line, Lines, rupee, save, Show, Status, Talk, Tell, useLoad, when } from './parts.jsx';
 import { pushReady, turnOnPush } from './push.js';
 import { NewPassword } from './SignIn.jsx';
-export { Addresses, SavedShops, Vehicles } from '../pages/Account.jsx';
+export { Addresses, SavedShops } from '../pages/Account.jsx';
 export { Login } from '../pages/Account.jsx';
 
 export function AccountLayout() {
   const { account, signOut } = useStore(), nav = useNavigate();
-  const links = [['/account', User, 'Profile'], ['/account/orders', Package, 'My orders'], ['/account/bookings', CalendarClock, 'Workshop bookings'], ['/account/enquiries', MessageCircleQuestion, 'Questions to shops'], ['/account/returns', Undo2, 'Returns'], ['/account/payments', ReceiptText, 'Payments and invoices'], ['/account/vehicles', Car, 'My garage'], ['/account/addresses', MapPin, 'Saved addresses'], ['/account/shops', Shop, 'Saved shops'], ['/wishlist', Heart, 'Wishlist'], ['/notifications', Bell, 'Notifications'], ['/account/support', LifeBuoy, 'Help from Sparefixer']];
+  const links = [['/account', User, 'Profile'], ['/account/orders', Package, 'My orders'], ['/account/bookings', CalendarClock, 'Workshop bookings'], ['/account/enquiries', MessageCircleQuestion, 'Questions to shops'], ['/account/returns', Undo2, 'Returns'], ['/account/payments', ReceiptText, 'Payments and invoices'], ['/account/addresses', MapPin, 'Saved addresses'], ['/account/shops', Shop, 'Saved shops'], ['/wishlist', Heart, 'Wishlist'], ['/notifications', Bell, 'Notifications'], ['/account/support', LifeBuoy, 'Help from Sparefixer']];
   return <div className="wrap page"><div className="dash"><nav className="dash-nav" aria-label="Account">{links.map(([to, I, label]) => <NavLink key={to} to={to} end><I size={17} />{label}</NavLink>)}{account && <button onClick={() => { signOut(); nav('/'); }}>Sign out</button>}</nav><Outlet /></div></div>;
 }
 const page = (title, View) => function Page() { useSeo(title, '', { index: false }); return <Need><View /></Need>; };

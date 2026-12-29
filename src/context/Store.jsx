@@ -1,5 +1,5 @@
 // One store for everything the visitor can change.
-//   data   -> cart, vehicles and so on of the signed-in account (or the guest), kept in localStorage
+//   data   -> cart, addresses and so on of the signed-in account (or the guest), kept in localStorage
 //           and online, for an account, also on the Sparefixer server, so it is the same on every device
 //   shops, products, orders, notices, reviews, the admin's edits -> kept by the Sparefixer server, or in IndexedDB on a copy without it
 import { flushSync } from 'react-dom';
@@ -8,33 +8,34 @@ import * as db from '../services/storage.js';
 import { loadParts, onePerPart, partKey, typeItem, useData } from '../services/catalogue.js';
 import { categoryOf, subOf } from '../data/categories.js';
 import { PART_TYPES, partTypeByName } from '../data/partTypes.js';
-import { canBuy, fitFor, lacks, onRequest, vehicleName } from '../services/fitment.js';
-import { addVehicle, dropVehicle, editVehicle } from '../services/account.js';
+import { canBuy, fitFor, isQuick, lacks, onRequest, vehicleName } from '../services/fitment.js';
+import { useVehicle } from './useVehicle.js';
 import { looking } from '../services/looking.js';
 import { metres } from '../services/location.js';
 import { answer, demoDesk } from '../services/demo.js';
-import { cancelParts, moveParts, moveReturn } from '../services/desk.js';
+import { assignRider, cancelParts, moveParts, moveReturn } from '../services/desk.js';
+import { language, setLanguage } from '../i18n/index.js';
 import { tellNews } from '../services/news.js';
-import { lineWith, orderShops } from '../services/orders.js';
+import { isGone, labelOf, lineWith, methodOf, orderShops } from '../services/orders.js';
 
 const { api } = db;
 export const Store = createContext(null);
 export const useStore = () => useContext(Store);
 
-const BLANK = { vehicles: [], vehicleId: null, mainId: null, cart: [], later: [], wishlist: [], compare: [], addresses: [], savedShops: [], recent: [], searches: [], at: 0 };
+const BLANK = { cart: [], later: [], wishlist: [], compare: [], addresses: [], savedShops: [], recent: [], searches: [], lang: '', at: 0 };
 // `web` is the copy the server has. The newer one counts, so a change made right before the page was closed is not lost.
-const loadUser = (id, web) => { const own = db.load('user:' + id, {}), d = { ...BLANK, ...(web && !(own.at > web.at) ? web : own) }; return { ...d, mainId: d.vehicles.some((v) => v.id === d.mainId) ? d.mainId : null }; };
+// Older copies still have a list of vehicles, which is left behind here.
+const loadUser = (id, web) => { const own = db.load('user:' + id, {}), { vehicles, vehicleId, mainId, ...d } = { ...BLANK, ...(web && !(own.at > web.at) ? web : own) }; return d; };
 const GUEST = 'guest';
 // Opens an account's own data. What a guest collected comes along.
 function enter(s, acc, web) {
   const next = loadUser(acc.id, web);
-  next.vehicleId ||= next.mainId;
   if (s.id === GUEST) {
     const g = s.data;
     const join = (a, b, k) => [...a, ...b.filter((x) => !a.some((y) => (k ? y[k] === x[k] : y === x)))];
     Object.assign(next, {
       cart: join(g.cart, next.cart, 'key'), later: join(next.later, g.later, 'key'), wishlist: join(g.wishlist, next.wishlist), compare: join(g.compare, next.compare).slice(0, 4),
-      vehicles: join(g.vehicles, next.vehicles, 'id'), vehicleId: g.vehicleId || next.vehicleId, mainId: next.mainId || g.mainId, savedShops: join(next.savedShops, g.savedShops), recent: join(g.recent, next.recent), addresses: join(next.addresses, g.addresses, 'id'), at: Date.now(),
+      savedShops: join(next.savedShops, g.savedShops), recent: join(g.recent, next.recent), addresses: join(next.addresses, g.addresses, 'id'), lang: g.lang || next.lang, at: Date.now(),
     });
     db.save('user:' + GUEST, BLANK);
   }
@@ -42,7 +43,7 @@ function enter(s, acc, web) {
   return { id: acc.id, data: next };
 }
 const SITE = { cod: true, online: false };
-const SHARED = ['shops', 'products', 'orders', 'notices', 'reports', 'reviews', 'overrides'];
+const SHARED = ['shops', 'products', 'orders', 'notices', 'reports', 'reviews', 'overrides', 'riders'];
 
 export function StoreProvider({ children }) {
   const [accounts, setAccounts] = useState(() => db.load('accounts', []));
@@ -112,7 +113,7 @@ export function StoreProvider({ children }) {
 
   // update({ cart: [...] }) or update((data) => ({ cart: [...] }))
   const update = useCallback((change) => setSession((s) => ({ ...s, data: { ...s.data, ...(typeof change === 'function' ? change(s.data) : change), at: Math.max(Date.now(), s.data.at + 1) } })), []);
-  // Sends the cart, vehicles and addresses of a signed-in person to the server, one after another, a moment after the last change.
+  // Sends the cart, addresses and lists of a signed-in person to the server, one after another, a moment after the last change.
   const send = useCallback(() => { const { data: d, real } = now.current; return (sending.current = sending.current.catch(() => {}).then(async () => { if (!real || saved.current === d) return; await api('PUT', 'mine', d); saved.current = d; })); }, []);
   useEffect(() => { if (!me || session.id !== me.id || saved.current === session.data) return; const t = setTimeout(() => send().catch(() => {}), 700); return () => clearTimeout(t); }, [session, me?.id, send]); // eslint-disable-line
 
@@ -145,17 +146,10 @@ export function StoreProvider({ children }) {
   const productById = useMemo(() => new Map([...PART_TYPES.map(typeItem), ...products].map((p) => [p.id, p])), [products]);
   const visibleShops = useMemo(() => shared.shops.filter((s) => !s.hidden && s.point), [shared.shops]); // Sparefixer's own stock has no place on the map
 
-  const vehicle = data.vehicles.find((v) => v.id === data.vehicleId) || null;
+  const { vehicle, pickVehicle, clearVehicle } = useVehicle();
   const listed = useMemo(() => onePerPart(published, vehicle), [published, vehicle]); // every part once, for the pages that show parts
 
   const actions = useMemo(() => ({
-    pickVehicle(v) {
-      update((d) => addVehicle(d, v, 20));
-    },
-    clearVehicle: () => update({ vehicleId: null }),
-    mainVehicle: (id) => update({ mainId: id, vehicleId: id }),
-    dropVehicle: (id) => update((d) => dropVehicle(d, id)),
-    editVehicle: (id, v) => update((d) => editVehicle(d, id, v)),
     toggle(list, id, max) {
       const now = latest.current[list];
       if (now.includes(id)) { update((d) => ({ [list]: d[list].filter((x) => x !== id) })); return 'removed'; }
@@ -179,7 +173,7 @@ export function StoreProvider({ children }) {
 
   // Every "Add to cart" button on the site calls this one function.
   const addToCart = useCallback((part, qty = 1, forVehicle = vehicle) => {
-    if (!forVehicle && !part.universal) { setDialog({ name: 'vehicle', quick: part.asType, start: looking.at, then: (v) => addToCart(part, qty, v) }); return; }
+    if (!forVehicle && !part.universal) { setDialog({ name: 'vehicle', quick: isQuick(part), start: looking.at, then: (v) => addToCart(part, qty, v) }); return; }
     if (fitFor(part, forVehicle).state === 'no') { toast(`This part is not compatible with your ${vehicleName(forVehicle)}, so it was not added.`); return; }
     const product = bestOffer(part) || part;
     // No price or no stock count means the shop has to be asked first.
@@ -208,10 +202,11 @@ export function StoreProvider({ children }) {
   }, [online, ask]);
   const moveOrder = useCallback(async (order, status, { shop, reason, ...how } = {}) => {
     const shops = shop ? [shop] : orderShops(order);
-    await work(order, 'move', { status, shop, reason, ...how }, (s) => (status === 'Cancelled' ? cancelParts(s, order, shops, reason || 'The shop cannot supply it') : moveParts(s, order, shops, status, how)));
-    if (online && status === 'Cancelled') reload(true);
-    toast(`Order marked ${status.toLowerCase()}`);
+    await work(order, 'move', { status, shop, reason, ...how }, (s) => (isGone(status) ? cancelParts(s, order, shops, reason || '', s.account.id, { as: status }) : moveParts(s, order, shops, status, how)));
+    if (online && isGone(status)) reload(true); // the stock went back
+    toast(status === 'Confirmed' ? 'Order accepted' : isGone(status) ? `Order ${status.toLowerCase()}` : `Order marked ${labelOf(status, methodOf(order, shops[0])).toLowerCase()}`);
   }, [work, online, reload, toast]);
+  const giveOrder = useCallback(async (order, rider, shop) => { await work(order, 'assign', { shop, rider: rider?.id || null }, (s) => assignRider(s, order, shop ? [shop] : orderShops(order), rider)); toast(rider ? `${rider.name} brings this order` : 'Nobody is set to bring this order'); }, [work, toast]);
   const answerReturn = useCallback(async (order, id, body) => { await work(order, 'return', { ...body, id }, (s) => moveReturn(s, order, id, body)); if (online) reload(true); toast('Return updated'); }, [work, online, reload, toast]);
   const paidBack = useCallback(async (order, refund, reference) => { await work(order, 'repaid', { refund, reference }); toast('Marked as paid back'); }, [work, toast]);
   // Many parts of a price list in a few requests. Answers what could not be saved, and why.
@@ -257,6 +252,9 @@ export function StoreProvider({ children }) {
     if (last) { setWeb((w) => ({ ...w, me: null, accounts: null })); setShared((s) => ({ ...s, orders: [], notices: [], reports: [] })); last.then(() => api('POST', 'logout')).catch((e) => toast(e.message)).finally(() => reload(true)); }
   }, [toast, reload, send]);
 
+  // The language stays on this device, and in the account for the next one.
+  const setLang = useCallback((l) => { db.save('lang', l); update({ lang: l }); setLanguage(l).catch(() => toast('That language did not load. Check your internet and try again.')); }, [update, toast]);
+  useEffect(() => { if (data.lang && data.lang !== language()) { db.save('lang', data.lang); setLanguage(data.lang).catch(() => {}); } }, [accountId, data.lang]);
   const setPlace = useCallback((p) => { setPlaceState(p); db.save('place', p); }, []);
   const setSettings = useCallback(async (s) => { if (db.server.on) await ask(api('PUT', 'records/settings/site', s)); else db.save('settings', s); setSettingsState(s); }, [ask]);
 
@@ -272,8 +270,8 @@ export function StoreProvider({ children }) {
   const site = useMemo(() => ({ ...(web ? { cod: true, online: !!web.pay, paymentTest: web.pay === 'test', ordersOpen: !!settings.open } : SITE), returnDays: +settings.returnDays || 0 }), [web, settings.open, settings.returnDays]);
   const value = {
     ready, catalogue, ...shared, products, published, listed, productById, shopById, visibleShops, edits, put, putMany, drop, notify,
-    accounts: known, account, accountId, online, setup: !!web?.setup, sms: !!web?.sms, real: !!me && accountId === me.id, byCode: !!me?.byCode, refresh: reload, login, saveAccount, data, vehicle, update, ...actions, addToCart, bestOffer, offersFor, everyOffer, lineOf, moveOrder, answerReturn, paidBack,
-    signIn, register, signOut, editAccount, removeAccount, place, setPlace, settings, setSettings, theme, setTheme, toast, toasts, dialog, setDialog,
+    accounts: known, account, accountId, online, setup: !!web?.setup, sms: !!web?.sms, real: !!me && accountId === me.id, byCode: !!me?.byCode, refresh: reload, login, saveAccount, data, vehicle, pickVehicle, clearVehicle, update, ...actions, addToCart, bestOffer, offersFor, everyOffer, lineOf, moveOrder, giveOrder, answerReturn, paidBack,
+    signIn, register, signOut, editAccount, removeAccount, place, setPlace, settings, setSettings, theme, setTheme, setLang, toast, toasts, dialog, setDialog,
     server, site, saveAddress, dropAddress, loadMe,
   };
   now.current = value;

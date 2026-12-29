@@ -1,20 +1,19 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { MapPin, Store as ShopIcon } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { TYPES, typeOf } from '../data/types.js';
-import { CATEGORIES, categoryOf } from '../data/categories.js';
+import { CATEGORIES, categoryOf, GROUPED, groupOf, kindsIn } from '../data/categories.js';
 import { applies, FUEL_NOTE, partType, partTypeByName } from '../data/partTypes.js';
 import { loadVehicles, typeItem, useData } from '../services/catalogue.js';
-import { canBuy, fitFor, known, photoOf, vehicleDetail, vehicleKey, vehicleName } from '../services/fitment.js';
-import { searchParts } from '../services/search.js';
+import { canBuy, fitFor, photoOf, sameVehicle, vehicleDetail, vehicleKey, vehicleName } from '../services/fitment.js';
+import { correct, searchParts } from '../services/search.js';
 import { distanceText, metres } from '../services/location.js';
 import { inSentence, plural, searchable, span } from '../services/text.js';
 import Listing, { Cards } from '../components/Listing.jsx';
 import PartsList, { NotApplicable, PartsRail, PartTile } from '../components/PartsList.jsx';
 import Turntable from '../components/Turntable.jsx';
 import BuyButtons from '../components/BuyButtons.jsx';
-import { RemoveVehicle } from '../components/Garage.jsx';
 import VehiclePicker from '../components/VehiclePicker.jsx';
 import { Empty, LoadError, Loading, MakeLogo, Note, Plate, useSeo, VehiclePic } from '../components/ui.jsx';
 import { LIVE } from '../services/live.js';
@@ -40,7 +39,7 @@ export function Parts() {
   const { vehicle, listed, pickVehicle, toast } = useStore();
   useSeo('Look for parts', 'Choose your vehicle to see every part it uses.');
   const mine = useMemo(() => fitting(listed, vehicle), [listed, vehicle]);
-  if (!vehicle) return <div className="wrap page"><div className="stack-l"><div><h1>Look for parts</h1><p className="soft measure">Answer a few questions about your vehicle to see every part it uses. You do this once.</p></div><VehiclePicker onDone={(v) => { pickVehicle(v); toast(`Showing parts for your ${vehicleName(v)}`); }} /></div></div>;
+  if (!vehicle) return <div className="wrap page"><div className="stack-l"><div><h1>Look for parts</h1><p className="soft measure">Answer a few questions about your vehicle to see every part it uses.</p></div><VehiclePicker onDone={(v) => { pickVehicle(v); toast(`Showing parts for your ${vehicleName(v)}`); }} /></div></div>;
   return (
     <div className="wrap page stack-l">
       <MyVehicle vehicle={vehicle}>{mine.length > 0 && <Link className="btn" to="/products">See all {mine.length} parts</Link>}</MyVehicle>
@@ -51,33 +50,28 @@ export function Parts() {
   );
 }
 
-// The vehicle in use, and everything that can be done with it.
-export function MyVehicle({ vehicle: v, children }) {
-  const { setDialog } = useStore(), [gone, setGone] = useState(false);
+// The vehicle someone is buying for now.
+function MyVehicle({ vehicle: v, children }) {
+  const { setDialog, clearVehicle } = useStore();
   return (
     <div className="mine"><div className="pic"><VehiclePic type={v.type} photo={v.img} alt={v.exactPhoto ? vehicleName(v) : `${v.make} ${v.model}, another version`} /></div>
       <div className="stack"><Plate vehicle={v} />
         <div><h2>{vehicleName(v)}</h2><p className="soft">{vehicleDetail(v) || 'No engine or variant chosen'}</p>{(!v.img || !v.exactPhoto) && <p className="small faint">{v.img ? 'The photo shows another version.' : `Drawing of a typical ${inSentence(typeOf(v.type).label)}. We have no photo of this model yet.`}</p>}</div>
         <div className="row">{children}<button className="btn line" onClick={() => setDialog({ name: 'vehicle' })}>Change vehicle</button></div>
-        <div className="row-s" style={{ gap: 18 }}><Link className="link small" to="/account/vehicles">My garage</Link><button className="link small" onClick={() => setGone(true)}>Remove vehicle</button></div></div>
-      {gone && <RemoveVehicle vehicle={v} onClose={() => setGone(false)} />}</div>
+        <button className="link small" style={{ justifySelf: 'start' }} onClick={clearVehicle}>Start again with another vehicle</button></div></div>
   );
 }
 
 export function VehiclePage() {
-  const { vehicle, pickVehicle, toast, data } = useStore();
+  const { vehicle, pickVehicle, toast } = useStore();
   const [q] = useSearchParams(), nav = useNavigate();
   const start = useMemo(() => { const s = {}; for (const k of ['type', 'make', 'model']) if (q.get(k)) s[k] = q.get(k); if (q.get('year')) s.year = +q.get('year'); return s; }, [q]);
-  // A vehicle that is in the garage already is used at once, without asking for its year and engine again.
-  const saved = q.get('new') ? null : known(data.vehicles, start);
-  useEffect(() => { if (saved) { pickVehicle(saved); nav('/vehicle', { replace: true }); } }, [saved?.id]); // eslint-disable-line
   useSeo('Choose your vehicle', 'Choose vehicle type, make, model and year to see compatible spare parts.');
-  const asking = !vehicle || q.get('type') || q.get('new');
+  if (sameVehicle(vehicle, start)) return <Navigate to="/parts" replace />; // its year and engine are known already
   return (
     <div className="wrap page stack-l">
-      <div><h1>{asking ? 'Choose your vehicle' : 'Your vehicle'}</h1>{asking && <p className="soft">You do this once. It stays saved, and every page then shows what fits it.</p>}</div>
-      {asking ? <VehiclePicker key={q.toString()} start={start} onDone={(v) => { pickVehicle(v); toast(`Showing parts for your ${vehicleName(v)}`); nav('/parts'); }} />
-        : <MyVehicle vehicle={vehicle}><Link className="btn" to="/parts">See its parts</Link><Link className="btn line" to="/vehicle?new=1">Add another</Link></MyVehicle>}
+      <div><h1>Choose your vehicle</h1><p className="soft">Every page then shows what fits it, until you start again from the homepage.</p></div>
+      <VehiclePicker key={q.toString()} start={start} onDone={(v) => { pickVehicle(v); toast(`Showing parts for ${vehicleName(v)}`); nav('/parts'); }} />
     </div>
   );
 }
@@ -125,9 +119,9 @@ export function Models() {
 export function ModelPage() {
   const { type, make, model } = useParams();
   const { data, error, retry } = useData(loadVehicles);
-  const { listed, vehicle, data: own, pickVehicle, toast } = useStore();
+  const { listed, vehicle } = useStore();
   const m = data?.[type]?.[make]?.find((x) => x.m === model);
-  const v = useMemo(() => ({ type, make, model }), [type, make, model]), saved = known(own.vehicles, v);
+  const v = useMemo(() => ({ type, make, model }), [type, make, model]);
   const parts = useMemo(() => fitting(listed, v), [listed, v]);
   useSeo(`${make} ${model} spare parts`, `Every spare part for the ${make} ${model}, with pictures, part numbers and what to match.`);
   if (error) return <div className="wrap page"><LoadError retry={retry} /></div>;
@@ -140,8 +134,7 @@ export function ModelPage() {
       <nav className="small soft row-s" aria-label="Breadcrumb" style={{ flexWrap: 'wrap', marginBottom: -16 }}><Link className="link" to={`/brands?type=${type}`}>{typeOf(type).many}</Link>/<Link className="link" to={`/brands/${type}/${encodeURIComponent(make)}`}>{make}</Link></nav>
       <div className="mine big"><div className="pic"><VehiclePic type={type} photo={photo} alt={`${make} ${model}`} eager /></div>
         <div className="stack"><span className="logo-chip"><MakeLogo make={make} type={type} /></span><div><h1>{make} {model} parts</h1><p className="soft" style={{ marginTop: 6 }}>{[yearsOf(m), m.ev && 'Electric', parts.length && plural(parts.length, 'part number') + ' on file'].filter(Boolean).join(', ') || 'Production years not checked yet'}</p>{m.like && <p className="small faint">The photo shows the {m.like[0]}, its closest relative here.</p>}{!photo && <p className="small faint">Drawing of a typical {inSentence(typeOf(type).label)}. We have no photo of this model yet.</p>}</div>
-          {saved ? <div className="row"><button className="btn" onClick={() => { pickVehicle(saved); toast(`Showing parts for your ${vehicleName(saved)}`); }}>Use my {vehicleName(saved)}</button><Link className="btn line" to={`/vehicle${q}&new=1`}>Add another {model}</Link></div>
-            : <><p className="measure">Choose the year and engine once to check fit and see prices.</p><div className="row"><Link className="btn" to={`/vehicle${q}`}>This is my vehicle</Link></div></>}</div></div>
+          <p className="measure">Choose the year and engine to check fit and see prices.</p><div className="row"><Link className="btn" to={`/vehicle${q}`}>Choose year and engine</Link></div></div></div>
       <PartsRail parts={parts} vehicle={v} />
       <PartsList type={type} ev={m.ev ? true : undefined} parts={parts} query={q} />
       <p className="small faint measure">These are the kinds of parts fitted to {inSentence(typeOf(type).many)} of this type. Not every version has every part, so check yours before you buy.</p>
@@ -152,11 +145,11 @@ export function ModelPage() {
 // One kind of part: what it does, when to change it, what to match, and the numbers on file for a vehicle.
 export function PartTypePage() {
   const { id } = useParams(), [q] = useSearchParams();
-  const { listed, vehicle, data, catalogue, productById, live } = useStore();
+  const { listed, vehicle, catalogue, productById, live } = useStore();
   const t = partType(id);
   const asked = q.get('model') ? { type: q.get('type'), make: q.get('make'), model: q.get('model') } : null;
   const same = vehicle && (!asked || vehicleKey(vehicle) === vehicleKey(asked));
-  const v = same ? vehicle : known(data.vehicles, asked) || asked, ok = !v || !partType(id) || applies(partType(id), v.type, v); // is this part used on the vehicle at all
+  const v = same ? vehicle : asked, ok = !v || !partType(id) || applies(partType(id), v.type, v); // is this part used on the vehicle at all
   const all = useMemo(() => listed.filter((p) => p.sub === t?.name), [listed, t]);
   const list = useMemo(() => { const l = v ? fitting(all, v) : all, now = l.filter(canBuy); return [...now, ...l.filter((p) => !canBuy(p))]; }, [all, v]), sale = list.some(canBuy);
   useSeo(t?.name, t && `${t.name}: ${t.does} What to check and what to match when you buy.`);
@@ -189,37 +182,42 @@ export function PartTypePage() {
 }
 
 export function Categories() {
-  const { listed: published } = useStore();
-  useSeo('Spare part categories', 'Every spare part category, from brakes and filters to electric vehicle parts.');
-  const n = useMemo(() => { const m = {}; for (const p of published) m[p.sub] = (m[p.sub] || 0) + 1; return m; }, [published]);
-  const list = CATEGORIES.filter((c) => !c.hidden);
+  const { listed: published } = useStore(), [at, setAt] = useState(''), [find, setFind] = useState('');
+  useSeo('Spare part categories', 'Every spare part by group: body, engine, rear, wheels, brakes, electrical, suspension and interior.');
+  const n = useMemo(() => { const m = {}; for (const p of published) m[p.sub] = (m[p.sub] || 0) + 1; return m; }, [published]), q = searchable(find);
+  const list = GROUPED.filter((g) => !at || g.id === at).map((g) => [g, kindsIn(g).map(partTypeByName).filter((t) => t && (searchable(t.name).includes(q) || searchable(g.name).includes(q)))]).filter(([, types]) => types.length);
   return (
-    <div className="wrap page stack-l" style={{ gap: 48 }}><h1>Categories</h1>
-      <nav className="chips slide" aria-label="Categories">{list.map((c) => <a key={c.id} className="chip" href={`#cat-${c.id}`} onClick={(e) => { e.preventDefault(); document.getElementById('cat-' + c.id)?.scrollIntoView(); }}>{c.name}</a>)}</nav>
-      {list.map((c) => <section key={c.id} id={'cat-' + c.id} style={{ scrollMarginTop: 140 }}><div className="head"><h2><Link to={`/categories/${c.id}`}>{c.name}</Link></h2><Link className="link" to={`/categories/${c.id}`}>Part numbers</Link></div><div className="tiles">{c.subs.map(([s]) => partTypeByName(s)).filter(Boolean).map((t) => <PartTile key={t.id} type={t} count={n[t.name]} />)}</div></section>)}
+    <div className="wrap page stack-l" style={{ gap: 48 }}><div className="between"><h1>Categories</h1><input className="input" style={{ maxWidth: 300 }} type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Find a part" aria-label="Find a part" /></div>
+      <div className="chips slide" role="group" aria-label="Show one category"><button className="chip" aria-pressed={!at} onClick={() => setAt('')}>All</button>{GROUPED.map((g) => <button key={g.id} className="chip" aria-pressed={at === g.id} onClick={() => setAt(g.id)}>{g.name}</button>)}</div>
+      {list.map(([g, types]) => { const all = at || q || types.length <= FEW + 1; return <section key={g.id}><div className="head"><h2><Link to={`/categories/${g.id}`}>{g.name}</Link></h2><Link className="link" to={`/categories/${g.id}`}>View all {types.length}</Link></div><div className="tiles">{types.slice(0, all ? undefined : FEW).map((t) => <PartTile key={t.id} type={t} count={n[t.name]} />)}</div></section>; })}
+      {!list.length && <p className="soft">No part matches “{find}”. Try a simpler word, like “brake” or “belt”.</p>}
     </div>
   );
 }
+const FEW = 6; // of a group, before “View all”
+// One group for customers, or one category of the catalogue.
 export function Category() {
   const { id } = useParams();
   const { published, listed, vehicle } = useStore();
-  const [q] = useSearchParams();
-  const c = categoryOf(id);
-  const all = useMemo(() => published.filter((p) => p.cat === id), [published, id]), list = useMemo(() => listed.filter((p) => p.cat === id), [listed, id]);
+  const [q] = useSearchParams(), [find, setFind] = useState('');
+  const g = groupOf(id), c = g || categoryOf(id);
+  const names = useMemo(() => (g ? kindsIn(g) : c?.subs.map(([s]) => s) || []), [g, c]), here = useCallback((p) => (g ? names.includes(p.sub) : p.cat === id), [g, names, id]);
+  const all = useMemo(() => published.filter(here), [published, here]), list = useMemo(() => listed.filter(here), [listed, here]);
   const mine = useMemo(() => fitting(list, vehicle), [list, vehicle]);
   const subs = q.getAll('sub'), forMine = vehicle && q.get('fit') !== '0';
-  useSeo(c?.name, c && `${c.name}: ${c.subs.slice(0, 6).map((s) => s[0]).join(', ')}.`);
+  useSeo(c?.name, c && `${c.name}: ${names.slice(0, 6).join(', ')}.`);
   if (!c) return <NotFound title="That category does not exist" to="/categories" action="See all categories" />;
-  const types = c.subs.map(([s]) => partTypeByName(s)).filter((t) => t && (!vehicle || !forMine || applies(t, vehicle.type, vehicle))), ok = types.length > 0;
+  const fit = names.map(partTypeByName).filter((t) => t && (!vehicle || !forMine || applies(t, vehicle.type, vehicle))), ok = fit.length > 0, types = fit.filter((t) => searchable(t.name).includes(searchable(find)));
   const sale = (forMine ? mine : list).some(canBuy); // something can be bought: that comes first, the pictures of every kind come after it
-  const parts = ok && list.length > 0 && <section className="stack">{!subs.length && !sale && <h2>Part numbers</h2>}<Listing products={all} fixed={{ cat: id }} /></section>;
-  const tiles = <div className="tiles">{types.map((t) => <PartTile key={t.id} type={t} count={(forMine ? mine : list).filter((p) => p.sub === t.name).length} />)}</div>;
+  const parts = ok && list.length > 0 && !find && <section className="stack">{!subs.length && !sale && <h2>Part numbers</h2>}<Listing products={all} fixed={{ cat: id }} /></section>;
+  const tiles = types.length ? <div className="tiles">{types.map((t) => <PartTile key={t.id} type={t} count={(forMine ? mine : list).filter((p) => p.sub === t.name).length} />)}</div> : <p className="soft">No part here matches “{find}”.</p>;
   return (
     <div className="wrap page stack-l"><div className="head" style={{ marginBottom: 0 }}><div><h1>{subs.length === 1 ? subs[0] : c.name}</h1>{forMine && ok && <p className="soft">For your {vehicleName(vehicle)}</p>}</div><Link className="link" to="/categories">All categories</Link></div>
       {!ok && <NotApplicable vehicle={vehicle} parts="/parts" many><Link className="link" to={`/categories/${id}?fit=0`}>Browse all parts here anyway</Link></NotApplicable>}
-      {!subs.length && ok && sale && <KindChips types={types} />}
+      {!subs.length && ok && fit.length > 6 && <input className="input" style={{ maxWidth: 300 }} type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder={`Find in ${inSentence(c.name)}`} aria-label={`Find in ${inSentence(c.name)}`} />}
+      {!subs.length && ok && sale && !find && <KindChips types={types} />}
       {sale && parts}
-      {!subs.length && ok && (sale ? <section><div className="head"><h2>Every kind of part here</h2></div>{tiles}</section> : tiles)}
+      {!subs.length && ok && (sale && !find ? <section><div className="head"><h2>Every kind of part here</h2></div>{tiles}</section> : tiles)}
       {!sale && parts}
     </div>
   );
@@ -228,18 +226,26 @@ export function Category() {
 // The kinds of part as one short row, where parts to buy come first.
 const KindChips = ({ types, at = '' }) => <nav className="chips slide" aria-label="Kinds of part">{types.map((t) => <Link key={t.id} className="chip" to={`/part/${t.id}${at}`}>{t.name}</Link>)}</nav>;
 
+// A vehicle brand someone searched for: its models, for every type of vehicle it makes.
+function BrandModels({ make, vehicles, words }) {
+  const list = TYPES.flatMap((t) => (vehicles[t.id]?.[make] || []).map((m) => ({ ...m, type: t.id })));
+  return <section className="stack"><div className="head" style={{ marginBottom: 0 }}><div className="row" style={{ gap: 16 }}><span className="logo-chip"><MakeLogo make={make} type={list[0].type} /></span><div><h2>{make}</h2><p className="soft">{plural(list.length, 'model')}. Choose yours to see {words?.length ? 'what fits it' : 'every part it uses'}.</p></div></div><Link className="link" to={`/brands/${list[0].type}/${encodeURIComponent(make)}`}>All models</Link></div>
+    <div className="models">{list.slice(0, 12).map((m) => <Link key={m.type + m.m} to={modelPath(m.type, make, m.m)}><span className="pic"><VehiclePic type={m.type} photo={photoOf(m)} alt={`${make} ${m.m}`} /></span><span>{m.m}{yearsOf(m) && <small>{yearsOf(m)}</small>}</span></Link>)}</div></section>;
+}
+
 // How many of the words start a word of this name, so “air” finds “Air filter” and not “Fairings”.
 const hits = (t, words) => words.filter((x) => t.name.toLowerCase().split(/[^a-z0-9]+/).some((n) => n.startsWith(x))).length;
 export function SearchPage() {
   const [params] = useSearchParams();
-  const q = (params.get('q') || '').trim();
-  const { published, visibleShops, vehicle, place, catalogue, data, pickVehicle, toast } = useStore();
+  const typed = (params.get('q') || '').trim(), strict = params.get('exact') === '1';
+  const { published, visibleShops, vehicle, place, catalogue } = useStore();
   const { data: vehicles } = useData(loadVehicles);
+  const meant = useMemo(() => (typed && vehicles && !strict ? correct(typed, { products: published, vehicles, shops: visibleShops }) : { text: typed }), [typed, strict, published, vehicles, visibleShops]), q = meant.text;
   useSeo(q ? `Results for ${q}` : 'Search', '', { index: false });
   useEffect(() => { if (LIVE && q) call('GET', `/products?size=1&q=${encodeURIComponent(q)}`).catch(() => {}); }, [q]); // the server counts what people look for
-  const found = useMemo(() => (q && vehicles ? searchParts(q, published, vehicles) : { results: [] }), [q, published, vehicles]);
+  const found = useMemo(() => (q && vehicles ? searchParts(q, published, vehicles, strict) : { results: [] }), [q, strict, published, vehicles]);
   const m = found.vehicle;
-  const said = m?.model ? { type: m.type, make: m.make, model: m.model.m, year: m.year } : null, same = !!vehicle && !!said && known([vehicle], said) === vehicle, saved = known(data.vehicles, said); // `saved`: it is in the garage already
+  const said = m?.model ? { type: m.type, make: m.make, model: m.model.m, year: m.year } : null, same = sameVehicle(vehicle, said);
   // Part types whose name shares a word with the search, for the searched vehicle when there is one.
   const kinds = useMemo(() => { const w = (found.terms || q.split(/\s+/)).map(searchable).filter((x) => x.length > 2).map((x) => x.replace(/s$/, '')); const l = w.length ? CATEGORIES.flatMap((c) => c.subs.map(([s]) => partTypeByName(s))).filter((t, i, a) => t && a.indexOf(t) === i && hits(t, w)).sort((a, b) => hits(b, w) - hits(a, w)) : []; return { all: l, best: l.filter((t) => hits(t, w) === hits(l[0], w)) }; }, [found, q]);
   // What is typed decides the vehicle when it names one, and the chosen vehicle does otherwise. It is never dropped for a search.
@@ -252,12 +258,13 @@ export function SearchPage() {
   const at = m?.model ? `?type=${m.type}&make=${encodeURIComponent(m.make)}&model=${encodeURIComponent(m.model.m)}` : '';
   return (
     <div className="wrap page stack-l">
-      <h1>Results for “{q}”</h1>
-      {m?.model && !same && <div className="mine" style={{ gridTemplateColumns: 'minmax(120px, 200px) 1fr' }}><div className="pic"><VehiclePic type={m.type} photo={photoOf(m.model)} /></div><div className="stack-s"><h3>{m.make} {m.model.m} {m.year}</h3><p className="soft">{vehicle ? `Your selected vehicle is still the ${vehicleName(vehicle)}, and the part numbers below are for that one.` : 'Confirm this vehicle to see what fits it.'}</p><div className="row">{saved ? <button className="btn sm" onClick={() => { pickVehicle(saved); toast(`Showing parts for your ${vehicleName(saved)}`); }}>Use my {vehicleName(saved)}</button> : <Link className="btn sm" to={`/vehicle${at}${m.year ? `&year=${m.year}` : ''}`}>Use this vehicle</Link>}<Link className="btn line sm" to={modelPath(m.type, m.make, m.model.m)}>All {m.model.m} parts</Link></div></div></div>}
+      <div><h1>Results for “{q}”</h1>{meant.changed && <p style={{ marginTop: 6 }}>Showing results for <b>{q}</b>. <Link className="link" to={`/search?q=${encodeURIComponent(typed)}&exact=1`}>Search for “{typed}” instead</Link></p>}</div>
+      {m && !m.model && !none && <BrandModels make={m.make} vehicles={vehicles} words={found.terms} />}
+      {m?.model && !same && <div className="mine" style={{ gridTemplateColumns: 'minmax(120px, 200px) 1fr' }}><div className="pic"><VehiclePic type={m.type} photo={photoOf(m.model)} /></div><div className="stack-s"><h3>{m.make} {m.model.m} {m.year}</h3><p className="soft">{vehicle ? `Your selected vehicle is still the ${vehicleName(vehicle)}, and the part numbers below are for that one.` : 'Confirm this vehicle to see what fits it.'}</p><div className="row"><Link className="btn sm" to={`/vehicle${at}${m.year ? `&year=${m.year}` : ''}`}>Use this vehicle</Link><Link className="btn line sm" to={modelPath(m.type, m.make, m.model.m)}>All {m.model.m} parts</Link></div></div></div>}
       {none && <NotApplicable vehicle={m?.model ? forV : vehicle} parts={m?.model ? modelPath(m.type, m.make, m.model.m) : '/parts'} />}
       {used.length > 0 && (sale ? <KindChips types={used} at={at} /> : <section><div className="tiles">{used.map((t) => <PartTile key={t.id} type={t} to={`/part/${t.id}${at}`} />)}</div></section>)}
       {!sale && near}
-      {!vehicles && !catalogue.error ? <Loading /> : !none && <Listing products={found.results} fixed={{ keepOrder: true }} empty={!found.results.length ? <Empty title={`No part number matches “${q}”`} action="Browse all categories" to="/categories">Check the spelling, search by the number printed on your old part, or drop the year.</Empty> : undefined} />}
+      {!vehicles && !catalogue.error ? <Loading /> : !none && <Listing products={found.results} fixed={{ keepOrder: true }} empty={!found.results.length ? <Empty title={`No products found for “${q}”`} action="Browse all categories" to="/categories">{used.length > 0 ? 'No part number is on file for it. Open the kind of part above to order it, and we match the number for your vehicle.' : 'Check the spelling, search by the number printed on your old part, or drop the year.'}</Empty> : undefined} />}
       {sale && near}
     </div>
   );

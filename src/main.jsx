@@ -1,4 +1,4 @@
-import { Component, StrictMode } from 'react';
+import { Component, StrictMode, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import '@fontsource-variable/archivo/wdth.css';
@@ -6,6 +6,8 @@ import './styles/app.css';
 import { StoreProvider } from './context/Store.jsx';
 import { LiveStoreProvider } from './live/LiveStore.jsx';
 import { LIVE } from './services/live.js';
+import { load } from './services/storage.js';
+import { language, onLanguage, setLanguage } from './i18n/index.js';
 import App from './App.jsx';
 
 // Accounts and sign-in belong to one address.
@@ -23,10 +25,13 @@ class Guard extends Component {
   static getDerivedStateFromError(error) { return { error }; }
   render() {
     if (!this.state.error) return this.props.children;
-    return <div className="wrap page"><div className="empty"><h1>This page stopped working</h1><p>Reload to try again. Your cart, vehicles and shops are safe in this browser.</p><button className="btn" onClick={() => location.reload()}>Reload the page</button><a className="link" href={import.meta.env.BASE_URL}>Go to the homepage</a></div></div>;
+    return <div className="wrap page"><div className="empty"><h1>This page stopped working</h1><p>Reload to try again. Your cart and shops are safe in this browser.</p><button className="btn" onClick={() => location.reload()}>Reload the page</button><a className="link" href={import.meta.env.BASE_URL}>Go to the homepage</a></div></div>;
   }
 }
-createRoot(document.getElementById('root')).render(
-  <StrictMode><Guard><BrowserRouter basename={import.meta.env.BASE_URL}><Provider><App /></Provider></BrowserRouter></Guard></StrictMode>,
-);
+// Another language builds the pages again, while the store keeps the cart, the sign-in and the open window.
+const Pages = () => <App key={useSyncExternalStore(onLanguage, language)} />;
+// The chosen language comes first, so no page starts in English and changes.
+setLanguage(load('lang', 'en')).catch(() => {}).finally(() => createRoot(document.getElementById('root')).render(
+  <StrictMode><Guard><BrowserRouter basename={import.meta.env.BASE_URL}><Provider><Pages /></Provider></BrowserRouter></Guard></StrictMode>,
+));
 if (import.meta.env.PROD && 'serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {}));

@@ -2,8 +2,8 @@
 import { applies, partTypeByName, suits } from '../data/partTypes.js';
 
 export const vehicleKey = (v) => [v.type, v.make, v.model].join('|');
-// The saved vehicle of this model (and year, when one is named), so nobody is asked again about a vehicle we know.
-export const known = (garage, v) => (v?.model && garage.find((x) => vehicleKey(x) === vehicleKey(v) && (!v.year || x.year === +v.year))) || null;
+// Whether `v` names the vehicle in use, and its year when it names one, so nobody is asked again during one order.
+export const sameVehicle = (now, v) => !!now && !!v?.model && vehicleKey(now) === vehicleKey(v) && (!v.year || now.year === +v.year);
 // The answers that name a vehicle, without its pictures, and back again with the id the site uses for it.
 export const plain = (v) => v && { type: v.type, make: v.make, model: v.model, year: v.year, gen: v.gen || '', generation: v.generation || '', fuel: v.fuel || '', engine: v.engine || '', trans: v.trans || '', variant: v.variant || '' };
 export const withId = (v) => (v ? { ev: v.fuel === 'Electric', ...v, id: [vehicleKey(v), v.year, v.gen, v.fuel, v.engine, v.trans, v.variant].join('|') } : null);
@@ -84,7 +84,10 @@ export const canBuy = (p) => p.price > 0 && p.stock > 0 && !p.paused;
 export const onRequest = (p) => !p.shopId && !p.sellerId && !p.hidden;
 // A kind of part, ordered without a part number, for vehicles the makers' lists do not cover. Sparefixer matches the number for the vehicle before it is sent.
 // shortcut: not in backend/, add it there before orders by kind are wanted with the marketplace server.
-export const typeItem = (t) => ({ id: 'type-' + t.id, asType: t, name: t.name, brand: 'Exact part number confirmed by phone', partNo: '', cat: t.cat, sub: t.name, pic: t.pic, about: t.does });
+const ANY = ['mobile-holders', 'dashboard-accessories', 'cleaning-products', 'car-care', 'greases', 'lubricants']; // sold without asking which vehicle
+export const typeItem = (t) => ({ id: 'type-' + t.id, asType: t, ...(ANY.includes(t.id) && { universal: true }), name: t.name, brand: 'Exact part number confirmed by phone', partNo: '', cat: t.cat, sub: t.name, pic: t.pic, about: t.does });
+// Only parts of the engine, the gearbox and the wiring change with the fuel and the engine. For the others the vehicle questions stop at the year.
+export const isQuick = (p) => !!p.asType && !['engine', 'filters', 'clutch', 'transmission', 'cooling', 'electrical', 'battery', 'lubricants'].includes(p.cat);
 export const soldOut = (p) => !!p.paused || (p.stock != null && p.stock <= 0);
 // What keeps a part from being ordered, from the shops that have it: 'stock' has a price but no stock count, 'price' has no price yet,
 // 'back' is sold out, and 'quote' means that no shop has listed it.
@@ -110,13 +113,11 @@ export function onePerPart(list, v) {
   }
   return out;
 }
-// A cart line can be ordered when the part fits its vehicle, that vehicle is still in the garage, and a shop has a price and stock for it.
-// `garage` is the ids of the saved vehicles.
-export function lineProblem(line, garage) {
+// A cart line can be ordered when the part fits its vehicle, and a shop has a price and stock for it.
+export function lineProblem(line) {
   const p = line.product;
   if (!p || p.hidden || (p.sellerId && (!p.shop || p.shop.hidden))) return 'This part is no longer sold';
   if (line.price.state === 'unlisted' || line.price.state === 'locked') return line.vehicle ? `Not compatible with the ${vehicleName(line.vehicle)}` : 'Choose the vehicle this part is for';
-  if (line.vehicle && garage && !garage.includes(line.vehicle.id)) return `You removed the ${vehicleName(line.vehicle)} from your garage`;
   if (onRequest(p)) return '';
   if (p.shop?.closed) return `${p.shop.name} is closed for now`;
   if (soldOut(p)) return 'Out of stock';

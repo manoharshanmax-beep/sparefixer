@@ -6,6 +6,7 @@ import { loadVehicles, productPath } from '../services/catalogue.js';
 import { likeness, suggest, words } from '../services/search.js';
 import { LIVE } from '../services/live.js';
 import { call } from '../live/api.js';
+import { tr } from '../i18n/index.js';
 import { ProductPhoto } from './ui.jsx';
 
 function Mark({ text, query }) {
@@ -62,7 +63,7 @@ export default function Search({ initial = '' }) {
             {items.map((x, i) => (
               <div key={i} id={`${id}-${i}`} role="option" aria-selected={i === at} onPointerEnter={() => setAt(i)} onClick={() => go(x)}>
                 {x.product ? <span className="photo"><ProductPhoto product={x.product} /></span> : x.kind === 'recent' ? <History size={16} /> : <SearchIcon size={16} />}
-                <span><Mark text={x.label} query={settled} />{x.note && <span className="small faint code"> {x.note}</span>}</span>
+                <span><Mark text={x.kind === 'recent' ? x.label : tr(x.label)} query={settled} />{x.note && <span className="small faint code"> {x.note}</span>}</span>
                 {x.kind !== 'recent' && <span className="kind">{x.kind}</span>}
               </div>
             ))}

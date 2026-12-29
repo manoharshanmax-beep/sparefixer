@@ -1,3 +1,4 @@
+import { locale } from '../i18n/index.js';
 import { Link } from 'react-router-dom';
 import { CircleAlert, CircleCheck, CircleX, GitCompareArrows, Heart, LockKeyhole } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
@@ -48,7 +49,7 @@ export function useCompare() {
 
 // How long delivery takes: what the shop says, or else what the admin set for the whole site. Nothing is guessed.
 // The day a delivery ordered now is expected.
-export const byDate = (days) => new Date(Date.now() + days * 864e5).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
+export const byDate = (days) => new Date(Date.now() + days * 864e5).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
 export const daysFor = (shop, settings) => shop?.deliveryDays ?? (+settings.deliveryDays || null);
 export default function ProductCard({ product: p, model }) {
   const s = useStore(), { vehicle, data, toggle, toast, bestOffer } = s, offer = bestOffer?.(p), at = offer?.shop, days = offer && canBuy(offer) && at?.delivers !== false && daysFor(at, s.settings);

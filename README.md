@@ -64,15 +64,18 @@ Going back to a version from before the server needs an extra step: Cloudflare r
 
 Open `/admin` on sparefixer.com. The first time, it asks for the setup code and lets you choose your email and password. The code works once and is not in this project, only its fingerprint in `worker/setup.js`. Forgot the password? Press “Forgot password?” and use the code sent to your registered phone. Without SMS, add a Cloudflare secret named `SETUP_CODE` (16 characters or more, your own choice): `/admin` then asks for that code once and sets up the admin again. Shops and accounts stay.
 
-- Admin, Accounts: add, edit, block or remove shop owners and other admins. They sign in at `/sell`.
-- Admin, Shops: add, edit, hide or remove any shop, and open its parts and prices. Signed in as admin, every shop in the lists and on the map also has a Remove button, public map listings included. Those can be put back from Admin, Shops.
+- Admin, Database: every total on one page, each one a link to its list. Admin, Sales: sales and money per day, week, month and year, by category and by seller. Test orders are left out unless you tick them.
+- Admin, Users: customers, shop owners and admins. Search, open the details (orders and saved addresses), edit, deactivate. Shop owners sign in at `/sell`. Passwords are never shown.
+- Admin, Mechanics and Admin, Shops: add, edit, move on the map, set “not available”, deactivate or remove. Customers see the change at once.
+- Admin, Delivery boys: name, number, places and whether they are free. Choose one on an order and the customer sees the name and number.
+- Signed in as admin, every shop in the lists and on the map also has a Remove button, public map listings included. Those can be put back from Admin, Shops.
 - Admin, Activity: who changed what. Admin, Import and export: download a backup.
 
 ## Selling (today's website)
 
 **Every part can be ordered.** Buy now and Add to cart are on every part that fits the customer's vehicle.
 
-- **No shop has listed it:** the order comes to you without a price. Admin, Orders: ask a shop for its price, call the customer, press **Set price and confirm**. You can note which shop it comes from; only you see that. The customer gets a message with the price and the total, and can still cancel. These orders are paid in cash. The MRP is shown as “printed MRP”, never as the price.
+- **No shop has listed it:** the order comes to you without a price. Admin, Orders: ask a shop for its price, call the customer, press **Set price and accept**. You can note which shop it comes from; only you see that. The customer gets a message with the price and the total, and can still cancel. These orders are paid in cash. The MRP is shown as “printed MRP”, never as the price.
 - **A shop has it with a price and a stock count:** it is bought at that price, and the shop gets the order. The cheapest shop comes first.
 - **The makers' lists have no number for the vehicle:** the kind of part, for example “Brake pads for your e-tron”, is ordered in the same way. Find the right number for the vehicle before you confirm the price.
 - **Every shop that has it is sold out:** Notify me.
@@ -88,7 +91,7 @@ To sell parts yourself at a fixed price:
 
 Other shops: Admin, **Add shop**, then their owner uses Seller dashboard, **Add parts**. Each shop says whether it delivers, whether parts can be picked up, and how long a delivery takes. “Buy now” takes the shop with the lowest price; the others are on the part's page, each with its own button.
 
-**Orders.** They arrive in Admin, Orders, and in the shop's own Orders page. Confirm, then move each one along. When you mark an order shipped you can add the courier, tracking number and link, and the customer sees them. An order that is picked up has “Ready for pickup” instead. The invoice is there as soon as an order is confirmed, and saves as a PDF from its own page. It is a bill, not a GST tax invoice.
+**Orders.** They arrive in Admin, Orders, and in the shop's own Orders page, with the customer's vehicle, a photo of it and a photo of the old part. Press Accept, Decline or Cancel: each works at once, without a question, puts the stock back and tells the customer. Then move it along: Processing, Ready for dispatch, Out for delivery, Delivered. For a courier you can add the courier, tracking number and link, and the customer sees them. An order that is picked up has “Ready for pickup” instead. The invoice is there as soon as an order is confirmed, and saves as a PDF from its own page. It is a bill, not a GST tax invoice.
 
 **Returns.** With a number in “Returns after delivery”, customers ask for a return on their order page. You accept or refuse it, press “I have the part back”, and pay back or send another one. Money that was paid online goes back through Razorpay. Cash is paid back by you, and you write how. Without a number, customers call the shop.
 
@@ -103,6 +106,8 @@ Other shops: Admin, **Add shop**, then their owner uses Seller dashboard, **Add 
 - An order nobody paid for is closed after 15 minutes and its parts are on sale again. Refunds are sent to Razorpay, and called “paid back” only once Razorpay says so.
 
 ## Sign-in with a code by SMS (today's website)
+
+The language (English, Tamil or Hindi) is chosen in this window, in the menu, at the foot of every page and in the profile, and is kept in the account.
 
 The sign-in window (`src/components/LoginDialog.jsx`, the code form is `Otp.jsx`) asks who you are: customer, seller or admin. Until an SMS service is connected, a customer's code is shown on their own screen, the account opens only on that device, and orders are marked “number not checked”. Sellers use email and password. To send real codes:
 
@@ -131,7 +136,12 @@ That is all: customers can then sign in on every device, and sellers can use the
 | Orders for shops and the admin | `src/components/OrderWork.jsx` |
 | Search | `src/services/search.js` |
 | Distance, GPS, map listings | `src/services/location.js` |
-| Policy, FAQ, contact text | `src/pages/Info.jsx` |
+| Policy and FAQ | `src/pages/Info.jsx` |
+| Phone number, email and customer service page | `src/data/contact.js`, `src/pages/Support.jsx` |
+| Tamil and Hindi | `src/i18n/ta.json` and `hi.json`: the English sentence, then its translation. `src/i18n/index.js` explains the signs. A sentence that is missing there stays English |
+| The two photos of an order, and when a photo is refused | `src/components/OrderPhoto.jsx`, `src/services/photoCheck.js` |
+| The place window at checkout, GPS and the pin | `src/components/LocationDialog.jsx`, `SpotPicker.jsx`, `src/services/location.js` |
+| Database, users, delivery boys and sales in the admin | `src/pages/AdminData.jsx`, the sums in `src/services/sales.js` |
 | Categories, shop types, services | `src/data/categories.js` |
 | Part details: what it does, signs of wear, what to match, which vehicles use it | `src/data/partTypes.js` |
 | Shops and Mechanics lists, and the map page | `src/components/ShopFinder.jsx` |

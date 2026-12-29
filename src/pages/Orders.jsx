@@ -3,13 +3,13 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useStore } from '../context/Store.jsx';
 import { productPath } from '../services/catalogue.js';
-import { withId } from '../services/fitment.js';
+import { vehicleDetail, withId } from '../services/fitment.js';
 import { directionsUrl, distanceText } from '../services/location.js';
 import { dateText } from '../services/text.js';
 import { AddressLines } from '../components/AddressForm.jsx';
 import { cancelReason, REASONS, RETURN_REASONS as WHY_RETURN } from '../data/delivery.js';
 import PhotoUpload from '../components/PhotoUpload.jsx';
-import { Dialog, Empty, Field, Loading, need, Note, ProductPhoto, Stars, useForm, useSeo } from '../components/ui.jsx';
+import { Dialog, Empty, Field, Loading, need, Note, ProductPhoto, Stars, Stored, useForm, useSeo } from '../components/ui.jsx';
 import { Do, forVehicle, Invoice, owed, rupee, Show, Status, Tabs, TestNote, useLoad, when } from '../live/parts.jsx';
 import { NeedAccount } from './Account.jsx';
 import { dayText, paidText } from './Checkout.jsx';
@@ -17,17 +17,17 @@ import NotFound from './NotFound.jsx';
 const MapView = lazy(() => import('../components/MapView.jsx'));
 
 const HOW = { upi: 'UPI', card: 'card', netbanking: 'net banking', wallet: 'wallet', emi: 'EMI', paylater: 'pay later' };
-const AFTER = ['delivered', 'return_requested', 'returned', 'refunded'], GONE = ['cancelled', 'payment_pending'];
+const AFTER = ['delivered', 'return_requested', 'returned', 'refunded'], STOPPED = ['cancelled', 'declined'], GONE = [...STOPPED, 'payment_pending'];
 const Photo = ({ i, size = 72 }) => { const { productById } = useStore(), p = productById.get(i.offerId) || productById.get(i.productId); return p ? <Link className="photo" style={{ width: size, height: size, flex: 'none', borderRadius: 10, background: 'var(--stage)' }} to={productPath(p)} tabIndex={-1} aria-hidden="true"><ProductPhoto product={p} /></Link> : null; };
 const canReturn = (p) => (p.returnUntil ? p.items.filter((i) => i.returnable !== false && i.qty > i.returned) : []);
-const help = (live, id) => (live ? `/account/support?order=${id}` : '/contact');
+const help = (live, id) => (live ? `/account/support?order=${id}` : `/support?order=${id}`);
 function useAgain() {
   const { productById, addToCart } = useStore(), nav = useNavigate(), of = (i) => productById.get(i.offerId) || productById.get(i.productId);
   return { can: (o) => o.parts.some((p) => p.items.some((i) => of(i) && (i.vehicle || of(i).universal))), go: async (o) => { for (const i of o.parts.flatMap((p) => p.items)) if (of(i)) await addToCart(of(i), i.qty, withId(i.vehicle)); nav('/cart'); } };
 }
 
 // ---- The list ----
-const SHOWS = [['', 'All orders'], ['pending', 'Pending'], ['confirmed', 'Confirmed'], ['processing', 'Processing'], ['shipped', 'Shipped'], ['out_for_delivery', 'Out for delivery'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled'], ['returned', 'Returned'], ['refunded', 'Refunded']];
+const SHOWS = [['', 'All orders'], ['pending', 'Pending'], ['confirmed', 'Confirmed'], ['processing', 'Processing'], ['shipped', 'Shipped'], ['out_for_delivery', 'Out for delivery'], ['delivered', 'Delivered'], ['cancelled', 'Cancelled'], ['declined', 'Declined'], ['returned', 'Returned'], ['refunded', 'Refunded']];
 export function Orders() {
   const { account } = useStore(), [q, setQ] = useSearchParams(), show = q.get('show') || '', [size, setSize] = useState(20), l = useLoad(account ? `/orders?size=${size}${show ? `&show=${show}` : ''}` : null, 'order');
   useSeo('My orders', '', { index: false });
@@ -35,7 +35,7 @@ export function Orders() {
     <Show of={l}>{({ items, total }) => (items.length ? <>{items.map((o) => <OrderCard key={o.id} o={o} reload={l.reload} />)}{total > items.length && size < 100 && <button className="btn line" style={{ justifySelf: 'start' }} onClick={() => setSize(Math.min(100, size + 20))}>Show more</button>}</> : show ? <p className="soft">No orders here.</p> : <Empty title="No orders yet" action="Look for parts" to="/parts">Orders you place are listed here.</Empty>)}</Show></div></NeedAccount>;
 }
 function OrderCard({ o, reload }) {
-  const { live } = useStore(), again = useAgain(), [review, setReview] = useState(null), back = o.parts.flatMap(canReturn), first = o.parts.find((p) => p.expected && !AFTER.includes(p.status) && p.status !== 'cancelled');
+  const { live } = useStore(), again = useAgain(), [review, setReview] = useState(null), back = o.parts.flatMap(canReturn), first = o.parts.find((p) => p.expected && !AFTER.includes(p.status) && !STOPPED.includes(p.status));
   return <section className="sheet stack-s"><div className="between"><span><Link className="link code" to={`/account/orders/${o.id}`}>{o.id}</Link> <span className="small soft">{dateText(o.at)}</span></span><span className="row"><Status is={o.status}>{o.label}</Status><b className="num">{owed(o.total, o.open)}</b></span></div>
     <div className="rows">{o.parts.flatMap((p) => p.items.map((i) => <div key={i.id} className="row" style={{ paddingBlock: 12, flexWrap: 'nowrap', alignItems: 'start', gap: 14 }}><Photo i={i} /><div style={{ minWidth: 0 }}><b>{i.name}</b> <span className="small soft">× {i.qty}</span><p className="small soft">{i.brand} <span className="code">{i.partNo}</span>, for {i.vehicle ? forVehicle(i.vehicle) : 'any vehicle'}<br />Sold by {p.shop.name}{o.parts.length > 1 && `. ${p.label}`}</p>{AFTER.includes(p.status) && !i.reviewed && <button className="link small" onClick={() => setReview(i)}>Rate and review</button>}</div></div>))}</div>
     <p className="small soft">{o.payment === 'cod' ? 'Cash on delivery' : 'Online payment'}: {paidText(o).toLowerCase()}.{first && ` Expected by ${dayText(first.expected)}.`}</p>
@@ -68,10 +68,11 @@ export const OrderDetails = page('Order', 'order delivery', function Order({ o, 
 function Part({ p, o, reload }) {
   const { server } = useStore(), [review, setReview] = useState(null);
   return <section className="sheet stack"><div className="between"><h2 className="h3">{p.shop.slug ? <Link className="link" to={`/shops/${p.shop.slug}`}>{p.shop.name}</Link> : p.shop.name}</h2><Status is={p.status}>{p.label}</Status></div>
-    <div className="rows">{p.items.map((i) => <div key={i.id} style={{ paddingBlock: 12 }} className="stack-s"><div className="row" style={{ flexWrap: 'nowrap', alignItems: 'start', gap: 14 }}><Photo i={i} /><span style={{ flex: 1, minWidth: 0 }}><b>{i.name}</b><br /><span className="small soft">{i.brand} <span className="code">{i.partNo}</span>, quantity {i.qty}<br />For {i.vehicle ? forVehicle(i.vehicle) : 'any vehicle'}</span></span><span className="num">{i.total ? rupee(i.total) : 'By phone'}</span></div>
+    <div className="rows">{p.items.map((i) => <div key={i.id} style={{ paddingBlock: 12 }} className="stack-s"><div className="row" style={{ flexWrap: 'nowrap', alignItems: 'start', gap: 14 }}><Photo i={i} /><span style={{ flex: 1, minWidth: 0 }}><b>{i.name}</b><br /><span className="small soft">{i.brand} <span className="code">{i.partNo}</span>, quantity {i.qty}<br />For {i.vehicle ? [forVehicle(i.vehicle), vehicleDetail(i.vehicle)].filter(Boolean).join(', ') : 'any vehicle'}</span></span><span className="num">{i.total ? rupee(i.total) : 'By phone'}</span></div>
+      {i.photos && <div className="row-s">{[[i.photos.vehicle, 'Your vehicle'], [i.photos.part, 'Your old part']].map(([id, alt]) => <span key={id} className="photo shot"><Stored id={id} alt={alt} /></span>)}<span className="small soft">Your photos</span></div>}
       {AFTER.includes(p.status) && <div className="row-s" style={{ gap: 16 }}>{!i.reviewed && <button className="link small" onClick={() => setReview(i)}>Rate and review</button>}{canReturn(p).includes(i) && <Link className="link small" to={`/orders/${o.id}/return?item=${i.id}`}>Return this part</Link>}</div>}
       {o.returns.filter((r) => r.itemId === i.id).map((r) => <p key={r.id} className="small soft">{r.want === 'replacement' ? 'Replacement' : 'Return'} {r.ref}, quantity {r.qty}: <Status is={r.status} />{r.note && ` ${r.note}`} <Link className="link" to={`/orders/${o.id}/refund`}>Follow it</Link>{['requested', 'approved'].includes(r.status) && <> <Do className="link" run={() => server('POST', `/returns/${r.id}/cancel`).then(reload)}>Keep it after all</Do></>}</p>)}</div>)}</div>
-    <Code p={p} />{p.status === 'cancelled' && <Note kind="bad">Cancelled{p.cancelReason && `: ${p.cancelReason}`}</Note>}
+    <Code p={p} />{STOPPED.includes(p.status) && <Note kind="bad">{p.label}{p.cancelReason && `: ${p.cancelReason}`}</Note>}
     <p className="small soft">{p.method === 'pickup' ? <>Pick up at {p.shop.address}, {p.shop.city}.{p.shop.point && <> <a className="link" href={directionsUrl(p.shop.point)} target="_blank" rel="noopener noreferrer">Directions</a></>}</> : AFTER.includes(p.status) ? `Delivered${p.deliveredAt ? ` ${when(p.deliveredAt)}` : ''}` : p.expected ? <>Expected by <b>{dayText(p.expected)}</b></> : !GONE.includes(p.status) && (o.open && p.items.some((i) => !i.total) ? 'We call you with the price and the delivery date. Until it is sent you can cancel.' : 'The delivery date comes from the shop.')}{p.returnUntil && `. You can return it until ${dateText(p.returnUntil)}.`}</p>
     <div className="row">{p.shop.phone && <a className="btn line sm" href={`tel:${p.shop.phone.replace(/\s/g, '')}`}>Call {p.shop.id === 'sparefixer' ? 'Sparefixer' : 'the shop'}</a>}<Invoice p={p} /></div>
     {review && <ReviewForm about={{ itemId: review.id }} title={`Review ${review.name}`} onClose={() => setReview(null)} onDone={reload} />}</section>;
@@ -84,17 +85,18 @@ export function ReviewForm({ about, title, onClose, onDone }) {
 
 // ---- Tracking. Only what really happened: no step is shown as done, and no position is drawn, without a record of it. ----
 const WAY = { delivery: ['placed', 'accepted', 'processing', 'packed', 'shipped', 'out_for_delivery', 'delivered'], pickup: ['placed', 'accepted', 'processing', 'packed', 'ready_for_pickup', 'delivered'] };
-const STEP = { placed: 'Order placed', accepted: 'Order confirmed', processing: 'Processing', packed: 'Packed', shipped: 'Shipped', out_for_delivery: 'Out for delivery', delivered: 'Delivered', ready_for_pickup: 'Ready at the shop' };
+const STEP = { placed: 'Order placed', accepted: 'Order confirmed', processing: 'Processing', packed: 'Ready for dispatch', shipped: 'Shipped', out_for_delivery: 'Out for delivery', delivered: 'Delivered', ready_for_pickup: 'Ready at the shop' };
 export const Track = page('Track order', 'order delivery', function TrackOrder({ o }) {
   const { live, online } = useStore();
   if (o.status === 'payment_pending') return <Navigate to={`/checkout/payment?order=${o.id}`} replace />;
   return <><Head title="Track order" o={o} />{o.test && <TestNote />}{o.parts.map((p) => <TrackPart key={p.id} o={o} p={p} />)}<div className="row"><Link className="btn line" to={`/account/orders/${o.id}`}>View order</Link>{o.parts.some((p) => p.canCancel) && <Link className="link" to={`/orders/${o.id}/cancel`}>Cancel order</Link>}<Link className="link" to={help(live, o.id)}>Contact support</Link></div>{online && !live && <p className="small faint">This page updates by itself.</p>}{o.demo && !live && !online && <p className="small faint">To move this demo order along, open <Link className="link" to="/admin/orders">Orders in the admin demo</Link>.</p>}</>;
 });
 function TrackPart({ o, p }) {
-  const way = WAY[p.method], done = AFTER.includes(p.status) ? way.length - 1 : way.indexOf(p.status), at = (s) => o.log.find((e) => e.status === s && (!e.shop || e.shop === p.shop.name))?.at;
+  const { live } = useStore();
+  const was = (s) => o.log.some((e) => e.status === s && (!e.shop || e.shop === p.shop.name)), way = WAY[p.method].filter((s) => s !== 'shipped' || live || was(s)), done = AFTER.includes(p.status) ? way.length - 1 : way.indexOf(p.status), at = (s) => o.log.find((e) => e.status === s && (!e.shop || e.shop === p.shop.name))?.at;
   return <section className="sheet stack"><div className="between"><div><h2 className="h3">{p.items.map((i) => i.name + (i.qty > 1 ? ` × ${i.qty}` : '')).join(', ')}</h2><p className="small soft">From {p.shop.name}{p.shop.city && `, ${p.shop.city}`}</p></div><Status is={p.status}>{p.label}</Status></div>
-    <div className="track"><div className="stack">{p.status === 'cancelled' ? <Note kind="bad">Cancelled{p.cancelReason && `: ${p.cancelReason}`}</Note> : <ol className="steps walk">{way.map((s, i) => <li key={s} className={`${i <= done ? 'done' : ''} ${i === done && i < way.length - 1 ? 'now' : ''}`} style={{ '--i': i }}><span>{STEP[s]}{at(s) ? <><br /><span className="small faint">{when(at(s))}</span></> : i === done + 1 && <><br /><span className="small faint">Next</span></>}</span></li>)}</ol>}</div>
-      <div className="stack">{!AFTER.includes(p.status) && p.status !== 'cancelled' && <p>{p.method === 'pickup' ? 'You pick this up at the shop.' : p.expected ? <>Expected by <b>{dayText(p.expected)}</b></> : 'The shop has not given a delivery date yet.'}</p>}<Code p={p} />
+    <div className="track"><div className="stack">{STOPPED.includes(p.status) ? <Note kind="bad">{p.label}{p.cancelReason && `: ${p.cancelReason}`}</Note> : <ol className="steps walk">{way.map((s, i) => <li key={s} className={`${i <= done ? 'done' : ''} ${i === done && i < way.length - 1 ? 'now' : ''}`} style={{ '--i': i }}><span>{s === 'packed' && p.method === 'pickup' ? 'Packed' : STEP[s]}{at(s) ? <><br /><span className="small faint">{when(at(s))}</span></> : i === done + 1 && <><br /><span className="small faint">Next</span></>}</span></li>)}</ol>}</div>
+      <div className="stack">{!AFTER.includes(p.status) && !STOPPED.includes(p.status) && <p>{p.method === 'pickup' ? 'You pick this up at the shop.' : p.expected ? <>Expected by <b>{dayText(p.expected)}</b></> : 'The shop has not given a delivery date yet.'}</p>}<Code p={p} />
         {p.courier && <p>Sent with <b>{p.courier}</b>{p.trackingNo && <>, tracking number <span className="code">{p.trackingNo}</span></>}{p.trackingUrl && <>. <a className="link" href={p.trackingUrl} target="_blank" rel="noopener noreferrer">Open the courier’s page</a></>}</p>}
         {p.delivery?.partner && <p>Delivery partner: <b>{p.delivery.partner.name}</b>{p.delivery.partner.phone && <> <a className="btn line sm" href={`tel:${p.delivery.partner.phone}`}>Call</a></>}</p>}
         {p.shop.point && <TrackMap o={o} p={p} />}</div></div></section>;
@@ -112,7 +114,7 @@ function TrackMap({ o, p }) {
 const Reasons = ({ title = 'Why?', list, at, set }) => <fieldset className="stack-s"><legend className="legend" style={{ marginBottom: 8 }}>{title}</legend>{list.map((r) => <label key={r} className="pick"><input type="radio" name="reason" checked={at === r} onChange={() => set(r)} /><span>{r}</span></label>)}</fieldset>;
 export const Cancel = page('Cancel order', 'order', function CancelOrder({ o }) {
   const { server, toast, loadMe } = useStore(), nav = useNavigate(), open = o.parts.filter((p) => p.canCancel), [off, setOff] = useState([]), [why, setWhy] = useState(''), [more, setMore] = useState(''), [busy, setBusy] = useState(false), [problem, setProblem] = useState('');
-  if (!open.length) return <><Head title="Cancel order" o={o} /><Empty title={o.status === 'cancelled' ? 'This order is cancelled' : 'This order can no longer be cancelled'} action="View order" to={`/account/orders/${o.id}`}>{o.status === 'cancelled' ? 'Nothing more is needed from you.' : 'It has already been sent. You can return a part after it is delivered.'}</Empty></>;
+  if (!open.length) return <><Head title="Cancel order" o={o} /><Empty title={STOPPED.includes(o.status) ? `This order is ${o.status}` : 'This order can no longer be cancelled'} action="View order" to={`/account/orders/${o.id}`}>{STOPPED.includes(o.status) ? 'Nothing more is needed from you.' : 'It has already been sent. You can return a part after it is delivered.'}</Empty></>;
   const chosen = open.filter((p) => !off.includes(p.ref)), several = open.length > 1 && o.status !== 'payment_pending';
   // The text goes along only with “Other reason”, also when something was typed before another reason was chosen.
   const other = why === REASONS.at(-1), send = async (e) => { e.preventDefault(); const { error } = cancelReason(why, more); if (error) return setProblem(error); setBusy(true); setProblem(''); try { await server('POST', `/orders/${o.id}/cancel`, { reason: why, ...(other && { text: more.trim() }), ...(several && { parts: chosen.map((p) => p.ref) }) }); loadMe().catch(() => {}); toast('Order cancelled'); nav(`/account/orders/${o.id}`, { replace: true }); } catch (err) { setProblem(err.message); setBusy(false); } };

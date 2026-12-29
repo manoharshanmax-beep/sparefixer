@@ -57,11 +57,11 @@ export function Line({ line, children }) {
 }
 const SKIP = 'sparefixer:skip'; // the lines someone unticked, for this tab
 export function Cart() {
-  const s = useStore(), { data, lineOf, setQty, dropLine, saveForLater, backToCart, settings, catalogue, ready, live, online, site, account, server, toggle, toast, pickVehicle, vehicle, addToCart } = s, checkout = useCheckout(), buy = useBuy();
+  const s = useStore(), { data, lineOf, setQty, dropLine, saveForLater, backToCart, settings, catalogue, ready, live, online, site, account, server, toggle, toast, addToCart } = s, checkout = useCheckout(), buy = useBuy();
   const [skip, setSkipState] = useState(() => { try { return JSON.parse(sessionStorage.getItem(SKIP)) || []; } catch { return []; } }), [typed, setTyped] = useState(''), [coupon, setCoupon] = useState(''), [quote, setQuote] = useState(null), [going, setGoing] = useState(false), asked = useRef(0);
   const setSkip = (l) => { setSkipState(l); sessionStorage.setItem(SKIP, JSON.stringify(l)); };
   useSeo('Cart', '', { index: false });
-  const lines = data.cart.map(lineOf), later = data.later.map(lineOf), garage = data.vehicles.map((v) => v.id), why = new Map(lines.map((l) => [l.key, lineProblem(l, garage)])), good = lines.filter((l) => !why.get(l.key)), chosen = good.filter((l) => !skip.includes(l.key)), stuck = lines.length - good.length;
+  const lines = data.cart.map(lineOf), later = data.later.map(lineOf), why = new Map(lines.map((l) => [l.key, lineProblem(l)])), good = lines.filter((l) => !why.get(l.key)), chosen = good.filter((l) => !skip.includes(l.key)), stuck = lines.length - good.length;
   const items = chosen.map((l) => ({ offerId: l.id, qty: l.qty, vehicle: plain(l.vehicle) })), counted = live && !!account, mark = counted && ready ? JSON.stringify([items, coupon]) : '';
   // Signed in, the server counts: delivery, GST and the coupon. It is asked again after every change.
   useEffect(() => {
@@ -73,10 +73,9 @@ export function Cart() {
   const wish = (l) => { if (!data.wishlist.includes(l.id)) toggle('wishlist', l.id); dropLine(l.key); toast('Moved to wishlist', { label: 'Wishlist', to: '/wishlist' }); };
   const sum = chosen.reduce((n, l) => n + (l.total || 0), 0), total = quote ? rupee(quote.total) : totalText(sum + (+settings.deliveryFee || 0), chosen.filter((l) => !l.total).length);
   // What can be done about a part that cannot be ordered. Nothing is taken out or swapped by itself.
-  const fix = (l) => { const gone = l.vehicle && !garage.includes(l.vehicle.id), p = l.product, type = p && partTypeByName(p.sub), other = p && !gone && l.price.state !== 'unlisted' && insteadOf(s, p, l.vehicle)[0]; return <Note kind="warn"><b>{why.get(l.key)}.</b> It stays in your cart but cannot be ordered.<span className="row-s" style={{ gap: 14, marginTop: 6, flexWrap: 'wrap' }}>
-    {gone && <button className="link small" onClick={() => { const was = vehicle; pickVehicle(l.vehicle); if (was) pickVehicle(was); }}>Add the {l.vehicle.model} back</button>}
+  const fix = (l) => { const p = l.product, type = p && partTypeByName(p.sub), other = p && l.price.state !== 'unlisted' && insteadOf(s, p, l.vehicle)[0]; return <Note kind="warn"><b>{why.get(l.key)}.</b> It stays in your cart but cannot be ordered.<span className="row-s" style={{ gap: 14, marginTop: 6, flexWrap: 'wrap' }}>
     {other && <button className="link small" onClick={() => { if (addToCart(other, l.qty, l.vehicle)) dropLine(l.key); }}>{samePart(other, p) ? `Buy it from ${other.shop.name}` : `Take the ${other.brand} one`} for {inr(other.price)}</button>}
-    {p && !gone && l.price.state !== 'unlisted' && !(p.price > 0 && p.stock > 0) && <button className="link small" onClick={() => buy('back', p, l.qty, l.vehicle)}>Notify me</button>}
+    {p && l.price.state !== 'unlisted' && !(p.price > 0 && p.stock > 0) && <button className="link small" onClick={() => buy('back', p, l.qty, l.vehicle)}>Notify me</button>}
     {p && type && <Link className="link small" to={`/part/${type.id}`}>Replace it</Link>}<button className="link small" onClick={() => dropLine(l.key)}>Remove</button></span></Note>; };
   return (
     <div className="wrap page stack-l"><h1>Cart</h1>

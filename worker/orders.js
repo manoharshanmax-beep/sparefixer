@@ -1,7 +1,7 @@
 // Orders on the site's own server: the shared desk (src/services/desk.js) working on this database, plus what only a server can do.
 import { subOf } from '../src/data/categories.js';
-import { cancelParts, desk, moveParts, moveReturn, no, tellPlaced } from '../src/services/desk.js';
-import { linesOf, orderJson, orderShops, returnState, stateOf, sumOf, UNPAID } from '../src/services/orders.js';
+import { assignRider, cancelParts, desk, moveParts, moveReturn, no, tellPlaced } from '../src/services/desk.js';
+import { isGone, linesOf, orderJson, orderShops, returnState, stateOf, sumOf, UNPAID } from '../src/services/orders.js';
 import { hold, look, payBack, payMethods, payMode, signed, startPay } from './pay.js';
 import { cleanAddress } from './rules.js';
 import { PART_TYPES } from '../src/data/partTypes.js';
@@ -15,10 +15,11 @@ export function deskFor(site, me) {
   const edits = new Map(site.parts && site.list('overrides').map((e) => [e.id, e]));
   const productById = new Map((site.parts || []).map((p) => { const e = edits.get('part:' + p.id); return [p.id, e ? { ...p, ...e.fields, hidden: e.hidden } : p]; }).concat(site.list('products').filter((p) => shopById.has(p.shopId)).map((p) => [p.id, { ...p, sub: p.sub || subOf(p), shop: shopById.get(p.shopId) }]))), mine = me && site.read('mine', me.id)?.data;
   return {
-    account: me && { ...me, guess: !!site.one('SELECT account FROM unproven WHERE account = ?', me.id) }, data: { addresses: mine?.addresses || [], vehicles: me ? mine?.vehicles || [] : undefined }, settings, shopById, productById, reviews: site.list('reviews'), test: !settings.open, bills: true, online: !!payMode(site.env, settings.open), checkAddress: cleanAddress, newId: site.newId,
+    account: me && { ...me, guess: !!site.one('SELECT account FROM unproven WHERE account = ?', me.id) }, data: { addresses: mine?.addresses || [] }, settings, shopById, productById, reviews: site.list('reviews'), test: !settings.open, bills: true, online: !!payMode(site.env, settings.open), checkAddress: cleanAddress, newId: site.newId,
     orders: () => site.ordersOf(me.id), checkout: (id) => site.read('checkouts', id), keep: (c) => { site.sql.exec("DELETE FROM records WHERE store = 'checkouts' AND json_extract(body, '$.at') < ?", Date.now() - 3 * 864e5); site.write('checkouts', c); return c; },
     put: (store, item) => { site.write(store, item); return item; }, notify: (to, text, link) => (to === 'admin' ? site.tellAdmins(text, link) : site.tell(to, text, link)),
     stock(lines, sign) { for (const l of lines) { const p = site.read('products', l.productId); if (p?.stock != null) site.restock(p, { ...p, stock: p.stock + sign * l.qty }); } },
+    photo: (id) => !!site.one('SELECT photo FROM order_photos WHERE photo = ? AND account = ?', id || '', me.id), keepPhotos(ids, order) { for (const id of ids) site.sql.exec('UPDATE order_photos SET order_id = ? WHERE photo = ?', order, id); }, once: (work) => site.once(work),
     bought(id, gone) { const m = site.read('mine', id); if (m?.data?.cart) site.write('mine', { ...m, data: { ...m.data, cart: m.data.cart.filter((x) => !gone(x)), at: Math.max(Date.now(), (m.data.at || 0) + 1) } }); },
   };
 }
@@ -37,6 +38,7 @@ export async function orders(site, me, method, path, body, ip) {
   }
   if (me && what === 'orders' && id) {
     if (step === 'move') return move(site, me, id, body);
+    if (step === 'assign') return assign(site, me, id, body);
     if (step === 'return') return backTo(site, me, id, body);
     if (step === 'repaid') return repaid(site, me, id, body);
     const o = ORDER(site, me, id);
@@ -48,12 +50,12 @@ export async function orders(site, me, method, path, body, ip) {
     }
     if (step === 'payment' && o.payment === 'online') {
       const at = o.status === UNPAID ? await look(site, id).catch(() => 'pending') : '', now = site.read('orders', id);
-      return { id, status: now.status === 'Cancelled' ? 'cancelled' : now.status !== UNPAID ? 'paid' : at, reason: now.payments?.[0]?.error || '', total: now.total, until: now.payBy };
+      return { id, status: isGone(now.status) ? 'cancelled' : now.status !== UNPAID ? 'paid' : at, reason: now.payments?.[0]?.error || '', total: now.total, until: now.payBy };
     }
     if (step === 'cash') { // “Pay in cash instead”
       if (o.status === UNPAID && o.rzp) await look(site, id);
       const now = site.read('orders', id);
-      if (now.status === 'Cancelled') no('The time to pay for this order is over. Place it again from your cart.', 409, 'not_pending');
+      if (isGone(now.status)) no('The time to pay for this order is over. Place it again from your cart.', 409, 'not_pending');
       if (now.status === UNPAID) { const placed = { ...now, payment: 'cod', status: 'Placed', payBy: null, payments: [], log: [...now.log, { status: 'Placed', at: Date.now() }] }; site.write('orders', placed); tellPlaced(here(), placed); }
       return orderJson(site.read('orders', id), here());
     }
@@ -67,9 +69,17 @@ async function move(site, me, id, { status, shop, reason, ...how }) {
   const o = site.read('orders', id) || no('We could not find that order', 404), shops = shop ? [String(shop)] : orderShops(o);
   if (shops.some((x) => !orderShops(o).includes(x)) || (me.role !== 'admin' && shops.some((x) => linesOf(o, x).some((l) => l.sellerId !== me.id)))) no('This order belongs to another shop', 403);
   const s = deskFor(site, me), who = me.role === 'admin' ? 'Sparefixer' : site.read('shops', shops[0])?.name || 'The shop';
-  if (status === 'Cancelled') { await cancelParts(s, o, shops, String(reason || '').trim().slice(0, 300) || `${who} cannot supply it`, me.id).done; await payBack(site, id); } else await moveParts(s, o, shops, status, how).done;
+  if (isGone(status)) { site.once(() => cancelParts(s, o, shops, String(reason || '').trim().slice(0, 300), me.id, { as: status, who })); await payBack(site, id); } else site.once(() => moveParts(s, o, shops, status, how));
   site.note(me.name, `marked order ${id} ${status.toLowerCase()}`);
   return { order: forShop(site.read('orders', id), me) };
+}
+// The admin gives a delivery to a delivery boy, or takes it back.
+function assign(site, me, id, { shop, rider }) {
+  if (me.role !== 'admin') no('Only the admin can do this', 403);
+  const o = site.read('orders', id) || no('We could not find that order', 404), shops = shop ? [String(shop)] : orderShops(o), r = rider ? site.read('riders', String(rider)) || no('That delivery boy is no longer on the list', 404) : null;
+  if (shops.some((x) => !orderShops(o).includes(x))) no('We could not find that order', 404);
+  assignRider(deskFor(site, me), o, shops, r); site.note(me.name, r ? `gave order ${id} to ${r.name}` : `took the delivery boy off order ${id}`);
+  return { order: site.read('orders', id) };
 }
 // The answer to a return, by the shop that sold the part or the admin.
 async function backTo(site, me, id, body) {
@@ -92,7 +102,7 @@ function repaid(site, me, id, { refund, reference }) {
 // What a shop sees of an order: its own parts. The admin sees everything.
 export function forShop(o, me) {
   if (me.role === 'admin') return o;
-  const { rzp, checkout, refunds, payments, supplier, ...rest } = o, lines = o.lines.filter((l) => l.sellerId === me.id), shops = [...new Set(lines.map((l) => l.shopId))];
+  const { rzp, checkout, refunds, payments, supplier, riders, ...rest } = o, lines = o.lines.filter((l) => l.sellerId === me.id), shops = [...new Set(lines.map((l) => l.shopId))];
   return { ...rest, paid: !!o.paid, returns: (o.returns || []).filter((r) => shops.includes(r.shopId)).map((r) => ({ ...r, status: returnState(o, r) })), refunds: (refunds || []).filter((r) => o.returns?.some((x) => x.refund === r.id && shops.includes(x.shopId))).map(({ id, amount, status, why, at }) => ({ id, amount, status, why, at })), lines, states: Object.fromEntries(shops.map((x) => [x, stateOf(o, x)])), log: o.log.filter((e) => !e.shop || shops.includes(e.shop)) };
 }
 
