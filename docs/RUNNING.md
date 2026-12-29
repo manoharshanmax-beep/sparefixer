@@ -35,6 +35,30 @@ Once Razorpay is switched on, the server compares the payments of the last 3 day
 
 Razorpay's own messages count once each, and not at all when they are older than a day. Missed one? The server asks Razorpay itself when the customer comes back, after 15 minutes, and in this nightly check.
 
+## The automatic checks
+
+They run on GitHub for free, on every pull request, on every push and once a week. See the **Actions** tab.
+
+| Check | What it does | When it fails |
+|---|---|---|
+| Code scan | CodeQL reads the code for security holes. `tools/findings.mjs` lists them | Fix it, or write in that file why it is safe |
+| Parts list | Lists every package in `parts-list.json` and compares them with the known holes | `npm audit fix`, then `npm test` |
+| Tests and speed | `npm test`, the build, and `npm run speed` | See “Speed” |
+| Attack test | ZAP attacks a throwaway copy with a test account and an empty database. It cannot be pointed at the real site | Fix it, or write in `tools/attack.mjs` why it is safe |
+
+## The robot customer
+
+Every 15 minutes a robot opens sparefixer.com on a phone, searches a part, picks a vehicle and presses Buy now, up to the sign-in. It never makes an order. When it fails twice in a row it opens an **issue** on GitHub, and GitHub emails you. It closes the issue when the site works again. Try it yourself with `npm run robot`.
+
+- Emails: in GitHub press Watch on this project and choose All activity. The address is the one of your GitHub account.
+- GitHub can start it some minutes late, and stops it after 60 days without any change to the project. Then open Actions, Robot customer, Enable.
+
+## Speed
+
+`npm run build`, then `npm run speed`. It opens six pages on a cheap phone with ordinary 4G and measures Google's three numbers. The limits: main picture within 2.5 s (LCP), an answer to a press within 200 ms (INP), and nothing jumps (CLS under 0.1).
+
+The build itself stops when the first download grows over 160 KB of code or 22 KB of styles. Cloudflare then keeps the version that is online.
+
 ## Changing the database
 
 The live database is changed by the code itself: the tables are at the top of `worker/index.js`, and Cloudflare runs them when a new version starts. So a change goes in steps, each published on its own:
