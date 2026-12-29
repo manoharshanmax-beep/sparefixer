@@ -5,6 +5,7 @@ import { checkPassword, clean, cleanAccount, cleanAge, cleanMine, isId, mobile, 
 import { bill, deskFor, forShop, orders } from './orders.js';
 import { look, payMode, signed, sweep } from './pay.js';
 import { copy, putBack, putPhoto } from './backup.js';
+import { problem } from './log.js';
 import { canBuy } from '../src/services/fitment.js';
 import { UNPAID } from '../src/services/orders.js';
 import { SETUP } from './setup.js';
@@ -105,7 +106,7 @@ export class SiteData extends DurableObject {
   async fetch(request) {
     try { return await this.route(request); } catch (e) {
       if (e instanceof Refused || e.status) return reply({ error: e.message, code: e.code, ...e.more }, e.status);
-      console.error(e); return reply({ error: 'Something went wrong on the server. Nothing was changed.' }, 500);
+      problem(e); return reply({ error: 'Something went wrong on the server. Nothing was changed.' }, 500);
     }
   }
   async route(request) {
@@ -227,7 +228,7 @@ export class SiteData extends DurableObject {
     if (bySms) {
       const r = await fetch(this.env.SMS_URL || 'https://api.startmessaging.com/otp/send', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': this.env.SMS_KEY }, body: JSON.stringify({ phoneNumber: '+91' + phone, variables: { otp: code, appName: 'Sparefixer' } }), signal: AbortSignal.timeout(15000) }).catch((e) => ({ ok: false, status: e.name }));
       if (!r.ok) {
-        console.error('SMS service answered', r.status);
+        problem('SMS service answered', r.status);
         if (old) this.sql.exec('INSERT OR REPLACE INTO codes VALUES (?, ?, ?, ?)', id, old.code, old.n, old.until); else this.sql.exec('DELETE FROM codes WHERE id = ?', id);
         throw new Refused('The SMS could not be sent. Try again in a minute.', 502);
       }

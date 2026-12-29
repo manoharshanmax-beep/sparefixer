@@ -1,5 +1,6 @@
 // Razorpay. The keys are Cloudflare secrets: RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and, for its messages, RAZORPAY_WEBHOOK_SECRET.
 // An order is paid only when Razorpay itself says so. What the browser reports is a reason to ask, never a proof.
+import { problem } from './log.js';
 import { isGone, UNPAID } from '../src/services/orders.js';
 import { cancelParts, no, tellPlaced } from '../src/services/desk.js';
 
@@ -14,7 +15,7 @@ export function payMode(env, open) {
 async function razorpay(env, method, path, body, headers, secret = env.RAZORPAY_KEY_SECRET) {
   const r = await fetch(`${env.RAZORPAY_URL || 'https://api.razorpay.com'}/v1/${path}`, { method, headers: { authorization: 'Basic ' + btoa(`${env.RAZORPAY_KEY_ID}:${secret}`), 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15000) }).catch(() => no('The payment service is not answering. Try again in a minute.', 503, 'payment_down'));
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) { console.error(`Razorpay ${method} ${path.split('?')[0]}: ${r.status} ${data.error?.description || ''}`); no('The payment service refused the request. Try again, or choose cash on delivery.', r.status >= 500 ? 503 : 502, 'payment_refused'); }
+  if (!r.ok) { problem(`Razorpay ${method} ${path.split('?')[0]}: ${r.status} ${data.error?.description || ''}`); no('The payment service refused the request. Try again, or choose cash on delivery.', r.status >= 500 ? 503 : 502, 'payment_refused'); }
   return data;
 }
 const bytes = (s) => new TextEncoder().encode(s);
@@ -100,6 +101,6 @@ export async function sweep(site) {
       if (o.rzp && ['paid', 'pending'].includes(await look(site, o.id))) { site.wake(12e4); continue; } // the bank is still working on it
       const now = read(site, o.id);
       if (now.status === UNPAID) site.once(() => cancelParts(site.desk(null), now, [...new Set(now.lines.map((l) => l.shopId))], 'Not paid in time', 'time'));
-    } catch (e) { console.error('Order', o.id, e.message); site.wake(3e5); }
+    } catch (e) { problem('Order', o.id, e.message); site.wake(3e5); }
   }
 }

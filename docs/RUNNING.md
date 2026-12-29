@@ -25,6 +25,6 @@ You need: this project from GitHub, your newest backup file, and your Cloudflare
 
 ## The drill
 
-`npm test` does steps 4 to 6 every time: it fills a site, takes the backup, starts an empty site, puts everything back and compares each shop, part, order and photo. Do it once a year by hand too: run `npx wrangler dev`, open the address it shows, and follow steps 4 to 7 with your real backup file. That copy has its own empty database, so nothing can happen to the live site.
+`npm test` does steps 4 to 6 every time: it fills a site, takes the backup, starts an empty site, puts everything back and compares each shop, part, order and photo. Do it once a year by hand too: run `npx wrangler dev --var SETUP_CODE:ANY-CODE-OF-16-SIGNS`, open the address it shows, and follow steps 4 to 7 with your real backup file. That copy has its own empty database, so nothing can happen to the live site.
 
 Cloudflare also keeps the database of the last 30 days for itself. Going back to a moment in it needs a small piece of code that is not in this project, because it would erase every order made since then.

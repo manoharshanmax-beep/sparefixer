@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { registerHooks } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 registerHooks({ resolve: (name, at, next) => (name === 'cloudflare:workers' ? { url: 'data:text/javascript,export class DurableObject{constructor(s,e){this.ctx=s;this.env=e}}', shortCircuit: true } : next(name, at)) });
 crypto.subtle.timingSafeEqual = (a, b) => timingSafeEqual(a, b);
@@ -326,5 +326,16 @@ async function world(env) {
   // an old copy never undoes what happened since, and a damaged one changes nothing at all
   await b('PUT', 'records/shops/shop-1', { ...fresh.site.read('shops', 'shop-1'), phone: '9876577777' }); await back(); assert.equal(fresh.site.read('shops', 'shop-1').phone, '9876577777');
   await b('DELETE', 'records/products/sp-5'); for (const bad of [{}, { ...file, full: 2 }, { ...file, records: [...file.records, { store: 'x', id: 'abc', body: '{' }] }, { ...file, accounts: [...file.accounts, { id: 'acc-x1', role: 'king', name: 'x', at: 1 }] }]) assert.equal((await b('POST', 'restore', bad)).http, 400); assert.ok(!fresh.site.read('products', 'sp-5')); await back(); assert.ok(fresh.site.read('products', 'sp-5'), 'what was deleted by mistake comes back');
+}
+// ---- 13. The log: nothing personal and no key gets into it ----
+{
+  const { hide } = await import('../worker/log.js'), gone = { '9812300001': 'Call 9812300001', '98123 00001': 'to +91 98123 00001 now', 'asha.raj@gmail.com': 'mail to <asha.raj@gmail.com>', 'pw12345678': '{"password":"pw12345678"}', '482913': 'otp=482913', '4111 1111 1111 1111': 'card 4111 1111 1111 1111.', '4111111111111111': '4111111111111111', 'rzp_live_AbC123': 'key rzp_live_AbC123', 'dXNlcjpwYXNz': 'authorization: Basic dXNlcjpwYXNz', [('ab12'.repeat(16))]: `session ${'ab12'.repeat(16)}`, 'Asha Raj': '{"customer":"Asha Raj","house":"4, Main Road"}', 'Main Road': '{"customer":"Asha Raj","house":"4, Main Road"}' };
+  for (const [secret, line] of Object.entries(gone)) assert.ok(!hide(line).includes(secret), hide(line));
+  try { JSON.parse('{"x":Asha Raj}'); } catch (e) { assert.ok(!hide(e).split('\n')[0].includes('Asha'), hide(e)); }
+  for (const kept of ['Order SF-261229-4821 not found', 'Razorpay GET orders/order_9A33XWu170gUtm/payments: 400 The id provided does not exist', 'SMS service answered 500', 'at SiteData.route (index.js:1204:17)']) assert.equal(hide(kept), kept, 'what helps to find the fault stays');
+  // no other way to the log, and a crash of the real server writes no phone number
+  for (const f of readdirSync(new URL('../worker/', import.meta.url))) if (f !== 'log.js') assert.ok(!/console\./.test(readFileSync(new URL('../worker/' + f, import.meta.url), 'utf8')), f + ' writes to the log by itself');
+  const w = await world(), said = [], real = console.error; console.error = (...x) => said.push(x.join(' ')); w.site.read = () => { throw Error('cannot read {"phone":"9812300001","email":"asha@x.in"}'); }; const r = await w.b('GET', 'data'); console.error = real;
+  assert.equal(r.http, 500); assert.equal(said.length, 1); assert.ok(/cannot read/.test(said[0]) && !/98123|asha/.test(said[0]), said[0]);
 }
 console.log('All server checks passed: codes, accounts, own stock, orders, photos, delivery boys, stock, payments, returns and refunds.');
