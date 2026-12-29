@@ -20,12 +20,15 @@ globalThis.fetch = async (url, o = {}) => {
   if (what === 'methods') return say({ upi: true, card: true, netbanking: { HDFC: 'x' }, wallet: {} });
   if (what === 'orders' && !ref) { const x = { id: id('order'), amount: body.amount, notes: body.notes }; rzp.orders[x.id] = x; return say(x); }
   if (what === 'orders') return say({ items: Object.values(rzp.payments).filter((p) => p.order_id === ref).map((p) => ({ ...p })) });
+  if (what === 'payments' && !ref) { const from = +u.searchParams.get('from'), skip = +u.searchParams.get('skip'), all = Object.values(rzp.payments).filter((p) => p.created_at >= from); return say({ items: all.slice(skip, skip + 100).map(sofar) }); }
+  if (what === 'payments' && !step) return rzp.payments[ref] ? say(sofar(rzp.payments[ref])) : say({ error: { description: 'The id provided does not exist' } }, 400);
   if (step === 'capture') { rzp.payments[ref].status = 'captured'; return say(rzp.payments[ref]); }
   if (step === 'refund') { const key = o.headers['x-refund-idempotency']; return say(rzp.refunds[key] ||= { id: id('rfnd'), amount: body.amount, status: 'pending', payment_id: ref }); }
   if (step === 'refunds') return say(Object.values(rzp.refunds).find((r) => r.id === sub));
   return say({}, 404);
 };
-const pay = (order, more = {}) => { const p = { id: id('pay'), order_id: order.orderId, amount: order.amount, currency: 'INR', status: 'captured', method: 'upi', ...more }; rzp.payments[p.id] = p; return { razorpay_order_id: p.order_id, razorpay_payment_id: p.id, razorpay_signature: createHmac('sha256', SECRET).update(`${p.order_id}|${p.id}`).digest('hex') }; };
+const sofar = (p) => ({ ...p, amount_refunded: Object.values(rzp.refunds).filter((r) => r.payment_id === p.id && r.status !== 'failed').reduce((n, r) => n + r.amount, 0) });
+const pay = (order, more = {}) => { const p = { id: id('pay'), created_at: Math.floor(Date.now() / 1000), order_id: order.orderId, amount: order.amount, currency: 'INR', status: 'captured', method: 'upi', ...more }; rzp.payments[p.id] = p; return { razorpay_order_id: p.order_id, razorpay_payment_id: p.id, razorpay_signature: createHmac('sha256', SECRET).update(`${p.order_id}|${p.id}`).digest('hex') }; };
 
 // A message from Razorpay about an order.
 const hook = async (w, order, { made = Date.now() / 1000, event = 'evt_' + ++rzp.n, key = 'hook' } = {}) => { const body = JSON.stringify({ payload: { payment: { entity: { notes: { order } } } }, created_at: Math.floor(made) }), r = await w.site.fetch(new Request('https://x.test/api/razorpay', { method: 'POST', body, headers: { 'x-razorpay-event-id': event, 'x-razorpay-signature': createHmac('sha256', key).update(body).digest('hex') } })); return { http: r.status, ...await r.json() }; };
@@ -363,4 +366,23 @@ for (const old of readdirSync(new URL('.', import.meta.url)).filter((f) => /^sit
 }
 // Tables only grow. A column or table goes only after no running version uses it any more, see docs/RUNNING.md.
 assert.ok(!/\b(DROP\s+(TABLE|COLUMN)|RENAME\s+(TO|COLUMN))\b/i.test(readdirSync(new URL('../worker/', import.meta.url)).map((f) => readFileSync(new URL('../worker/' + f, import.meta.url), 'utf8')).join('\n')), 'the server removes or renames something in the live database');
+// ---- 15. Every night: Razorpay's payments against the orders ----
+{
+  const w = await world({ RAZORPAY_KEY_ID: 'rzp_test_1', RAZORPAY_KEY_SECRET: SECRET, RAZORPAY_WEBHOOK_SECRET: 'hook' }), a = await enter(w); rzp.payments = {}; rzp.refunds = {};
+  const buy = async (paid) => { const c = await w.cart(a, [[1, 1]]), r = await a('POST', `shop/checkout/${c.id}/order`, { payment: 'online' }); assert.equal(r.http, 200, r.error); if (paid) assert.equal((await a('POST', `shop/orders/${r.order.id}/paid`, pay(r.pay))).http, 200); return r; }, check = async () => (await w.b('GET', 'data')).money, heard = async () => (await w.b('GET', 'data')).notices.filter((n) => n.text.includes('match')).length;
+  assert.equal(await check(), null); const one = await buy(true), two = await buy(true); assert.equal((await a('POST', `shop/orders/${two.order.id}/cancel`, { reason: 'Ordered by mistake' })).http, 200); await a('POST', `shop/checkout/${(await w.cart(a, [[1, 1]])).id}/order`, { payment: 'cod' });
+  await w.site.nightly(); let m = await check(); assert.deepEqual([m.payments, m.found, await heard()], [2, [], 0], 'paid, paid back and cash: all fine');
+  const hand = await buy(true); assert.equal((await a('POST', `shop/orders/${hand.order.id}/cancel`, { reason: 'Ordered by mistake' })).http, 200); rzp.refunds[hand.order.id + '-R1'].status = 'failed'; await w.alarm(); assert.equal((await w.b('POST', `shop/orders/${hand.order.id}/repaid`, { refund: hand.order.id + '-R1', reference: 'UPI 77' })).http, 200); await w.site.nightly(); assert.deepEqual((await check()).found, [], 'paid back by hand is fine too');
+  const mine = (id) => Object.values(rzp.payments).find((p) => p.order_id === id), before = JSON.stringify(w.site.list('orders')), n = Object.keys(rzp.refunds).length;
+  const three = await buy(); pay(three.pay); pay({ orderId: 'order_unknown', amount: 9900 }); pay({ orderId: 'order_unknown', amount: 500 }, { status: 'failed' }); // money the order never heard of, money without an order, and one that failed
+  mine(one.pay.orderId).amount = 24000; rzp.refunds.x = { id: 'rfnd_x', amount: 5000, status: 'processed', payment_id: mine(one.pay.orderId).id }; // another amount, and a refund made by hand at Razorpay
+  delete rzp.payments[mine(two.pay.orderId).id];
+  await w.site.nightly(); m = await check(); const of = (id) => m.found.filter((x) => x.order === id).map((x) => x.what);
+  assert.deepEqual(of(three.order.id), ['₹250 came in, and the order does not show it.']); assert.deepEqual(of(''), ['₹99 came in, and no order here belongs to it.']); assert.deepEqual(of(one.order.id), ['Razorpay has ₹240, the order has ₹250.', 'Razorpay paid back ₹50, the order says ₹0.']); assert.deepEqual(of(two.order.id), ['The order counts as paid, and Razorpay does not know this payment.']);
+  assert.equal(JSON.stringify(w.site.list('orders').filter((o) => o.id !== three.order.id)), before, 'no order was changed'); assert.equal(Object.keys(rzp.refunds).length, n + 1, 'and no money was moved'); assert.equal(await heard(), 1);
+  await w.site.nightly(); assert.equal(await heard(), 1, 'the same list does not call the admin again');
+  rzp.down = true; await w.site.nightly(); rzp.down = false; assert.ok((await check()).error); assert.equal((await w.b('POST', 'money')).money.found.length, 5); assert.equal((await w.s1('POST', 'money')).http, 403); assert.equal((await w.s1('GET', 'data')).money, undefined);
+  for (let i = 0; i < 230; i++) pay({ orderId: 'order_many', amount: 100 }, { status: 'failed' }); assert.equal((await w.b('POST', 'money')).money.payments, 235, 'more than one page');
+  const off = await world(); await off.site.nightly(); assert.equal((await off.b('GET', 'data')).money, null, 'nothing to compare without Razorpay');
+}
 console.log('All server checks passed: codes, accounts, own stock, orders, photos, delivery boys, stock, payments, returns and refunds.');

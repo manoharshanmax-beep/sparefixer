@@ -67,9 +67,18 @@ function Orders() {
     {!find && <Tabs label="Orders" at={show} set={(k) => change('show', k)} list={KINDS.map(([k, name, f]) => [k, name, orders.filter(f).length])} />}
     <Paged key={show + find + from + to} list={list} size={10}>{(some) => some.map((o) => <section key={o.id} className="sheet stack-s"><OrderWork o={o} /></section>)}</Paged>{!list.length && <p className="soft">{find ? `No order matches “${find}”.` : 'Nothing here right now.'}</p>}</>;
 }
+function MoneyCheck() {
+  const { moneyCheck: m, site, refresh, toast } = useStore(), [busy, setBusy] = useState(false);
+  if (!m && !site.online) return null; // Razorpay is not switched on
+  const check = async () => { setBusy(true); try { await api('POST', 'money'); await refresh(true); } catch (e) { toast(e.message); } setBusy(false); };
+  return <section className="sheet stack-s"><div className="between"><h2>Compared with Razorpay</h2><button className="btn line sm" disabled={busy} onClick={check}>{busy ? 'Checking' : 'Check now'}</button></div>
+    <p className="soft measure">Every night the payments of the last 3 days are compared with the orders. What does not match is listed here. No money is moved and no order is changed.</p>
+    {!m ? <p className="soft">Not checked yet.</p> : m.error ? <Note kind="bad">{m.error}</Note> : m.found.length ? <Table head={['Order', 'Payment', 'What does not match']}>{m.found.map((x) => <tr key={x.payment + x.what}><td>{x.order ? <Link className="link code" to={`/admin/orders?show=all&find=${x.order}`}>{x.order}</Link> : 'None'}</td><td className="code">{x.payment}</td><td>{x.what}</td></tr>)}</Table> : <Note kind="ok">{plural(m.payments, 'payment')} checked. Everything matches.</Note>}
+    {m && <p className="small soft">Last check: {new Date(m.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</p>}</section>;
+}
 function Payments() {
   const { orders, site, online } = useStore();
-  return <><p className="soft measure">{online && !site.ordersOpen ? 'Orders are still a test, so no money has moved. ' : ''}Online payments are only counted once Razorpay has confirmed them.</p><PaymentList orders={orders} /></>;
+  return <><p className="soft measure">{online && !site.ordersOpen ? 'Orders are still a test, so no money has moved. ' : ''}Online payments are only counted once Razorpay has confirmed them.</p><MoneyCheck /><PaymentList orders={orders} /></>;
 }
 // What Sparefixer sells itself. It is kept as one shop of the admin, so the cart, checkout, invoices and stock work as for every other shop.
 function Stock() {

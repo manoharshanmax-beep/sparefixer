@@ -7,5 +7,7 @@
   "assets": { "directory": "./dist", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
   // The database. Cloudflare creates it on the first publish.
   "durable_objects": { "bindings": [{ "name": "DATA", "class_name": "SiteData" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SiteData"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SiteData"] }],
+  // Every night at 01:40 in India: the payments are compared with Razorpay (worker/money.js).
+  "triggers": { "crons": ["10 20 * * *"] }
 }

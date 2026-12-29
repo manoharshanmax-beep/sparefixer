@@ -6,15 +6,16 @@ import { bill, deskFor, forShop, orders } from './orders.js';
 import { look, payMode, signed, sweep } from './pay.js';
 import { copy, putBack, putPhoto } from './backup.js';
 import { problem } from './log.js';
+import { checkMoney, lastCheck } from './money.js';
 import { canBuy } from '../src/services/fitment.js';
 import { UNPAID } from '../src/services/orders.js';
 import { SETUP } from './setup.js';
 
+const site = (env) => env.DATA.get(env.DATA.idFromName('site'), { locationHint: 'apac' });
 export default {
-  fetch(request, env) {
-    if (!new URL(request.url).pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
-    return env.DATA.get(env.DATA.idFromName('site'), { locationHint: 'apac' }).fetch(request);
-  },
+  fetch: (request, env) => (new URL(request.url).pathname.startsWith('/api/') ? site(env).fetch(request) : env.ASSETS.fetch(request)),
+  // Every night, see `triggers` in wrangler.jsonc.
+  scheduled: (event, env) => site(env).nightly(),
 };
 
 const DAY = 864e5, COOKIE = '__Host-sparefixer', DEVICE = '__Host-sparefixer-device', LIFE = 6e5, TRIES = 3, bytes = (s) => new TextEncoder().encode(s);
@@ -79,6 +80,7 @@ export class SiteData extends DurableObject {
   // Payments that never came and refunds on their way are looked at again later.
   async wake(ms) { const at = Date.now() + ms, next = await this.state.storage.getAlarm(); if (!next || next > at) await this.state.storage.setAlarm(at); }
   async alarm() { await sweep(this); }
+  async nightly() { try { await checkMoney(this); } catch (e) { problem(e); throw e; } }
   desk(me) { return deskFor(this, me); }
 
   // Counts attempts, so passwords and the setup code cannot be guessed and reports cannot flood in.
@@ -169,6 +171,7 @@ export class SiteData extends DurableObject {
     }
     if (go === 'POST records' && a1 === 'products') return this.saveMany(body, me);
     if (area === 'records') return request.method === 'PUT' ? this.save(a1, a2, body, me) : request.method === 'DELETE' ? this.remove(a1, a2, me) : reply({ error: 'Not found' }, 404);
+    if (go === 'POST money') { admin(); return reply({ money: await checkMoney(this) }); }
     if (go === 'POST backup') { admin(); this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('backup', ?)", String(Date.now())); this.note(me.name, 'downloaded a full backup'); return reply({}); }
     if (area === 'accounts') { admin(); return this.accounts(request.method, a1, body, me); }
     return reply({ error: 'Not found' }, 404);
@@ -180,7 +183,7 @@ export class SiteData extends DurableObject {
     return reply({ app: 'sparefixer', me: me && { ...this.read('profiles', me.id), ...PUBLIC(me), byCode: !!this.one('SELECT id FROM codes WHERE id = ? AND until > ?', 'password ' + me.session, Date.now()) }, setup: this.one("SELECT v FROM meta WHERE k = 'setup'")?.v !== key, sms: !!this.env.SMS_KEY, pay: payMode(this.env, settings?.open), ...seen, overrides: this.list('overrides'), settings, reviews: this.list('reviews').map(({ accountId, ...r }) => r),
       ...(me && { mine: this.read('mine', me.id)?.data || null, notices: this.all("SELECT body FROM records WHERE store = 'notices' AND json_extract(body, '$.to') = ? ORDER BY json_extract(body, '$.at') DESC LIMIT 100", me.id).map((r) => JSON.parse(r.body)) }),
       ...(works && { orders: this.list('orders').filter((o) => o.status !== UNPAID && (boss || o.lines.some((l) => l.sellerId === me.id))).map((o) => forShop(o, me)) }),
-      ...(boss && { backup: +this.one("SELECT v FROM meta WHERE k = 'backup'")?.v || 0, reports: this.list('reports'), riders: this.list('riders'), accounts: this.all('SELECT a.*, u.account IS NOT NULL AS guess FROM accounts a LEFT JOIN unproven u ON u.account = a.id ORDER BY a.at').map(PUBLIC) }) });
+      ...(boss && { money: lastCheck(this), backup: +this.one("SELECT v FROM meta WHERE k = 'backup'")?.v || 0, reports: this.list('reports'), riders: this.list('riders'), accounts: this.all('SELECT a.*, u.account IS NOT NULL AS guess FROM accounts a LEFT JOIN unproven u ON u.account = a.id ORDER BY a.at').map(PUBLIC) }) });
   }
 
   // ---- Accounts ----

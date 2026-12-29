@@ -29,6 +29,12 @@ You need: this project from GitHub, your newest backup file, and your Cloudflare
 
 Cloudflare also keeps the database of the last 30 days for itself. Going back to a moment in it needs a small piece of code that is not in this project, because it would erase every order made since then.
 
+## Payments against Razorpay
+
+Once Razorpay is switched on, the server compares the payments of the last 3 days with the orders every night at 01:40. What does not match is listed under Admin, Payments, and you get a message on the site. It never moves money and never changes an order: look at the order and at Razorpay, and decide yourself. **Check now** does the same at once.
+
+Razorpay's own messages count once each, and not at all when they are older than a day. Missed one? The server asks Razorpay itself when the customer comes back, after 15 minutes, and in this nightly check.
+
 ## Changing the database
 
 The live database is changed by the code itself: the tables are at the top of `worker/index.js`, and Cloudflare runs them when a new version starts. So a change goes in steps, each published on its own:

@@ -12,7 +12,7 @@ export function payMode(env, open) {
   if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) return '';
   return isTest(env) ? (open ? '' : 'test') : open && env.RAZORPAY_LIVE_APPROVED === 'yes' ? 'live' : '';
 }
-async function razorpay(env, method, path, body, headers, secret = env.RAZORPAY_KEY_SECRET) {
+export async function razorpay(env, method, path, body, headers, secret = env.RAZORPAY_KEY_SECRET) {
   const r = await fetch(`${env.RAZORPAY_URL || 'https://api.razorpay.com'}/v1/${path}`, { method, headers: { authorization: 'Basic ' + btoa(`${env.RAZORPAY_KEY_ID}:${secret}`), 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(15000) }).catch(() => no('The payment service is not answering. Try again in a minute.', 503, 'payment_down'));
   const data = await r.json().catch(() => ({}));
   if (!r.ok) { problem(`Razorpay ${method} ${path.split('?')[0]}: ${r.status} ${data.error?.description || ''}`); no('The payment service refused the request. Try again, or choose cash on delivery.', r.status >= 500 ? 503 : 502, 'payment_refused'); }
