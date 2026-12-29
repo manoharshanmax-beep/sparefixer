@@ -1,0 +1,30 @@
+# Keeping sparefixer.com running
+
+This is about the live site: the Cloudflare server in `worker/`. (`docs/DEPLOY.md` is about the marketplace server, which is not in use.)
+
+## Backup, once a week
+
+1. Open **Admin, Import and export** and press **Download full backup**.
+2. Keep the file somewhere private that is not this computer, for example your own Google Drive. It holds names, numbers and addresses of customers. Never put it on GitHub: this project is public.
+
+The admin overview reminds you when the last backup is older than a week. Passwords, sign-ins and codes are never in the file.
+
+Something deleted by mistake? On the same page press **Put back from a backup**. It only adds what is missing. Nothing that is on the site now is changed or removed. An account you deleted on purpose also comes back, so delete it again.
+
+## Rebuild everything from nothing
+
+You need: this project from GitHub, your newest backup file, and your Cloudflare, SMS and Razorpay accounts.
+
+1. **Site and server.** Cloudflare, Workers & Pages, Create, import this GitHub project, name `sparefixer-website`. The deploy command is `npx wrangler deploy`. Cloudflare creates an empty database with it.
+2. **Secrets.** In that Worker: Settings, Variables and Secrets. Add `SETUP_CODE`, a new code of your own with 16 characters or more. If you used them before, also `SMS_KEY`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` and `RAZORPAY_LIVE_APPROVED`. Take the values from the SMS and Razorpay websites. Never write them into this project.
+3. **Address.** In that Worker: Settings, Domains & Routes, add `sparefixer.com`.
+4. **Admin.** Open `sparefixer.com/admin`, enter your setup code, and use the **same email as before**.
+5. **Data.** Admin, Import and export, **Put back from a backup**.
+6. **Shop accounts.** Admin, Users: give each shop account a new password and tell them. Customers sign in with a code as always.
+7. **Look.** Open one order, one shop and one product with a photo, and search for a part.
+
+## The drill
+
+`npm test` does steps 4 to 6 every time: it fills a site, takes the backup, starts an empty site, puts everything back and compares each shop, part, order and photo. Do it once a year by hand too: run `npx wrangler dev`, open the address it shows, and follow steps 4 to 7 with your real backup file. That copy has its own empty database, so nothing can happen to the live site.
+
+Cloudflare also keeps the database of the last 30 days for itself. Going back to a moment in it needs a small piece of code that is not in this project, because it would erase every order made since then.

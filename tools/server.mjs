@@ -302,4 +302,29 @@ async function world(env) {
   assert.equal((await w.b('PUT', 'records/products/sp-1', part(1))).http, 200, 'an import has no version'); r = await w.b('POST', 'records/products', { items: [{ ...part(1, { rev: 1 }), id: 'sp-1' }] }); assert.deepEqual([r.saved.length, r.bad[0].code, r.bad[0].rev], [0, 'changed', 3]);
   assert.equal((await w.b('PUT', 'records/settings/site', { returnDays: '7', rev: 0 })).http, 200); assert.equal((await w.b('PUT', 'records/settings/site', { returnDays: '9', rev: 0 })).http, 409);
 }
+// ---- 12. A full backup, and rebuilding the site from nothing with it ----
+{
+  const w = await world({ SMS_KEY: 'k', SMS_URL: 'https://sms/' }), sign = async (x, phone, role = 'customer') => { const a = x.visitor(); ahead += 31 * 6e4; await a('POST', 'code', { phone, role }); const r = await a('POST', 'verify', { phone, role, code: sms['+91' + phone] }); assert.equal(r.http, 200, r.error); a.me = r.me; return a; };
+  const a = await sign(w, '9812300055'), c = await w.cart(a, [[1, 2]]), order = (await a('POST', `shop/checkout/${c.id}/order`, { payment: 'cod' })).order.id, secret = (await snap(a, 'vehicle')).id, open = (await w.s1('POST', 'photos', JPEG, { 'content-type': 'image/jpeg' })).id;
+  w.site.sql.exec('UPDATE order_photos SET order_id = ? WHERE photo = ?', order, secret);
+  for (const who of [w.s1, a, w.visitor()]) for (const x of [['GET', 'backup'], ['POST', 'backup'], ['POST', 'restore', { app: 'sparefixer' }], ['POST', 'restore/' + open, JPEG, { 'content-type': 'image/jpeg' }]]) assert.ok([401, 403].includes((await who(...x)).http), 'only the admin');
+  const { http, ...file } = await w.b('GET', 'backup'), text = JSON.stringify(file), bytes = new Map(await Promise.all(file.photos.map(async (p) => [p.id, new Uint8Array(await (await w.b.raw('GET', 'photos/' + p.id)).arrayBuffer())])));
+  assert.equal(http, 200); for (const { hash } of w.site.all('SELECT hash FROM accounts WHERE hash IS NOT NULL')) assert.ok(hash.length > 60 && !text.includes(hash), 'no password in the copy'); for (const { id } of w.site.all('SELECT id FROM sessions')) assert.ok(!text.includes(id), 'and no sign-in');
+  assert.equal((await w.b('GET', 'data')).backup, 0); await w.b('POST', 'backup'); assert.ok((await w.b('GET', 'data')).backup > 0);
+
+  // a new, empty site: the admin sets it up, then everything comes back
+  const fresh = start({ SMS_KEY: 'k', SMS_URL: 'https://sms/' }), b = await boss(fresh), early = await sign(fresh, '9812300055'); // this customer was quicker than the admin
+  const back = async () => { let photos = 0; for (const { id, type, ...of } of file.photos) { const r = await b('POST', `restore/${id}?of=${encodeURIComponent(JSON.stringify(of))}`, bytes.get(id), { 'content-type': type }); assert.equal(r.http, 200, r.error); photos += r.photos; } const { photos: _, log, ...data } = file, r = await b('POST', 'restore', data); assert.equal(r.http, 200, r.error); return { ...r, photos }; };
+  let r = await back(); assert.deepEqual([r.photos, r.accounts], [2, 2]); r = await back(); assert.deepEqual([r.photos, r.accounts, r.records], [0, 0, 0], 'a second time adds nothing');
+  const same = (x, store) => x.site.list(store).map((o) => ({ ...o, sellerId: 0, accountId: 0, to: 0, lines: 0, id: store === 'mine' || store === 'profiles' ? 0 : o.id })).sort((p, q) => (p.id < q.id ? -1 : 1));
+  for (const store of ['shops', 'products', 'orders', 'checkouts', 'settings', 'overrides', 'reviews', 'riders']) assert.deepEqual(same(fresh, store), same(w, store), store);
+  assert.equal((await early('GET', 'shop/orders/' + order)).id, order, 'the customer has the old order under the new account'); assert.equal((await b('GET', 'data')).orders.length, 1);
+  assert.equal((await early.raw('GET', 'photos/' + secret)).status, 200); assert.equal((await fresh.visitor().raw('GET', 'photos/' + secret)).status, 404, 'a private photo stays private'); assert.deepEqual(new Uint8Array(await (await fresh.visitor().raw('GET', 'photos/' + open)).arrayBuffer()), JPEG);
+  // a shop account has no password until the admin gives a new one
+  const seller = fresh.site.one("SELECT * FROM accounts WHERE email = 'a@x.in'"), login = (password) => fresh.visitor()('POST', 'login', { email: 'a@x.in', password }); assert.equal((await login('seller password')).http, 401); assert.equal((await login('')).http, 401);
+  assert.equal((await b('PUT', 'accounts/' + seller.id, { name: seller.name, email: seller.email, phone: '', role: 'seller', password: 'a new password' })).http, 200); assert.equal((await login('a new password')).http, 200);
+  // an old copy never undoes what happened since, and a damaged one changes nothing at all
+  await b('PUT', 'records/shops/shop-1', { ...fresh.site.read('shops', 'shop-1'), phone: '9876577777' }); await back(); assert.equal(fresh.site.read('shops', 'shop-1').phone, '9876577777');
+  await b('DELETE', 'records/products/sp-5'); for (const bad of [{}, { ...file, full: 2 }, { ...file, records: [...file.records, { store: 'x', id: 'abc', body: '{' }] }, { ...file, accounts: [...file.accounts, { id: 'acc-x1', role: 'king', name: 'x', at: 1 }] }]) assert.equal((await b('POST', 'restore', bad)).http, 400); assert.ok(!fresh.site.read('products', 'sp-5')); await back(); assert.ok(fresh.site.read('products', 'sp-5'), 'what was deleted by mistake comes back');
+}
 console.log('All server checks passed: codes, accounts, own stock, orders, photos, delivery boys, stock, payments, returns and refunds.');

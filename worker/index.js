@@ -4,6 +4,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { checkPassword, clean, cleanAccount, cleanAge, cleanMine, isId, mobile, Refused, visible } from './rules.js';
 import { bill, deskFor, forShop, orders } from './orders.js';
 import { look, payMode, signed, sweep } from './pay.js';
+import { copy, putBack, putPhoto } from './backup.js';
 import { canBuy } from '../src/services/fitment.js';
 import { UNPAID } from '../src/services/orders.js';
 import { SETUP } from './setup.js';
@@ -97,7 +98,7 @@ export class SiteData extends DurableObject {
     this.sql.exec('DELETE FROM sessions WHERE until < ?', Date.now());
     this.sql.exec('INSERT INTO sessions VALUES (?, ?, ?)', id, a.id, Date.now() + days * DAY);
     // Whoever just proved the phone is theirs may set a new password without the old one, for 15 minutes.
-    if (byCode && a.hash) this.sql.exec("INSERT OR REPLACE INTO codes VALUES (?, '', 0, ?)", 'password ' + id, Date.now() + 9e5);
+    if (byCode && a.role !== 'customer') this.sql.exec("INSERT OR REPLACE INTO codes VALUES (?, '', 0, ?)", 'password ' + id, Date.now() + 9e5);
     return reply({ me: PUBLIC(a) }, 200, cookie(token, days));
   }
 
@@ -126,11 +127,16 @@ export class SiteData extends DurableObject {
     if (go === 'POST photos') { if (!me) throw new Refused('Sign in first', 401); const kind = url.searchParams.get('for'); if (kind ? !['vehicle', 'part'].includes(kind) : me.role === 'customer') throw new Refused('A customer account cannot add photos here', 403); return this.addPhoto(request, me, kind); }
     if (go === 'GET log') { admin(); return reply({ log: this.all('SELECT at, who, what FROM log ORDER BY n DESC LIMIT 300') }); }
 
+    if (go === 'GET backup') { admin(); return reply(copy(this)); }
+    if (go === 'POST restore' && a1) { admin(); const { type, body } = await this.readPhoto(request); let of; try { of = JSON.parse(url.searchParams.get('of')); } catch { /* refused below */ } return reply({ photos: putPhoto(this, a1, of || {}, type, body) }); }
+    const big = go === 'POST restore'; if (big) admin();
+
     const raw = await request.text();
-    if (raw.length > 2e5) throw new Refused('That is too much to save at once', 413);
+    if (raw.length > (big ? 6e7 : 2e5)) throw new Refused('That is too much to save at once', 413);
     let body = {}; try { if (raw) body = JSON.parse(raw); } catch { throw new Refused('That record is not valid'); }
     if (!body || typeof body !== 'object') throw new Refused('That record is not valid');
 
+    if (big) { const done = putBack(this, body); this.note(me.name, `put back ${done.records} records and ${done.accounts} accounts from a backup`); return reply(done); }
     if (go === 'POST setup') return this.setup(body, ip);
     if (go === 'POST login') return this.login(body, ip);
     if (go === 'POST code') return this.sendCode(body, ip);
@@ -141,7 +147,7 @@ export class SiteData extends DurableObject {
     if (!me) throw new Refused('Sign in first', 401);
     if (go === 'POST logout') { this.sql.exec('DELETE FROM sessions WHERE id = ?', me.session); return reply({}, 200, cookie('', 0)); }
     if (go === 'POST password') {
-      if (!me.hash) throw new Refused('This account signs in with a code, not a password');
+      if (me.role === 'customer') throw new Refused('This account signs in with a code, not a password');
       this.limit('password ' + me.id, 10, 15); checkPassword(body.password);
       if (!this.one('DELETE FROM codes WHERE id = ? AND until > ? RETURNING id', 'password ' + me.session, Date.now()) && !same(await scramble(String(body.old || ''), me.hash.split('$')[0]), me.hash)) throw new Refused('Your current password is not right');
       this.setPassword(me.id, await scramble(body.password), me.session); this.note(me.name, 'changed their password'); return reply({});
@@ -156,6 +162,7 @@ export class SiteData extends DurableObject {
     }
     if (go === 'POST records' && a1 === 'products') return this.saveMany(body, me);
     if (area === 'records') return request.method === 'PUT' ? this.save(a1, a2, body, me) : request.method === 'DELETE' ? this.remove(a1, a2, me) : reply({ error: 'Not found' }, 404);
+    if (go === 'POST backup') { admin(); this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('backup', ?)", String(Date.now())); this.note(me.name, 'downloaded a full backup'); return reply({}); }
     if (area === 'accounts') { admin(); return this.accounts(request.method, a1, body, me); }
     return reply({ error: 'Not found' }, 404);
   }
@@ -166,7 +173,7 @@ export class SiteData extends DurableObject {
     return reply({ app: 'sparefixer', me: me && { ...this.read('profiles', me.id), ...PUBLIC(me), byCode: !!this.one('SELECT id FROM codes WHERE id = ? AND until > ?', 'password ' + me.session, Date.now()) }, setup: this.one("SELECT v FROM meta WHERE k = 'setup'")?.v !== key, sms: !!this.env.SMS_KEY, pay: payMode(this.env, settings?.open), ...seen, overrides: this.list('overrides'), settings, reviews: this.list('reviews').map(({ accountId, ...r }) => r),
       ...(me && { mine: this.read('mine', me.id)?.data || null, notices: this.all("SELECT body FROM records WHERE store = 'notices' AND json_extract(body, '$.to') = ? ORDER BY json_extract(body, '$.at') DESC LIMIT 100", me.id).map((r) => JSON.parse(r.body)) }),
       ...(works && { orders: this.list('orders').filter((o) => o.status !== UNPAID && (boss || o.lines.some((l) => l.sellerId === me.id))).map((o) => forShop(o, me)) }),
-      ...(boss && { reports: this.list('reports'), riders: this.list('riders'), accounts: this.all('SELECT a.*, u.account IS NOT NULL AS guess FROM accounts a LEFT JOIN unproven u ON u.account = a.id ORDER BY a.at').map(PUBLIC) }) });
+      ...(boss && { backup: +this.one("SELECT v FROM meta WHERE k = 'backup'")?.v || 0, reports: this.list('reports'), riders: this.list('riders'), accounts: this.all('SELECT a.*, u.account IS NOT NULL AS guess FROM accounts a LEFT JOIN unproven u ON u.account = a.id ORDER BY a.at').map(PUBLIC) }) });
   }
 
   // ---- Accounts ----
@@ -357,15 +364,18 @@ export class SiteData extends DurableObject {
   // Deletes the photos of an old record that nothing uses any more.
   // shortcut: a photo uploaded in a form that is never saved stays, clear those by age if the free 1 GB fills up
   tidy(old) { for (const id of JSON.stringify(old).match(/web-[0-9a-f]{24}/g) || []) this.sql.exec('DELETE FROM photos WHERE id = ? AND NOT EXISTS (SELECT 1 FROM records WHERE instr(body, ?))', id, id); }
-  // `kind` is 'vehicle' or 'part' for a photo that belongs to an order. Those are private, see photo().
-  async addPhoto(request, me, kind) {
-    this.limit('photo ' + me.id, kind ? 60 : 300, 60);
+  async readPhoto(request) {
     const type = request.headers.get('content-type'), body = await request.arrayBuffer();
     if (!['image/webp', 'image/jpeg', 'image/png'].includes(type)) throw new Refused('Choose a JPG, PNG or WebP photo');
     if (!body.byteLength) throw new Refused('That photo is empty');
     if (body.byteLength > 1.5e6) throw new Refused('That photo is too big', 413);
     if (!isImage(type, new Uint8Array(body, 0, Math.min(12, body.byteLength)))) throw new Refused('That file is not a photo');
-    const id = 'web-' + random(12), at = Date.now();
+    return { type, body };
+  }
+  // `kind` is 'vehicle' or 'part' for a photo that belongs to an order. Those are private, see photo().
+  async addPhoto(request, me, kind) {
+    this.limit('photo ' + me.id, kind ? 60 : 300, 60);
+    const { type, body } = await this.readPhoto(request), id = 'web-' + random(12), at = Date.now();
     this.once(() => {
       this.sql.exec('INSERT INTO photos VALUES (?, ?, ?, ?, ?)', id, type, body, me.id, at);
       if (kind) this.sql.exec('INSERT INTO order_photos VALUES (?, ?, ?, NULL, ?)', id, kind, me.id, at);

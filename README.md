@@ -71,6 +71,8 @@ Open `/admin` on sparefixer.com. The first time, it asks for the setup code and 
 - Signed in as admin, every shop in the lists and on the map also has a Remove button, public map listings included. Those can be put back from Admin, Shops.
 - Admin, Activity: who changed what. Admin, Import and export: download a backup.
 
+Backup, putting data back, rebuilding the site from nothing, and the automatic checks: `docs/RUNNING.md`.
+
 ## Selling (today's website)
 
 **Every part can be ordered.** Buy now and Add to cart are on every part that fits the customer's vehicle.
