@@ -46,3 +46,25 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run speed
+  attack:
+    name: Attack test on a throwaway copy
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Start a copy of the site with an empty database
+        run: |
+          npx --yes wrangler@4 dev --port 8787 --ip 127.0.0.1 --var SETUP_CODE:ATTACK-TEST-SETUP-CODE > wrangler.log 2>&1 &
+          for i in $(seq 90); do curl -sf -o /dev/null http://127.0.0.1:8787/api/data && exit 0; sleep 1; done; tail -20 wrangler.log; exit 1
+      - run: node tools/robot.mjs http://127.0.0.1:8787
+      - run: node tools/attack.mjs prepare http://127.0.0.1:8787 && chmod -R a+rwX zap
+      - name: Attack the pages
+        run: docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t http://127.0.0.1:8787 -m 3 -J pages.json -I
+      - name: Attack the server, signed in as the test admin
+        run: docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable zap-api-scan.py -t openapi.json -f openapi -J api.json -I -z "-configfile /zap/wrk/options.prop"
+      - run: node tools/attack.mjs read zap/pages.json zap/api.json
+      - name: The copy is still alive and its database still answers
+        run: curl -sf http://127.0.0.1:8787/api/data | grep -q '"app":"sparefixer"'

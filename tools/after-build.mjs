@@ -23,7 +23,12 @@ const imports = (f, all = new Set()) => { if (f !== first && !all.has(f)) { all.
 const code = (name) => [...imports(chunk(name))].map((f) => `</assets/${f}>; rel=modulepreload`);
 const hero = '</images/hero/shut-s.webp>; rel=preload; as=image; imagesrcset="/images/hero/shut-s.webp 1200w, /images/hero/shut.webp 2400w"; imagesizes="(max-width: 900px) 150vw, 110vw"; fetchpriority=high', [parts, models] = ['parts', 'vehicles'].map((n) => `</data/${n}.json>; rel=preload; as=fetch; crossorigin`);
 const early = [['/', [hero, ...code('Home')]], ['/product/*', [parts, ...code('Product')]], ['/products', [parts, ...code('Catalogue')]], ['/search', [parts, models, ...code('Catalogue')]], ['/part/*', [parts, ...code('Catalogue')]], ['/brands/:type/:make/:model', ['</images/hero/bay.webp>; rel=preload; as=image']], ...['/brands', '/brands/*'].map((p) => [p, [models, ...code('Catalogue')]]), ...['/categories', '/categories/*', '/parts'].map((p) => [p, code('Catalogue')]), ...['/shops', '/shops/*', '/mechanics'].map((p) => [p, code('Shops')])];
+// What a page may load and do. Scripts only come from this site and from Razorpay's payment window (and Cloudflare's own visitor counter, if it is ever switched on). “wasm” is the 3D view.
+// A new outside script, frame or map has to be added here, or the browser refuses it.
+const rules = { 'default-src': "'self'", 'script-src': "'self' 'wasm-unsafe-eval' https://checkout.razorpay.com https://static.cloudflareinsights.com", 'style-src': "'self' 'unsafe-inline'", 'img-src': "'self' data: blob: https:", 'font-src': "'self' data:", 'connect-src': "'self' blob: data: https:", 'frame-src': "'self' https://*.razorpay.com", 'worker-src': "'self' blob:", 'object-src': "'none'", 'base-uri': "'self'", 'form-action': "'self' https://*.razorpay.com", 'frame-ancestors': "'self'" };
+const safe = ['Content-Security-Policy: ' + Object.entries(rules).map((r) => r.join(' ')).join('; '), 'Strict-Transport-Security: max-age=31536000', 'X-Content-Type-Options: nosniff', 'X-Frame-Options: SAMEORIGIN', 'Referrer-Policy: strict-origin-when-cross-origin', 'Permissions-Policy: camera=(self), geolocation=(self), microphone=()'];
 writeFileSync('dist/_headers', [
+  ['/*', safe],
   // File names in assets/ change with every build, so they are kept for a year.
   ['/assets/*', ['Cache-Control: public, max-age=31536000, immutable']], ['/images/*', ['Cache-Control: public, max-age=86400']],
   ...early.map(([path, links]) => [path, links.map((l) => 'Link: ' + l)]),

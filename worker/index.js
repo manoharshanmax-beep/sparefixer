@@ -28,7 +28,7 @@ async function scramble(password, salt = random(16)) {
   const key = await crypto.subtle.importKey('raw', bytes(password), 'PBKDF2', false, ['deriveBits']);
   return salt + '$' + hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(salt), iterations: 100000 }, key, 256));
 }
-const reply = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { 'cache-control': 'no-store', ...headers } });
+const reply = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers } });
 const cookie = (token, days, name = COOKIE) => ({ 'set-cookie': `${name}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${days * 86400}` });
 const sent = (request, name) => request.headers.get('cookie')?.match(new RegExp(`${name}=([0-9a-f]{64})`))?.[1];
 // What a photo really is, by its first bytes and not by what the browser says.
