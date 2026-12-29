@@ -50,6 +50,7 @@ They run on GitHub for free, on every pull request, on every push and once a wee
 
 Every 15 minutes a robot opens sparefixer.com on a phone, searches a part, picks a vehicle and presses Buy now, up to the sign-in. It never makes an order. When it fails twice in a row it opens an **issue** on GitHub, and GitHub emails you. It closes the issue when the site works again. Try it yourself with `npm run robot`.
 
+- **It has to be let in.** Cloudflare's Bot Fight Mode asks robots to prove that they are people, and this one does not try to get around that. Then its run says “NOT CHECKED”, and nobody is watching the site. Cloudflare has no exception for one robot on the free plan, so it is your choice: turn it off under sparefixer.com, Security, Settings, Bot traffic, Bot fight mode, or keep it on and go without the robot. The server has its own limits against guessing passwords and codes either way.
 - Emails: in GitHub press Watch on this project and choose All activity. The address is the one of your GitHub account.
 - GitHub can start it some minutes late, and stops it after 60 days without any change to the project. Then open Actions, Robot customer, Enable.
 

@@ -13,9 +13,12 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Visit, and try once more after a minute
+        id: visit
         run: |
           set -o pipefail
-          node tools/robot.mjs | tee visit.txt || { sleep 60; node tools/robot.mjs | tee visit.txt; }
+          visit() { node tools/robot.mjs | tee visit.txt; }
+          visit || { [ $? = 3 ] || { sleep 60; visit; }; } || [ $? = 3 ]
+          if grep -q '^NOT CHECKED' visit.txt; then echo "::warning::$(grep '^NOT CHECKED' visit.txt)"; else echo "checked=yes" >> "$GITHUB_OUTPUT"; fi
       - name: Tell the owner
         if: failure()
         run: |
@@ -23,7 +26,7 @@ jobs:
           { echo "The robot customer could not get to the checkout, twice in a row."; echo; echo '```'; cat visit.txt; echo '```'; echo "Details: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; } > message.md
           [ -n "$open" ] || gh issue create --title "$TITLE" --body-file message.md
       - name: All is well again
-        if: success()
+        if: success() && steps.visit.outputs.checked == 'yes'
         run: |
           open=$(gh issue list --state open --json number,title --jq 'map(select(.title == env.TITLE))[0].number // empty')
           [ -z "$open" ] || gh issue close "$open" --comment "The robot customer got to the checkout again."

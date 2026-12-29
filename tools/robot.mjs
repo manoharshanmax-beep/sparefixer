@@ -24,6 +24,7 @@ try {
 } catch (e) {
   // What the page really was: the site, an error page, or a check for robots by Cloudflare.
   const page = await p.run("({ at: location.href, title: document.title, text: (document.querySelector('dialog[open]') || document.querySelector('main') || document.body)?.innerText.replace(/\\s+/g, ' ').slice(0, 300) })").catch(() => ({}));
+  if (/^Just a moment/.test(page.title)) { console.log('NOT CHECKED: Cloudflare asked the robot to prove that it is a person, and it does not try to get around that. This says nothing about the site. How to let it in: docs/RUNNING.md, “The robot customer”.'); await browser.close(); process.exit(3); }
   console.log(`FAILED at: ${step}\n${e.message}\nThe page was ${page.at}, answer ${p.seen.status}, title “${page.title}”\nIt said: ${page.text}${p.errors.length ? '\nFaults: ' + p.errors.join(' | ').slice(0, 600) : ''}`); process.exitCode = 1;
 }
 await browser.close(); process.exit();
