@@ -28,3 +28,14 @@ You need: this project from GitHub, your newest backup file, and your Cloudflare
 `npm test` does steps 4 to 6 every time: it fills a site, takes the backup, starts an empty site, puts everything back and compares each shop, part, order and photo. Do it once a year by hand too: run `npx wrangler dev --var SETUP_CODE:ANY-CODE-OF-16-SIGNS`, open the address it shows, and follow steps 4 to 7 with your real backup file. That copy has its own empty database, so nothing can happen to the live site.
 
 Cloudflare also keeps the database of the last 30 days for itself. Going back to a moment in it needs a small piece of code that is not in this project, because it would erase every order made since then.
+
+## Changing the database
+
+The live database is changed by the code itself: the tables are at the top of `worker/index.js`, and Cloudflare runs them when a new version starts. So a change goes in steps, each published on its own:
+
+1. **Add** the new table or column next to the old one (`CREATE TABLE IF NOT EXISTS`). Nothing uses it yet.
+2. **Copy** the old data into it.
+3. **Move** the code over to it, and leave the old one alone for at least two weeks, so you can go back.
+4. **Remove** the old one last.
+
+`npm test` opens the databases of older versions (`tools/site-….sql`) with today's code and fails when a row, a password or an order is lost. It also fails when the code removes or renames a table, so step 4 is always a decision: that check has to be changed for it. After step 1, add a new file of that kind and keep the old ones.

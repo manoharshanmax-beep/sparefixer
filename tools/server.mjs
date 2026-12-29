@@ -27,14 +27,14 @@ globalThis.fetch = async (url, o = {}) => {
 };
 const pay = (order, more = {}) => { const p = { id: id('pay'), order_id: order.orderId, amount: order.amount, currency: 'INR', status: 'captured', method: 'upi', ...more }; rzp.payments[p.id] = p; return { razorpay_order_id: p.order_id, razorpay_payment_id: p.id, razorpay_signature: createHmac('sha256', SECRET).update(`${p.order_id}|${p.id}`).digest('hex') }; };
 
-function start(env = {}) {
-  const db = new DatabaseSync(':memory:'), store = { alarm: null };
+function start(env = {}, before = '') {
+  const db = new DatabaseSync(':memory:'), store = { alarm: null }; db.exec(before);
   const sql = { exec(q, ...v) { const many = q.trim().split(';').filter((x) => x.trim()).length > 1; if (many) { db.exec(q); return { toArray: () => [] }; } const s = db.prepare(q), rows = s.all(...v.map((x) => (x === undefined ? null : x instanceof ArrayBuffer ? new Uint8Array(x) : x))); return { toArray: () => rows.map((r) => ({ ...r })) }; } };
   const transactionSync = (work) => { db.exec('SAVEPOINT t'); try { const r = work(); db.exec('RELEASE t'); return r; } catch (e) { db.exec('ROLLBACK TO t; RELEASE t'); throw e; } };
   const site = new SiteData({ storage: { sql, transactionSync, getAlarm: async () => store.alarm, setAlarm: async (t) => { store.alarm = t; } } }, { SETUP_CODE: 'SETUP-CODE-FOR-TESTS', ASSETS: { fetch: async () => new Response(PARTS) }, ...env });
   // One browser: it keeps its cookies.
   const visitor = (ip = '10.0.0.' + Math.floor(Math.random() * 250)) => { const jar = {}; const raw = async (method, path, body, headers = {}) => { const r = await site.fetch(new Request('https://x.test/api/' + path, { method, body: body && (typeof body === 'string' || body instanceof Uint8Array ? body : JSON.stringify(body)), headers: { origin: 'https://x.test', 'cf-connecting-ip': ip, cookie: Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; '), ...headers } })); for (const c of r.headers.getSetCookie()) { const [k, v] = c.split(';')[0].split('='); jar[k] = v; } return r; }, ask = async (...x) => { const r = await raw(...x), d = await r.json(); return { http: r.status, ...d }; }; ask.jar = jar; ask.raw = raw; return ask; };
-  return { site, visitor, store, alarm: async () => { store.alarm = null; await site.alarm(); } };
+  return { site, db, visitor, store, alarm: async () => { store.alarm = null; await site.alarm(); } };
 }
 const sixOther = (code) => String((+code + 1) % 1e6).padStart(6, '0'), third = (code) => String((+code + 2) % 1e6).padStart(6, '0');
 const PHONE = '9812300001', E164 = '+91' + PHONE;
@@ -338,4 +338,22 @@ async function world(env) {
   const w = await world(), said = [], real = console.error; console.error = (...x) => said.push(x.join(' ')); w.site.read = () => { throw Error('cannot read {"phone":"9812300001","email":"asha@x.in"}'); }; const r = await w.b('GET', 'data'); console.error = real;
   assert.equal(r.http, 500); assert.equal(said.length, 1); assert.ok(/cannot read/.test(said[0]) && !/98123|asha/.test(said[0]), said[0]);
 }
+// ---- 14. A new version opens the database of an older one and keeps everything ----
+for (const old of readdirSync(new URL('.', import.meta.url)).filter((f) => /^site-.*\.sql$/.test(f))) {
+  const now = ahead; ahead = Date.parse(old.slice(5, 15) + 'T12:30:00+05:30') - real();
+  const dump = readFileSync(new URL(old, import.meta.url), 'utf8'), plain = new DatabaseSync(':memory:'); plain.exec(dump);
+  const w = start({}, dump), tables = plain.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all().map((t) => t.name);
+  for (const t of tables) { const cols = plain.prepare(`SELECT name FROM pragma_table_info('${t}')`).all().map((c) => c.name).join(', '), rows = (db) => db.prepare(`SELECT ${cols} FROM ${t} ORDER BY 1, 2`).all(); assert.deepEqual(rows(w.db), rows(plain), `${old}: ${t} is not the same any more`); }
+  // the people come back: a password, a customer who was still signed in, and what they had
+  const pass = async (email, password) => { const a = w.visitor(), r = await a('POST', 'login', { email, password }); assert.equal(r.http, 200, r.error); return a; }, b = await pass('boss@x.in', 'a long password'), s1 = await pass('a@x.in', 'seller password'), a = w.visitor(), token = 'ab'.repeat(32);
+  const asha = w.site.one("SELECT id FROM accounts WHERE name = 'Asha Raj'").id; w.site.sql.exec('INSERT INTO sessions VALUES (?, ?, ?)', Buffer.from(await crypto.subtle.digest('SHA-256', Buffer.from(token))).toString('hex'), asha, Date.now() + 1e6); a.jar['__Host-sparefixer'] = token;
+  const all = await b('GET', 'data'), her = await a('GET', 'shop/orders'); assert.deepEqual([all.orders.length, all.shops.length, all.products.length, all.riders.length, all.accounts.length], [2, 2, 6, 1, 5]); assert.equal((her.orders || her.items).length, 2);
+  for (const o of w.site.list('orders')) assert.equal((await a('GET', 'shop/orders/' + o.id)).id, o.id);
+  // and the shop goes on: an old shop can be changed, an old order moved on, and a new one made
+  assert.equal((await s1('PUT', 'records/shops/shop-1', { ...w.site.read('shops', 'shop-1'), phone: '9876522222', rev: 0 })).http, 200); const open = w.site.list('orders').find((o) => o.status === 'Placed'); assert.equal((await s1('POST', `shop/orders/${open.id}/move`, { status: 'Confirmed', shop: 'shop-1' })).http, 200);
+  await a('PUT', 'mine', { at: Date.now(), addresses: [ADDRESS], cart: [{ key: 'sp-1@', id: 'sp-1', qty: 1, vehicle: null }] }); const c = await a('POST', 'shop/checkout', { source: 'cart', items: [{ offerId: 'sp-1', qty: 1, vehicle: null }] }); assert.equal((await a('POST', `shop/checkout/${c.id}/order`, { payment: 'cod' })).http, 200);
+  ahead = now;
+}
+// Tables only grow. A column or table goes only after no running version uses it any more, see docs/RUNNING.md.
+assert.ok(!/\b(DROP\s+(TABLE|COLUMN)|RENAME\s+(TO|COLUMN))\b/i.test(readdirSync(new URL('../worker/', import.meta.url)).map((f) => readFileSync(new URL('../worker/' + f, import.meta.url), 'utf8')).join('\n')), 'the server removes or renames something in the live database');
 console.log('All server checks passed: codes, accounts, own stock, orders, photos, delivery boys, stock, payments, returns and refunds.');
