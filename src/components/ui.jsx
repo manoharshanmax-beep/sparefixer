@@ -80,7 +80,8 @@ export function Plate({ vehicle: v }) {
 
 export function Dialog({ title, top, onClose, children, className = '' }) {
   const ref = useRef(null);
-  useEffect(() => { const d = ref.current; if (!d.open) d.showModal(); document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = ''; }; }, []);
+  // The keyboard goes back to the button that opened it.
+  useEffect(() => { const d = ref.current, from = document.activeElement; if (!d.open) d.showModal(); document.body.style.overflow = 'hidden'; return () => { document.body.style.overflow = ''; if (from?.isConnected) from.focus({ preventScroll: true }); }; }, []);
   // Drawn outside the page, so the styles of a card or list it was opened from do not reach it.
   return createPortal(
     <dialog ref={ref} className={className} aria-label={title} onCancel={(e) => { e.preventDefault(); onClose(); }} onMouseDown={(e) => e.target === ref.current && onClose()}>
