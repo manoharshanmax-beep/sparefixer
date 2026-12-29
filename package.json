@@ -12,6 +12,7 @@
     "build": "vite build && node tools/after-build.mjs",
     "preview": "vite preview",
     "test": "node tools/check.mjs && node tools/server.mjs",
+    "speed": "node tools/speed.mjs",
     "coverage": "node tools/coverage.mjs"
   },
   "dependencies": {

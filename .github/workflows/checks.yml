@@ -34,3 +34,15 @@ jobs:
       # The marketplace server is not online. Its holes are listed, and do not stop the site.
       - run: npm audit --prefix backend --audit-level=high
         continue-on-error: true
+  speed:
+    name: Tests and speed
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run speed
