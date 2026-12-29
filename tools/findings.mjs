@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 
 // Looked at and accepted: 'rule file': 'why'.
 const EXPLAINED = {
+  'js/xss-through-dom src/components/OrderPhoto.jsx': 'The preview of a photo someone just chose, as a blob: address in an <img>. An image cannot run a script there, and the server checks what the file really is.',
   'js/user-controlled-bypass src/live/LiveStore.jsx': 'The code in an email link is sent to Supabase, which checks it. The browser unlocks nothing by itself, and this file is not part of the site that is online.',
 };
 const all = process.argv.slice(2).flatMap((f) => JSON.parse(readFileSync(f, 'utf8')).runs).flatMap((run) => {
