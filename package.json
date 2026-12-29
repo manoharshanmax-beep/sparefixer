@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "test": "node tools/check.mjs && node tools/server.mjs",
     "speed": "node tools/speed.mjs",
+    "robot": "node tools/robot.mjs",
     "coverage": "node tools/coverage.mjs"
   },
   "dependencies": {
