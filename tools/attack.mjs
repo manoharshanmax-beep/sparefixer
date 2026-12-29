@@ -4,9 +4,9 @@
 // It refuses any address that is not on this computer, so it can never run against sparefixer.com.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
-// Looked at and accepted, with the reason.
+// Looked at and accepted: the name ZAP gives it, and why.
 const EXPLAINED = {
-  10055: 'CSP: style-src has “unsafe-inline” because the map and the 3D view write styles into the page. Scripts are not allowed that way.',
+  'CSP: style-src unsafe-inline': 'The map and the 3D view write styles into the page. Scripts are not allowed that way.',
 };
 const [what, ...rest] = process.argv.slice(2);
 if (what === 'prepare') {
@@ -34,7 +34,7 @@ if (what === 'prepare') {
   let bad = 0; const level = ['info', 'low', 'medium', 'high'], seen = new Set();
   for (const file of rest) for (const s of JSON.parse(readFileSync(file, 'utf8')).site || []) for (const a of s.alerts || []) {
     const key = a.pluginid + a.riskcode + a.name; if (seen.has(key)) continue; seen.add(key);
-    const why = EXPLAINED[a.pluginid], fails = +a.riskcode >= 2 && !why; bad += fails;
+    const why = EXPLAINED[a.name], fails = +a.riskcode >= 2 && !why; bad += fails;
     console.log(`${fails ? 'FIX ' : why ? 'known' : 'note'} ${level[a.riskcode].padEnd(6)} ${a.pluginid} ${a.name}, ${a.count} times${why ? `\n      ${why}` : ''}`); for (const i of (a.instances || []).slice(0, fails ? 5 : 1)) console.log(`      ${i.method} ${i.uri} ${(i.param || '').slice(0, 60)} ${(i.evidence || '').slice(0, 100)}`);
   }
   console.log(bad ? `${bad} findings have to be fixed or explained in tools/attack.mjs.` : 'Nothing that has to be fixed.'); process.exit(bad ? 1 : 0);
