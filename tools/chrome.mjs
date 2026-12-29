@@ -21,9 +21,9 @@ export async function chrome() {
   // A page in its own private window. `slow` is a cheap phone with ordinary 4G: 4 Mbit/s and 100 ms.
   async function page({ width = 390, height = 844, mobile = true, slow = false, first = '' } = {}) {
     const { browserContextId } = await ask('Target.createBrowserContext'), { targetId } = await ask('Target.createTarget', { url: 'about:blank', browserContextId }), { sessionId } = await ask('Target.attachToTarget', { targetId, flatten: true });
-    const send = (method, params) => ask(method, params, sessionId), errors = [];
-    hears.push((m) => { if (m.sessionId === sessionId && m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); });
-    await Promise.all(['Page', 'Runtime', 'Network'].map((x) => send(x + '.enable')));
+    const send = (method, params) => ask(method, params, sessionId), errors = [], seen = {};
+    hears.push((m) => { if (m.sessionId === sessionId && m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); if (m.sessionId === sessionId && m.method === 'Network.responseReceived' && m.params.type === 'Document') seen.status = m.params.response.status; if (m.sessionId === sessionId && m.method === 'Log.entryAdded' && m.params.entry.source === 'security') errors.push(m.params.entry.text); });
+    await Promise.all(['Page', 'Runtime', 'Network', 'Log'].map((x) => send(x + '.enable')));
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile }); if (mobile) await send('Emulation.setTouchEmulationEnabled', { enabled: true });
     await send('Network.setBypassServiceWorker', { bypass: true }); if (first) await send('Page.addScriptToEvaluateOnNewDocument', { source: first });
     const run = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; };
@@ -42,7 +42,7 @@ export async function chrome() {
       else for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
     };
     const key = async (k, code = 0) => { for (const type of ['keyDown', 'keyUp']) await send('Input.dispatchKeyEvent', { type, key: k, code: k, windowsVirtualKeyCode: code, ...(k === 'Enter' && type === 'keyDown' && { text: '\r' }) }); };
-    return { send, run, until, find, press, key, errors, type: (text) => send('Input.insertText', { text }), open: (url) => send('Page.navigate', { url }), shot: async () => Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'), close: () => ask('Target.disposeBrowserContext', { browserContextId }) };
+    return { send, run, until, find, press, key, errors, seen, type: (text) => send('Input.insertText', { text }), open: (url) => send('Page.navigate', { url }), shot: async () => Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'), close: () => ask('Target.disposeBrowserContext', { browserContextId }) };
   }
   return { page, close: async () => { await ask('Browser.close').catch(() => {}); run.kill(); } };
 }

@@ -22,6 +22,8 @@ try {
   step = 'no page has a fault'; if (p.errors.length) throw Error(p.errors[0].slice(0, 300));
   console.log(`${site} works. ${((Date.now() - began) / 1000).toFixed(0)} seconds.`);
 } catch (e) {
-  console.log(`FAILED at: ${step}\n${e.message}\nThe page was ${await p.run('location.href').catch(() => 'not open')}\nIt said: ${await p.run("(document.querySelector('dialog[open]') || document.querySelector('main'))?.innerText.replace(/\\s+/g, ' ').slice(0, 300)").catch(() => '')}`); process.exitCode = 1;
+  // What the page really was: the site, an error page, or a check for robots by Cloudflare.
+  const page = await p.run("({ at: location.href, title: document.title, text: (document.querySelector('dialog[open]') || document.querySelector('main') || document.body)?.innerText.replace(/\\s+/g, ' ').slice(0, 300) })").catch(() => ({}));
+  console.log(`FAILED at: ${step}\n${e.message}\nThe page was ${page.at}, answer ${p.seen.status}, title “${page.title}”\nIt said: ${page.text}${p.errors.length ? '\nFaults: ' + p.errors.join(' | ').slice(0, 600) : ''}`); process.exitCode = 1;
 }
 await browser.close(); process.exit();
