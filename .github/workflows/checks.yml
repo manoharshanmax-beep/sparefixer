@@ -19,3 +19,18 @@ jobs:
         with: { output: scan, category: '${{ matrix.language }}' }
       - name: List the findings, and fail on one that is not explained
         run: node tools/findings.mjs scan/*.sarif
+  parts-list:
+    name: Parts list and known holes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm sbom --package-lock-only --sbom-format cyclonedx > parts-list.json
+      - uses: actions/upload-artifact@v4
+        with: { name: parts-list, path: parts-list.json, retention-days: 90 }
+      - run: npm audit --audit-level=high
+      # The marketplace server is not online. Its holes are listed, and do not stop the site.
+      - run: npm audit --prefix backend --audit-level=high
+        continue-on-error: true
