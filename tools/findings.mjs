@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 
 // Looked at and accepted: 'rule file': 'why'.
 const EXPLAINED = {
+  'js/user-controlled-bypass src/live/LiveStore.jsx': 'The code in an email link is sent to Supabase, which checks it. The browser unlocks nothing by itself, and this file is not part of the site that is online.',
 };
 const all = process.argv.slice(2).flatMap((f) => JSON.parse(readFileSync(f, 'utf8')).runs).flatMap((run) => {
   const rules = new Map([run.tool.driver, ...(run.tool.extensions || [])].flatMap((t) => t.rules || []).map((r) => [r.id, r]));

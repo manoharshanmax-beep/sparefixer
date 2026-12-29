@@ -9,6 +9,7 @@ import { problem } from './log.js';
 import { checkMoney, lastCheck } from './money.js';
 import { canBuy } from '../src/services/fitment.js';
 import { UNPAID } from '../src/services/orders.js';
+import { pick } from '../src/services/random.js';
 import { SETUP } from './setup.js';
 
 const site = (env) => env.DATA.get(env.DATA.idFromName('site'), { locationHint: 'apac' });
@@ -232,7 +233,7 @@ export class SiteData extends DurableObject {
     if (a?.blocked) throw new Refused('This account is blocked. Contact Sparefixer.', 403);
     // Few codes a day for one account, so nobody can keep guessing at it. The password still works.
     if (bySms) { this.limit(`sms day ${role} ${phone}`, role === 'admin' ? 5 : 10, 1440); this.limit('sms today', 300, 1440); }
-    const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1e6).padStart(6, '0'), salt = random(8), hash = await sha(salt + code), n = old?.n || 0, until = now + LIFE;
+    const code = String(pick(1e6)).padStart(6, '0'), salt = random(8), hash = await sha(salt + code), n = old?.n || 0, until = now + LIFE;
     this.sql.exec('INSERT OR REPLACE INTO codes VALUES (?, ?, ?, ?)', id, `${salt}$${hash}$`, n, until);
     if (bySms) {
       const r = await fetch(this.env.SMS_URL || 'https://api.startmessaging.com/otp/send', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': this.env.SMS_KEY }, body: JSON.stringify({ phoneNumber: '+91' + phone, variables: { otp: code, appName: 'Sparefixer' } }), signal: AbortSignal.timeout(15000) }).catch((e) => ({ ok: false, status: e.name }));

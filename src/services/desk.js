@@ -6,6 +6,7 @@
 //   put, stock(lines, sign), notify, bought(lines)  what an order changes
 //   photo(id)     whether this customer added that photo    keepPhotos(ids, order)     ties photos to their order
 //   once(work)    does all of it or, when something fails, nothing
+import { pick } from './random.js';
 import { cancelReason, RETURN_REASONS } from '../data/delivery.js';
 import { isName } from './account.js';
 import { plain, vehicleName, withId } from './fitment.js';
@@ -33,7 +34,7 @@ function place(s, c, { payment, checked, total }) {
   if (total != null && total !== q.total) no(`A price changed while you were here. The total is now ₹${q.total.toLocaleString('en-IN')}. Press again if you agree.`, 409, 'price_changed');
   if (q.lines.some((l) => l.fit === 'check') && !checked) no('Match the part number with your old part first, then tick the box', 409, 'unchecked');
   if (q.lines.some((l) => { const x = shots(c, l); return x && !(s.photo(x.vehicle) && s.photo(x.part)); })) no('Add a photo of your vehicle and of the old part first', 422, 'photos');
-  const at = Date.now(), id = 'SF' + at.toString(36).toUpperCase() + String(crypto.getRandomValues(new Uint16Array(1))[0] % 1000).padStart(3, '0'), product = (l) => s.productById.get(l.offerId);
+  const at = Date.now(), id = 'SF' + at.toString(36).toUpperCase() + String(pick(1000)).padStart(3, '0'), product = (l) => s.productById.get(l.offerId);
   const lines = q.lines.map((l) => ({ productId: l.offerId, name: l.name, brand: l.brand, partNo: l.partNo, qty: l.qty, price: l.price, ...(!l.price && l.mrp && { mrp: l.mrp }), fit: l.fit, sellerId: product(l).sellerId || null, shopId: product(l).shopId || null, shop: l.shop, method: q.shops.find((x) => x.id === l.shopId).method, vehicle: l.vehicle ? vehicleName(l.vehicle) : 'Universal', car: l.vehicle, ...(l.photos && { photos: shots(c, l) }) })), status = online ? UNPAID : 'Placed';
   const order = { id, accountId: s.account.id, customer: isName(s.account.name) ? address.name : s.account.name, address: s.checkAddress ? s.checkAddress(address) : address, payment: online ? 'online' : 'cod', fee: q.shippingNote ? null : q.shipping, note: c.note, ...(s.account.guess && { unproven: true }), ...(+s.settings.returnDays > 0 && { returnDays: +s.settings.returnDays }), at, status, log: [{ status, at }], demo: !!s.test, total: q.total, expected: Object.fromEntries(q.shops.filter((x) => x.expected).map((x) => [x.id, x.expected])), checkout: c.id, source: c.source, lines };
   const work = [s.put('orders', order), s.stock(lines, -1), s.keep({ ...c, payment: order.payment, order: { id, status: online ? 'payment_pending' : 'placed' } })];

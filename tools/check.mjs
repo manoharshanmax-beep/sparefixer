@@ -9,6 +9,7 @@ import { cancelReason, delivers, reaches, REASONS, RETURN_REASONS } from '../src
 import { inIndia, readFound, readPlace, savedTowns, uniquePlaces } from '../src/services/address.js';
 import { cancelled, isGone, moved, needsPhotos, nextSteps, orderJson, quote, stateOf, STATUSES } from '../src/services/orders.js';
 import { judge } from '../src/services/photoCheck.js';
+import { pick } from '../src/services/random.js';
 import { perPeriod, splitBy, totals } from '../src/services/sales.js';
 import { OSM } from '../src/services/osm.js';
 import { CATEGORIES, GROUPED, kindsIn, subOf } from '../src/data/categories.js';
@@ -273,4 +274,6 @@ for (const [kind, groups] of Object.entries(SEE_THROUGH)) {
   assert.deepEqual([...missing].filter((x) => !['many parts', 'Bosch', 'SF1', 'Asha', 'See'].includes(x)), []); setWords(null); delete globalThis.__miss; assert.equal(tr('Add to cart'), 'Add to cart');
 }
 
+// Codes: every number is as likely as any other.
+const tally = Array(10).fill(0); for (let i = 0; i < 1e5; i++) tally[pick(10)]++; assert(tally.every((n) => n > 9500 && n < 10500), tally.join(' ')); assert(Array.from({ length: 2000 }, () => pick(1000)).every((n) => n >= 0 && n < 1000));
 console.log(`All checks passed: ${parts.length} part numbers, ${PART_TYPES.length} part types.`);
