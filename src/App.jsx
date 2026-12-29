@@ -1,26 +1,26 @@
-import { lazy } from 'react';
-import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { createRoutesFromElements, matchRoutes, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import Layout from './components/Layout.jsx';
-import Home from './pages/Home.jsx';
 import NotFound from './pages/NotFound.jsx';
+import { later } from './services/later.js';
 import { LIVE } from './services/live.js';
 
 // Each page file is its own download, fetched when first opened.
-const from = (load, name) => lazy(() => load().then((m) => ({ default: m[name] })));
 const catalogue = () => import('./pages/Catalogue.jsx'), shopping = () => import('./pages/Shopping.jsx'), shops = () => import('./pages/Shops.jsx'), info = () => import('./pages/Info.jsx');
 // With a marketplace server (VITE_API_URL) these areas come from src/live, without one from the demo pages.
 const account = LIVE ? () => import('./live/Account.jsx') : () => import('./pages/Account.jsx'), seller = LIVE ? () => import('./live/Seller.jsx') : () => import('./pages/Seller.jsx');
 const checkout = () => import('./pages/Checkout.jsx'), orders = () => import('./pages/Orders.jsx'), delivery = LIVE ? () => import('./live/Delivery.jsx') : null, admin = LIVE ? () => import('./live/Admin.jsx') : () => import('./pages/Admin.jsx');
-const page = (load, name) => { const P = from(load, name); return <P />; };
+const page = (load, name) => { const P = later(load, name); return <P />; };
 
 // Addresses that were used before 25 December 2026.
 const OldConfirmed = () => <Navigate to={`/order/success/${useParams().id}`} replace />;
 
 export default function App() { return ROUTES; }
+// The code of the page that is opened first, so it is drawn straight away.
+export const firstPage = () => Promise.all((matchRoutes(createRoutesFromElements(ROUTES.props.children), location, import.meta.env.BASE_URL) || []).map((m) => m.route.element?.type.fetch?.()));
 const ROUTES = (
   <Routes>
     <Route element={<Layout />}>
-      <Route index element={<Home />} />
+      <Route index element={page(() => import('./pages/Home.jsx'), 'default')} />
       <Route path="parts" element={page(catalogue, 'Parts')} />
       <Route path="products" element={page(catalogue, 'Products')} />
       <Route path="product/:slug" element={page(() => import('./pages/Product.jsx'), 'default')} />

@@ -8,12 +8,12 @@ import { Dialog, Field, Loading, Note, isEmail, isPhone, need, useForm } from '.
 import Language from './Language.jsx';
 import Otp from './Otp.jsx';
 import { LIVE } from '../services/live.js';
+import { ROLES } from '../services/account.js';
 import { demoCheck, demoCode } from '../services/otp.js';
 
-const SignIn = LIVE ? lazy(() => import('../live/SignIn.jsx')) : null;
+export { isSeller, ROLES } from '../services/account.js';
 
-export const ROLES = { customer: 'Customer', seller: 'Spare parts seller', mechanic: 'Mechanic', provider: 'Service provider', centre: 'Authorised service centre', admin: 'Administrator' };
-export const isSeller = (a) => ['seller', 'mechanic', 'provider', 'centre'].includes(a?.role);
+const SignIn = LIVE ? lazy(() => import('../live/SignIn.jsx')) : null;
 
 // The whole logo as it is on the business card, in brushed steel.
 export const LogoStamp = () => <svg className="stamp" viewBox="0 0 525 243" aria-hidden="true"><defs><linearGradient id="steel" x1="0" y1="0" x2=".35" y2="1"><stop stopColor="var(--steel-1)" /><stop offset="1" stopColor="var(--steel-2)" /></linearGradient></defs>{[MARK, WORD].map(([steel, red]) => <g key={red}><path fill="url(#steel)" d={steel} /><path fill="var(--red)" d={red} /></g>)}</svg>;

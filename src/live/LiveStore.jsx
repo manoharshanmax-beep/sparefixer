@@ -10,7 +10,7 @@ import { canBuy, finishVehicle, fitFor, isQuick, plain, priceFor, vehicleName } 
 import { useVehicle } from '../context/useVehicle.js';
 import { setLanguage } from '../i18n/index.js';
 import { looking } from '../services/looking.js';
-import { metres } from '../services/location.js';
+import { metres } from '../services/metres.js';
 import { forget, load, save } from '../services/storage.js';
 import { onNews } from '../services/news.js';
 import { auth, call, listen, listenAgain } from './api.js';

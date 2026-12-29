@@ -10,15 +10,14 @@ import { AskStock } from './BuyButtons.jsx';
 import { Dialog, Loading, Plate } from './ui.jsx';
 import Language from './Language.jsx';
 import Search from './Search.jsx';
-import VehiclePicker from './VehiclePicker.jsx';
 import { looking, modelInAddress } from '../services/looking.js';
-import ProfileDialog from './ProfileDialog.jsx';
-import { missing } from '../services/account.js';
-import LoginDialog, { isSeller, ROLES } from './LoginDialog.jsx';
-import PlacePicker from './PlacePicker.jsx';
+import { isSeller, missing, ROLES } from '../services/account.js';
 import { AREA } from '../data/delivery.js';
+import { later } from '../services/later.js';
 import { LIVE } from '../services/live.js';
 
+// Windows most visits never open. They are fetched right after the page itself, so they still open at once.
+const LoginDialog = later(() => import('./LoginDialog.jsx')), VehiclePicker = later(() => import('./VehiclePicker.jsx')), PlacePicker = later(() => import('./PlacePicker.jsx')), ProfileDialog = later(() => import('./ProfileDialog.jsx'));
 const Ask = LIVE ? lazy(() => import('../live/Dialogs.jsx').then((m) => ({ default: m.Ask }))) : null, Book = LIVE ? lazy(() => import('../live/Dialogs.jsx').then((m) => ({ default: m.Book }))) : null;
 
 const Shapes = ({ of: [steel, red], view }) => <svg viewBox={view} aria-hidden="true"><path fill="currentColor" d={steel} /><path fill="var(--red)" d={red} /></svg>;
@@ -95,6 +94,7 @@ export default function Layout() {
   useEffect(() => { if (menu !== 'account') return; const f = (e) => !e.target.closest?.('.account-wrap') && setMenu(''); document.addEventListener('pointerdown', f); return () => document.removeEventListener('pointerdown', f); }, [menu]);
   const go = useNavigate();
   useEffect(startLean, []);
+  useEffect(() => { const get = () => setTimeout(() => [LoginDialog, VehiclePicker, PlacePicker, ProfileDialog].forEach((w) => w.fetch()), 800); if (document.readyState === 'complete') get(); else addEventListener('load', get, { once: true }); }, []);
   useEffect(() => startGlide(go), [go]);
   useEffect(pageArrived, [pathname, search]);
   const cartCount = data.cart.reduce((n, l) => n + l.qty, 0);
@@ -132,10 +132,12 @@ export default function Layout() {
       <CompareTray />
       <Tabs cartCount={cartCount} menu={menu} setMenu={setMenu} />
       {menu === 'drawer' && <Drawer close={() => setMenu('')} />}
+      <Suspense fallback={null}>
       {menu === 'place' && <Dialog title="Where are you?" onClose={() => setMenu('')}><PlacePicker onDone={() => setMenu('')} /></Dialog>}
       {s.ready && account && !dialog && !/^\/(sell|checkout|payment|order\/)/.test(pathname) && missing(account).length > 0 && <ProfileDialog key={account.id} />}
       {dialog?.name === 'vehicle' && <VehicleDialog />}
       {dialog?.name === 'login' && <LoginDialog reason={dialog.reason} step={dialog.step} start={dialog.who} forgot={dialog.forgot} onClose={() => { setDialog(null); dialog.onCancel?.(); }} onDone={(a) => { setDialog(dialog.then || null); if (dialog.next) nav(dialog.next); else if (!dialog.reason && a.role !== 'customer') nav(a.role === 'admin' ? '/admin' : '/seller'); }} />}
+      </Suspense>
       {!LIVE && dialog?.name === 'ask' && <AskStock product={dialog.product} vehicle={dialog.vehicle} about={dialog.about} onClose={() => setDialog(null)} />}
       {LIVE && dialog?.name === 'ask' && <Suspense fallback={null}><Ask product={dialog.product} shop={dialog.shop} vehicle={dialog.vehicle} about={dialog.about === 'quote' || dialog.about === 'price' ? 'quote' : 'stock'} onClose={() => setDialog(null)} /></Suspense>}
       {LIVE && dialog?.name === 'book' && <Suspense fallback={null}><Book shop={dialog.shop} onClose={() => setDialog(null)} /></Suspense>}

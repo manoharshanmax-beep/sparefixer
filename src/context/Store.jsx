@@ -11,14 +11,14 @@ import { PART_TYPES, partTypeByName } from '../data/partTypes.js';
 import { canBuy, fitFor, isQuick, lacks, onRequest, vehicleName } from '../services/fitment.js';
 import { useVehicle } from './useVehicle.js';
 import { looking } from '../services/looking.js';
-import { metres } from '../services/location.js';
-import { answer, demoDesk } from '../services/demo.js';
-import { assignRider, cancelParts, moveParts, moveReturn } from '../services/desk.js';
+import { metres } from '../services/metres.js';
 import { language, setLanguage } from '../i18n/index.js';
 import { tellNews } from '../services/news.js';
 import { isGone, labelOf, lineWith, methodOf, orderShops } from '../services/orders.js';
 
 const { api } = db;
+// The order desk in this browser, only for a copy of the site without a server.
+const offline = () => Promise.all([import('../services/demo.js'), import('../services/desk.js')]).then(([a, b]) => ({ ...a, ...b }));
 export const Store = createContext(null);
 export const useStore = () => useContext(Store);
 
@@ -203,16 +203,16 @@ export function StoreProvider({ children }) {
   // A shop and the admin move their part of an order along. The customer is told each time. `shop` is one shop of the order, or all of them.
   // `how` is a delivery date, or the courier with its tracking number.
   const work = useCallback(async (order, step, body, inBrowser) => {
-    if (online) { const r = await ask(api('POST', `shop/orders/${order.id}/${step}`, body)); setShared((s) => ({ ...s, orders: s.orders.map((o) => (o.id === order.id ? r.order : o)) })); } else await ask(Promise.resolve().then(() => inBrowser(demoDesk(now.current)).done));
+    if (online) { const r = await ask(api('POST', `shop/orders/${order.id}/${step}`, body)); setShared((s) => ({ ...s, orders: s.orders.map((o) => (o.id === order.id ? r.order : o)) })); } else await ask(offline().then((d) => inBrowser(d.demoDesk(now.current), d).done));
   }, [online, ask]);
   const moveOrder = useCallback(async (order, status, { shop, reason, ...how } = {}) => {
     const shops = shop ? [shop] : orderShops(order);
-    await work(order, 'move', { status, shop, reason, ...how }, (s) => (isGone(status) ? cancelParts(s, order, shops, reason || '', s.account.id, { as: status }) : moveParts(s, order, shops, status, how)));
+    await work(order, 'move', { status, shop, reason, ...how }, (s, d) => (isGone(status) ? d.cancelParts(s, order, shops, reason || '', s.account.id, { as: status }) : d.moveParts(s, order, shops, status, how)));
     if (online && isGone(status)) reload(true); // the stock went back
     toast(status === 'Confirmed' ? 'Order accepted' : isGone(status) ? `Order ${status.toLowerCase()}` : `Order marked ${labelOf(status, methodOf(order, shops[0])).toLowerCase()}`);
   }, [work, online, reload, toast]);
-  const giveOrder = useCallback(async (order, rider, shop) => { await work(order, 'assign', { shop, rider: rider?.id || null }, (s) => assignRider(s, order, shop ? [shop] : orderShops(order), rider)); toast(rider ? `${rider.name} brings this order` : 'Nobody is set to bring this order'); }, [work, toast]);
-  const answerReturn = useCallback(async (order, id, body) => { await work(order, 'return', { ...body, id }, (s) => moveReturn(s, order, id, body)); if (online) reload(true); toast('Return updated'); }, [work, online, reload, toast]);
+  const giveOrder = useCallback(async (order, rider, shop) => { await work(order, 'assign', { shop, rider: rider?.id || null }, (s, d) => d.assignRider(s, order, shop ? [shop] : orderShops(order), rider)); toast(rider ? `${rider.name} brings this order` : 'Nobody is set to bring this order'); }, [work, toast]);
+  const answerReturn = useCallback(async (order, id, body) => { await work(order, 'return', { ...body, id }, (s, d) => d.moveReturn(s, order, id, body)); if (online) reload(true); toast('Return updated'); }, [work, online, reload, toast]);
   const paidBack = useCallback(async (order, refund, reference) => { await work(order, 'repaid', { refund, reference }); toast('Marked as paid back'); }, [work, toast]);
   // Many parts of a price list in a few requests. Answers what could not be saved, and why.
   const putMany = useCallback(async (list) => {
@@ -267,7 +267,7 @@ export function StoreProvider({ children }) {
 
   // The checkout and the orders: asked from the site's server, which gets the newest cart and addresses first, or from the demo desk in this browser.
   const server = useCallback(async (method, path, body) => {
-    if (!db.server.on) return answer(() => now.current, method, path, body);
+    if (!db.server.on) return (await offline()).answer(() => now.current, method, path, body);
     await send();
     const r = await api(method, 'shop' + path, body).catch((e) => { if (e.status === 401 && db.server.me) reload(true); throw e; });
     return r.html ? new Blob([r.html], { type: 'text/html' }) : r;

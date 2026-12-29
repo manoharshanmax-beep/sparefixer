@@ -10,7 +10,9 @@ import { Field, isPhone, need, Note, useForm, useSeo } from '../components/ui.js
 // What a question can be about. `text` starts the message.
 const TOPICS = { order: [Package, 'An order', 'Order question'], product: [Wrench, 'A product', 'Product question'], delivery: [Truck, 'Delivery', 'Delivery question'], payment: [CreditCard, 'Payment', 'Payment question'] };
 
-export default function Support() {
+// The name and number are filled in as soon as the server has said who this is.
+export default function Support() { return <Page key={useStore().account?.id || ''} />; }
+function Page() {
   const { account, put, online } = useStore(), [q] = useSearchParams(), order = /^SF\w+$/.test(q.get('order') || '') ? q.get('order') : '', [topic, setTopic] = useState(TOPICS[q.get('topic')] ? q.get('topic') : order ? 'order' : ''), [state, setState] = useState(''), [problem, setProblem] = useState('');
   const form = useForm({ order, name: account && !isName(account.name) ? account.name : '', phone: account?.phone || '', text: '' }, { name: need('your name'), phone: isPhone, text: need('your question') }), v = form.values;
   useSeo('Customer service', 'Call, email or message Sparefixer about an order, a product, a delivery or a payment.');

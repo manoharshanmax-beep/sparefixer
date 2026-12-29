@@ -1,4 +1,7 @@
 // Rules about one person's own things, the same with and without the marketplace server. Covered by `npm test`.
+// ---- Kinds of accounts ----
+export const ROLES = { customer: 'Customer', seller: 'Spare parts seller', mechanic: 'Mechanic', provider: 'Service provider', centre: 'Authorised service centre', admin: 'Administrator' };
+export const isSeller = (a) => ['seller', 'mechanic', 'provider', 'centre'].includes(a?.role);
 // ---- Profile ----
 export const AGE = [13, 110];
 export const isAge = (v) => (v === '' || v == null || (/^\d{1,3}$/.test(String(v).trim()) && +v >= AGE[0] && +v <= AGE[1]) ? '' : `Enter your age in whole years, from ${AGE[0]} to ${AGE[1]}`);

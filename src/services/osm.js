@@ -1,3 +1,5 @@
+import { meters } from './metres.js';
+
 export const OSM = (() => {
   // The same rules select Overpass objects and classify the returned tags.
   const rules = [
@@ -123,13 +125,6 @@ export const OSM = (() => {
     return [...found];
   }
   const safeUrl = (v) => (/^https?:\/\/[^\s]+$/i.test(v || '') ? v : '');
-  function meters(a, b) {
-    const rad = Math.PI / 180;
-    const h =
-      Math.sin(((a.lat - b.lat) * rad) / 2) ** 2 +
-      Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(((a.lng - b.lng) * rad) / 2) ** 2;
-    return 12742000 * Math.asin(Math.sqrt(Math.min(1, h)));
-  }
   function businesses(elements) {
     const ids = new Set(),
       names = new Map(),

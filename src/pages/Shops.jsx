@@ -10,7 +10,7 @@ import { fitFor, vehicleName } from '../services/fitment.js';
 import { searchParts } from '../services/search.js';
 import { dateText, inr } from '../services/text.js';
 import MapPage, { NearList } from '../components/ShopFinder.jsx';
-import { isSeller } from '../components/LoginDialog.jsx';
+import { isSeller } from '../services/account.js';
 import { Cards } from '../components/Listing.jsx';
 import ReportForm from '../components/ReportForm.jsx';
 import { kindLabel, mapPath, OpenState, RemoveShop, SELLS, ratingOf, ShopFront, telOf, useSaveShop } from '../components/Shops.jsx';

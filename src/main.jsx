@@ -8,7 +8,7 @@ import { LiveStoreProvider } from './live/LiveStore.jsx';
 import { LIVE } from './services/live.js';
 import { load } from './services/storage.js';
 import { language, onLanguage, setLanguage } from './i18n/index.js';
-import App from './App.jsx';
+import App, { firstPage } from './App.jsx';
 
 // Accounts and sign-in belong to one address.
 if (location.hostname === 'www.sparefixer.com') location.replace('https://sparefixer.com' + location.pathname + location.search + location.hash);
@@ -31,7 +31,7 @@ class Guard extends Component {
 // Another language builds the pages again, while the store keeps the cart, the sign-in and the open window.
 const Pages = () => <App key={useSyncExternalStore(onLanguage, language)} />;
 // The chosen language comes first, so no page starts in English and changes.
-setLanguage(load('lang', 'en')).catch(() => {}).finally(() => createRoot(document.getElementById('root')).render(
+Promise.all([setLanguage(load('lang', 'en')).catch(() => {}), Promise.race([firstPage(), new Promise((ok) => setTimeout(ok, 2000))])]).finally(() => createRoot(document.getElementById('root')).render(
   <StrictMode><Guard><BrowserRouter basename={import.meta.env.BASE_URL}><Provider><Pages /></Provider></BrowserRouter></Guard></StrictMode>,
 ));
 if (import.meta.env.PROD && 'serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {}));

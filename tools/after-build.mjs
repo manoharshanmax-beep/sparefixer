@@ -1,6 +1,7 @@
 // Runs after `vite build`: writes the sitemap, and a 404.html copy of the app so that
 // GitHub Pages can open addresses like /products directly.
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { CATEGORIES, GROUPED } from '../src/data/categories.js';
 import { GUIDES } from '../src/data/guides.js';
 import { PART_TYPES } from '../src/data/partTypes.js';
@@ -15,3 +16,10 @@ for (const p of read('parts').items) paths.push(`product/${slug([p.brand, p.name
 writeFileSync('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `<url><loc>https://sparefixer.com/${p}</loc></url>`).join('\n')}\n</urlset>\n`);
 copyFileSync('dist/index.html', 'dist/404.html');
 console.log(`sitemap.xml: ${paths.length} pages`);
+
+const files = readdirSync('dist/assets'), first = readFileSync('dist/index.html', 'utf8').match(/assets\/(index-[\w-]+\.js)/)[1];
+// What every visitor downloads before the first page shows. A build over the limit fails, so Cloudflare keeps the version that is online. Speed itself is measured by `npm run speed`.
+if (!process.env.VITE_API_URL) for (const [what, file, most] of [['code', first, 160], ['styles', files.find((f) => /^index-.*\.css$/.test(f)), 22]]) {
+  const kb = gzipSync(readFileSync('dist/assets/' + file)).length / 1024; console.log(`first download, ${what}: ${kb.toFixed(0)} of ${most} KB`);
+  if (kb > most) { console.error(`The ${what} of the first page grew over ${most} KB. Load new things later (src/services/later.js), or raise the limit in tools/after-build.mjs on purpose.`); process.exit(1); }
+}
