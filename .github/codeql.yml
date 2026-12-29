@@ -1,0 +1,2 @@
+# The code scan leaves out what is not run: made files, and the tests' own stand-ins.
+paths-ignore: [dist, backend/test, backend/local, '**/*.sql']

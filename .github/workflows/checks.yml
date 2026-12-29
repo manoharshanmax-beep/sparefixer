@@ -1,0 +1,21 @@
+# Runs on every pull request, on every push to main and once a week, because new holes are found in old code too.
+# Results: the Actions tab. What the code scan finds is also under Security, Code scanning.
+name: Checks
+on: { push: { branches: [main] }, pull_request: {}, schedule: [{ cron: '23 3 * * 1' }], workflow_dispatch: {} }
+permissions: { contents: read }
+concurrency: { group: 'checks-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  code-scan:
+    name: Code scan (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read, security-events: write }
+    strategy: { fail-fast: false, matrix: { language: [javascript-typescript, actions] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v4
+        with: { languages: '${{ matrix.language }}', build-mode: none, queries: security-extended, config-file: ./.github/codeql.yml }
+      - uses: github/codeql-action/analyze@v4
+        with: { output: scan, category: '${{ matrix.language }}' }
+      - name: List the findings, and fail on one that is not explained
+        run: node tools/findings.mjs scan/*.sarif
