@@ -5,6 +5,7 @@ import { useStore } from '../context/Store.jsx';
 import { isAge, isName } from '../services/account.js';
 import { dateText } from '../services/text.js';
 import { ChangePassword, ROLES } from '../components/LoginDialog.jsx';
+import Alerts from '../components/Alerts.jsx';
 import Language from '../components/Language.jsx';
 import { AddressLines } from '../components/AddressForm.jsx';
 import LocationDialog from '../components/LocationDialog.jsx';
@@ -61,5 +62,6 @@ export function Notifications() {
   useSeo('Notifications', '', { index: false });
   const mine = notices.filter((n) => n.to === accountId).sort((a, b) => b.at - a.at);
   return <div className="wrap page"><div className="stack" style={{ maxWidth: 760 }}><div className="between"><h1>Notifications</h1>{mine.some((n) => !n.read) && <button className="link" onClick={() => mine.filter((n) => !n.read).forEach((n) => put('notices', { ...n, read: true }))}>Mark all as read</button>}</div>
+    {account && <Alerts full>{account.role === 'customer' ? 'Get told when your order moves' : 'Get told when an order comes in'}</Alerts>}
     {!account ? <NeedAccount /> : mine.length ? <div className="sheet rows" style={{ paddingBlock: 4 }}>{mine.map((n) => <div key={n.id} className="between" style={{ paddingBlock: 14 }}><div><p style={{ fontWeight: n.read ? 400 : 620 }}>{n.text}</p><span className="small faint">{dateText(n.at)}</span></div>{n.link && <Link className="btn line sm" to={n.link} onClick={() => !n.read && put('notices', { ...n, read: true })}>Open</Link>}</div>)}</div> : <Empty title="No notifications">Order updates and visit requests will appear here.</Empty>}</div></div>;
 }

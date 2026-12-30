@@ -12,6 +12,7 @@ import { canStop } from '../services/orders.js';
 import { fullCopy, putBackCopy, readCopy } from '../services/backup.js';
 import { api, get, local, newId } from '../services/storage.js';
 import OrderWork, { openReturns, Payments as PaymentList } from '../components/OrderWork.jsx';
+import Alerts from '../components/Alerts.jsx';
 import StockList from '../components/StockList.jsx';
 import { dateText, download, inSentence, plural, searchable, toCsv } from '../services/text.js';
 import { ChangePassword, DemoNote, isSeller, PasswordForm, SetupForm } from '../components/LoginDialog.jsx';
@@ -48,6 +49,7 @@ function Overview() {
   const { accounts, shops, published, orders, reports, products, online, account, byCode, lastBackup } = useStore();
   const by = CATEGORIES.map((c) => [c.name, published.filter((p) => p.cat === c.id).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
   return <><p className="soft">{online ? 'Shops, accounts, parts, orders and reports are live on the site.' : 'Counted from this browser’s demo data and the bundled catalogue.'}</p>
+    <Alerts>Get told when an order comes in</Alerts>
     {byCode && <Note>You signed in with a code. <Link className="link" to="/admin/settings">Set a new password</Link> now, while the old one is not needed.</Note>}
     {online && !account.phone && <Note kind="warn">No mobile number is registered for you. <Link className="link" to="/account">Add it</Link>, so a code by SMS can let you in if you forget the password.</Note>}
     {online && Date.now() - lastBackup > 7 * 864e5 && <Note kind="warn">{lastBackup ? `The last full backup is from ${dateText(lastBackup)}.` : 'There is no full backup yet.'} <Link className="link" to="/admin/catalogue">Download one</Link> and keep it somewhere safe.</Note>}

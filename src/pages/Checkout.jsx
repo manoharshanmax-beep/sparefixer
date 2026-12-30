@@ -12,6 +12,7 @@ import { isName } from '../services/account.js';
 import { payOnline } from '../services/razorpay.js';
 import { categoryOf } from '../data/categories.js';
 import { typeOf } from '../data/types.js';
+import Alerts from '../components/Alerts.jsx';
 import { AddressLines, addressText } from '../components/AddressForm.jsx';
 import LocationDialog from '../components/LocationDialog.jsx';
 import OrderPhoto from '../components/OrderPhoto.jsx';
@@ -229,6 +230,7 @@ export function Success() {
   if (['cancelled', 'declined'].includes(o.status)) return <Navigate to={`/account/orders/${o.id}`} replace />;
   return <Wrap><Steps now="Confirmation" photos={o.parts.some((p) => p.items.some((i) => i.photos))} /><div className="two"><section className="sheet stack result left"><Mark kind="ok" /><h1>Your order has been placed successfully!</h1><p className="soft">Thank you, {o.customer || o.address.name}. {live ? 'We tell you here and by email when the shop accepts it.' : 'You can follow it in My orders. '}{!live && (o.open ? 'We call you with the price before we send it. If you do not agree, cancel it there.' : 'The shop may call you to confirm.')}</p><TestNote />
       <dl className="dl"><dt>Order number</dt><dd className="code">{o.id}</dd><dt>Payment</dt><dd>{o.payment === 'cod' ? 'Cash on delivery' : 'Paid online'}, <b>{paidText(o)}</b></dd><dt>Deliver to</dt><dd><AddressLines a={o.address} /></dd>{o.parts.map((p) => [<dt key={p.id}>{o.parts.length > 1 ? `From ${p.shop.name}` : 'Seller'}</dt>, <dd key={p.id + 'd'}>{o.parts.length < 2 && <>{p.shop.name}{p.shop.city && `, ${p.shop.city}`}<br /></>}{p.method === 'pickup' ? 'Pick up at the shop. We tell you when it is ready.' : p.expected ? `Expected by ${dayText(p.expected)}` : p.shop.id === 'sparefixer' ? 'We tell you the delivery date when we call' : 'The delivery date comes after the shop accepts the order'}{p.invoice && <><br /><Invoice p={p} className="link" /></>}</dd>])}</dl>
+      <Alerts>Get told when your order moves</Alerts>
       <div className="row"><Link className="btn" to={`/track-order/${o.id}`}>Track order</Link><Link className="btn line" to="/account/orders">View my orders</Link><Link className="btn quiet" to="/products">Continue shopping</Link></div></section>
     <aside className="sheet stack-s"><h2>What you ordered</h2>{shortNames(o.parts.flatMap((p) => p.items))}<p className="total"><span>Delivery</span><span className="num">{o.shippingNote || (o.shipping ? rupee(o.shipping) : 'Free')}</span></p>{o.discount > 0 && <p className="total"><span>Discount</span><span className="num">− {rupee(o.discount)}</span></p>}<p className="total big"><span>Total</span><span className="num">{owed(o.total, o.open)}</span></p></aside></div></Wrap>;
 }

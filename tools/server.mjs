@@ -11,10 +11,11 @@ const { SiteData } = await import('../worker/index.js');
 
 const PARTS = readFileSync(new URL('../public/data/parts.json', import.meta.url), 'utf8');
 let ahead = 0; const real = Date.now; Date.now = () => real() + ahead; // time can be moved on
-const sms = {}, rzp = { orders: {}, payments: {}, refunds: {}, n: 0, down: false }, id = (k) => `${k}_${++rzp.n}`, SECRET = 'test-secret';
+const rings = [], sms = {}, rzp = { orders: {}, payments: {}, refunds: {}, n: 0, down: false }, id = (k) => `${k}_${++rzp.n}`, SECRET = 'test-secret';
 globalThis.fetch = async (url, o = {}) => {
   const u = new URL(url), body = o.body && JSON.parse(o.body), say = (d, status = 200) => Response.json(d, { status });
   if (u.hostname === 'sms') { if (sms.fail) return say({}, 500); sms[body.phoneNumber] = body.variables.otp; sms.n = (sms.n || 0) + 1; return say({}); }
+  if (/^fcm|push/.test(u.hostname)) { rings.push([String(url), o]); return new Response(null, { status: String(url).includes('gone') ? 410 : 201 }); }
   if (rzp.down) throw Error('no connection');
   const [, , what, ref, step, sub] = u.pathname.split('/');
   if (what === 'methods') return say({ upi: true, card: true, netbanking: { HDFC: 'x' }, wallet: {} });
@@ -384,5 +385,27 @@ assert.ok(!/\b(DROP\s+(TABLE|COLUMN)|RENAME\s+(TO|COLUMN))\b/i.test(readdirSync(
   rzp.down = true; await w.site.nightly(); rzp.down = false; assert.ok((await check()).error); assert.equal((await w.b('POST', 'money')).money.found.length, 5); assert.equal((await w.s1('POST', 'money')).http, 403); assert.equal((await w.s1('GET', 'data')).money, undefined);
   for (let i = 0; i < 230; i++) pay({ orderId: 'order_many', amount: 100 }, { status: 'failed' }); assert.equal((await w.b('POST', 'money')).money.payments, 235, 'more than one page');
   const off = await world(); await off.site.nightly(); assert.equal((await off.b('GET', 'data')).money, null, 'nothing to compare without Razorpay');
+}
+// ---- 16. Alerts on a device, also while the site is closed ----
+{
+  const w = await world(), a = await enter(w), at = (n) => 'https://fcm.googleapis.com/fcm/send/' + n, soon = () => new Promise((ok) => setTimeout(ok, 30)), news = async (n) => (await w.visitor()('POST', 'news', { endpoint: at(n) })).news.map((x) => x.text), on = (who, n) => who('POST', 'push', { endpoint: at(n) });
+  const rang = async () => { await soon(); return rings.splice(0).map(([u]) => u.split('/').pop()).sort(); };
+  assert.equal((await w.visitor()('POST', 'push', { endpoint: at('x') })).http, 401);
+  for (const bad of ['https://evil.test/x', 'http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.evil.test/x', 'https://fcm.googleapis.com:8443/x', 'https://push.apple.com.evil.test/', '', null]) assert.equal((await w.b('POST', 'push', { endpoint: bad })).http, 400, bad);
+  assert.equal((await on(w.b, 'boss')).http, 200); assert.equal((await on(w.s1, 'shop')).http, 200); assert.equal((await on(a, 'asha')).http, 200); await soon();
+  // the browser's maker gets a signed call without a word in it
+  const [url, call] = rings.find(([u]) => u === at('boss')), [, t, k] = call.headers.authorization.match(/^vapid t=(.+), k=(.+)$/), [head, claims, sign] = t.split('.'), key = await crypto.subtle.importKey('raw', Buffer.from(k, 'base64url'), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+  assert.equal(k, (await w.b('GET', 'data')).push); assert.equal((await w.visitor()('GET', 'data')).push, undefined); assert.ok(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, key, Buffer.from(sign, 'base64url'), Buffer.from(`${head}.${claims}`))); assert.equal(JSON.parse(Buffer.from(claims, 'base64url')).aud, new URL(url).origin); assert.equal(call.body, undefined);
+  assert.deepEqual(await rang(), ['asha', 'boss', 'shop'], 'each device rings once when it is switched on'); assert.ok((await news('boss'))[0].startsWith('Alerts are on')); assert.deepEqual(await news('boss'), [], 'nothing is told twice'); await news('shop'); await news('asha');
+  await on(w.b, 'boss'); assert.deepEqual(await rang(), [], 'the same device again is no news');
+  // an order rings at the shop that has to act and at the customer, and nowhere else
+  const c = await w.cart(a, [[1, 1]]), { order } = await a('POST', `shop/checkout/${c.id}/order`, { payment: 'cod' }); assert.deepEqual(await rang(), ['asha', 'shop']); assert.match((await news('shop'))[0], new RegExp(order.id)); assert.deepEqual(await news('boss'), []);
+  // still there after the sign-in ran out, gone with the browser, the sign-out, a new password and a closed account
+  await on(w.s1, 'gone'); await soon(); assert.ok(!w.site.list('push').some((d) => d.endpoint.includes('gone')), 'a browser that is gone is forgotten'); rings.length = 0;
+  w.site.sql.exec('DELETE FROM sessions WHERE account = ?', w.site.list('push').find((d) => d.endpoint === at('shop')).account); w.site.tell(w.site.read('shops', 'shop-1').sellerId, 'Still here', '/seller'); assert.deepEqual(await rang(), ['shop']); assert.deepEqual(await news('shop'), ['Still here']);
+  await a('DELETE', 'push', { endpoint: at('boss') }); assert.equal(w.site.list('push').length, 3, 'nobody switches off the device of someone else'); await a('POST', 'logout'); assert.equal(w.site.list('push').length, 2);
+  const seller = w.site.one("SELECT id FROM accounts WHERE id = ?", w.site.read('shops', 'shop-1').sellerId).id; w.site.sql.exec('UPDATE accounts SET blocked = 1 WHERE id = ?', seller); w.site.tell(seller, 'Not for you', '/seller'); assert.deepEqual(await news('shop'), []); w.site.signOut(seller); assert.deepEqual(w.site.list('push').map((d) => d.endpoint), [at('boss')]);
+  assert.ok(!JSON.stringify((await w.b('GET', 'backup')).records).includes(at('')), 'the copy holds no device'); assert.equal((await w.visitor().raw('GET', 'photos/%E0%A4%A')).status, 404);
+  for (let i = 0; i < 12; i++) { ahead += 1000; await on(w.b, 'n' + i); } assert.equal(w.site.list('push').length, 10); await rang();
 }
 console.log('All server checks passed: codes, accounts, own stock, orders, photos, delivery boys, stock, payments, returns and refunds.');

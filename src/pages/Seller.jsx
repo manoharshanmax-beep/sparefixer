@@ -9,6 +9,7 @@ import { newId } from '../services/storage.js';
 import { dateText, download, plural, toCsv } from '../services/text.js';
 import { ChangePassword, isSeller, LoginForm } from '../components/LoginDialog.jsx';
 import { kindLabel, OpenState, ShopFront } from '../components/Shops.jsx';
+import Alerts from '../components/Alerts.jsx';
 import FitEditor from '../components/FitEditor.jsx';
 import PhotoUpload from '../components/PhotoUpload.jsx';
 import { Confirm, DashNav, Empty, Field, Loading, need, Note, priceOk, ProductPhoto, ShopScene, Stars, useForm, useSeo } from '../components/ui.jsx';
@@ -56,6 +57,7 @@ export function SellerHome() {
   const visits = notices.filter((n) => n.to === account.id && n.text.startsWith('Visit request')).sort((a, b) => b.at - a.at);
   return <div className="stack"><div className="between"><div><h1>{shop.name}</h1><p className="row-s soft">{shop.city} <OpenState shop={shop} /></p></div><div className="row"><Link className="btn" to={`/shops/${shop.slug}`}>See my shop page</Link><Link className="btn line" to="/shops">Shops page</Link></div></div>
     <div className="stats"><div><b>{own.length}</b>Products listed</div><div><b>{open.length}</b>Orders to handle</div><div><b>{low.length}</b>Low or out of stock</div><div><b>{visits.length}</b>Visit requests</div></div>
+    <Alerts>Get told when an order comes in</Alerts>
     {!own.length && <Empty title="Your shop is live. Now list your parts" action="Add parts" to="/seller/products/quick">Pick them from the catalogue and set your price and stock. They appear on your shop page straight away.</Empty>}
     {open.length > 0 && <section className="sheet stack-s"><div className="between"><h2>Orders to handle</h2><Link className="link" to="/seller/orders">All orders</Link></div><OrderList orders={open.slice(0, 5)} /></section>}
     {visits.length > 0 && <section className="sheet stack-s"><h2>Visit requests</h2><div className="rows">{visits.slice(0, 5).map((n) => <p key={n.id} style={{ paddingBlock: 10 }}>{n.text.replace('Visit request for ', '')}</p>)}</div></section>}

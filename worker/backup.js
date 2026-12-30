@@ -1,5 +1,5 @@
 // A full copy of the database for the admin, and putting back what is missing from one.
-// Passwords, sign-ins and codes are never in the copy: after a rebuild the admin gives each shop account a new password.
+// Passwords, sign-ins, codes and the devices that get alerts are never in the copy: after a rebuild the admin gives each shop account a new password.
 // Putting back only adds. What is on the site now is never changed or removed, so an old copy cannot undo a newer order.
 import { isId, Refused, ROLES } from './rules.js';
 
@@ -10,7 +10,7 @@ const text = (v) => v == null || typeof v === 'string', number = (v) => Number.i
 export const copy = (site) => ({
   app: 'sparefixer', full: 1, at: Date.now(),
   accounts: site.all('SELECT id, email, name, phone, role, blocked, at FROM accounts'), unproven: site.all('SELECT account, device FROM unproven'),
-  records: site.all('SELECT store, id, body FROM records'), log: site.all('SELECT at, who, what FROM log ORDER BY n'), photos: site.all(PHOTO + ' ORDER BY p.at'),
+  records: site.all("SELECT store, id, body FROM records WHERE store != 'push'"), log: site.all('SELECT at, who, what FROM log ORDER BY n'), photos: site.all(PHOTO + ' ORDER BY p.at'),
 });
 
 // One photo, together with whose it is, so the photo of an order is private from its first moment.

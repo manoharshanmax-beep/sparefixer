@@ -7,6 +7,7 @@ import { look, payMode, signed, sweep } from './pay.js';
 import { copy, putBack, putPhoto } from './backup.js';
 import { problem } from './log.js';
 import { checkMoney, lastCheck } from './money.js';
+import { keys, news, ring, turnOff, turnOn } from './push.js';
 import { canBuy } from '../src/services/fitment.js';
 import { UNPAID } from '../src/services/orders.js';
 import { pick } from '../src/services/random.js';
@@ -69,7 +70,9 @@ export class SiteData extends DurableObject {
 
   newId(prefix) { return `${prefix}-${random(6)}`; }
   ordersOf(account) { return this.all("SELECT body FROM records WHERE store = 'orders' AND json_extract(body, '$.accountId') = ?", account).map((r) => JSON.parse(r.body)); }
-  tell(to, text, link) { this.sql.exec("DELETE FROM records WHERE store = 'notices' AND json_extract(body, '$.at') < ?", Date.now() - 90 * DAY); this.write('notices', { id: this.newId('note'), to, text, link, at: Date.now() }); }
+  tell(to, text, link) { this.sql.exec("DELETE FROM records WHERE store = 'notices' AND json_extract(body, '$.at') < ?", Date.now() - 90 * DAY); this.write('notices', { id: this.newId('note'), to, text, link, at: Date.now() }); this.bell(to); }
+  // The devices are called a moment later, so an alert never holds up an order, and one that was taken back does not ring.
+  bell(to) { if (!this.due?.size) { this.due = new Set(); setTimeout(() => { const people = [...this.due]; this.due.clear(); ring(this, people).catch(problem); }); } this.due.add(to); }
   tellAdmins(text, link) { for (const a of this.all("SELECT id FROM accounts WHERE role = 'admin'")) this.tell(a.id, text, link); }
   // Saves a part. Who waits for it, at this shop or at any other, gets a message once it can be bought.
   restock(old, item) {
@@ -108,6 +111,7 @@ export class SiteData extends DurableObject {
 
   async fetch(request) {
     try { return await this.route(request); } catch (e) {
+      if (e instanceof URIError) return reply({ error: 'Not found' }, 404); // an address with a broken % sign
       if (e instanceof Refused || e.status) return reply({ error: e.message, code: e.code, ...e.more }, e.status);
       problem(e); return reply({ error: 'Something went wrong on the server. Nothing was changed.' }, 500);
     }
@@ -152,10 +156,13 @@ export class SiteData extends DurableObject {
     if (go === 'POST code') return this.sendCode(body, ip);
     if (go === 'POST verify') return this.verify(body, ip, sent(request, DEVICE));
     if (go === 'POST reports') return this.report(body, ip, me);
+    if (go === 'POST news') return reply({ news: await news(this, body.endpoint) });
     if (area === 'shop') return reply(await orders(this, me, request.method, url.pathname.slice(9) + url.search, body, ip));
     if (go === 'PUT records' && a1 === 'notices') return this.notice(a2, body, me, ip);
     if (!me) throw new Refused('Sign in first', 401);
-    if (go === 'POST logout') { this.sql.exec('DELETE FROM sessions WHERE id = ?', me.session); return reply({}, 200, cookie('', 0)); }
+    if (go === 'POST push') { await turnOn(this, me, body.endpoint); return reply({}); }
+    if (go === 'DELETE push') { await turnOff(this, me, body.endpoint); return reply({}); }
+    if (go === 'POST logout') { this.sql.exec('DELETE FROM sessions WHERE id = ?', me.session); this.sql.exec("DELETE FROM records WHERE store = 'push' AND json_extract(body, '$.session') = ?", me.session); return reply({}, 200, cookie('', 0)); }
     if (go === 'POST password') {
       if (me.role === 'customer') throw new Refused('This account signs in with a code, not a password');
       this.limit('password ' + me.id, 10, 15); checkPassword(body.password);
@@ -182,7 +189,7 @@ export class SiteData extends DurableObject {
   async data(me) {
     const key = await this.setupKey(), boss = me?.role === 'admin', seen = visible({ shops: this.list('shops'), products: this.list('products') }, me), settings = this.read('settings', 'site') || null, works = me && me.role !== 'customer';
     return reply({ app: 'sparefixer', me: me && { ...this.read('profiles', me.id), ...PUBLIC(me), byCode: !!this.one('SELECT id FROM codes WHERE id = ? AND until > ?', 'password ' + me.session, Date.now()) }, setup: this.one("SELECT v FROM meta WHERE k = 'setup'")?.v !== key, sms: !!this.env.SMS_KEY, pay: payMode(this.env, settings?.open), ...seen, overrides: this.list('overrides'), settings, reviews: this.list('reviews').map(({ accountId, ...r }) => r),
-      ...(me && { mine: this.read('mine', me.id)?.data || null, notices: this.all("SELECT body FROM records WHERE store = 'notices' AND json_extract(body, '$.to') = ? ORDER BY json_extract(body, '$.at') DESC LIMIT 100", me.id).map((r) => JSON.parse(r.body)) }),
+      ...(me && { push: (await keys(this)).open, mine: this.read('mine', me.id)?.data || null, notices: this.all("SELECT body FROM records WHERE store = 'notices' AND json_extract(body, '$.to') = ? ORDER BY json_extract(body, '$.at') DESC LIMIT 100", me.id).map((r) => JSON.parse(r.body)) }),
       ...(works && { orders: this.list('orders').filter((o) => o.status !== UNPAID && (boss || o.lines.some((l) => l.sellerId === me.id))).map((o) => forShop(o, me)) }),
       ...(boss && { money: lastCheck(this), backup: +this.one("SELECT v FROM meta WHERE k = 'backup'")?.v || 0, reports: this.list('reports'), riders: this.list('riders'), accounts: this.all('SELECT a.*, u.account IS NOT NULL AS guess FROM accounts a LEFT JOIN unproven u ON u.account = a.id ORDER BY a.at').map(PUBLIC) }) });
   }
@@ -198,7 +205,7 @@ export class SiteData extends DurableObject {
     const f = cleanAccount({ ...b, role: 'admin' }), hash = await scramble(b.password), old = this.one('SELECT id FROM accounts WHERE email = ?', f.email), id = old?.id || 'acc-' + random(8);
     if (f.phone) this.sql.exec("UPDATE accounts SET phone = '' WHERE phone = ? AND role != 'customer'", f.phone);
     this.sql.exec('INSERT OR REPLACE INTO accounts VALUES (?, ?, ?, ?, ?, ?, 0, ?)', id, f.email, f.name, f.phone, 'admin', hash, Date.now());
-    this.sql.exec('DELETE FROM sessions WHERE account = ?', id);
+    this.signOut(id);
     this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('setup', ?)", key); this.note(f.name, 'set up the admin account');
     return this.enter(this.one('SELECT * FROM accounts WHERE id = ?', id));
   }
@@ -276,7 +283,9 @@ export class SiteData extends DurableObject {
     if (!bySms && !token) r.headers.append('set-cookie', cookie(key, 400, DEVICE)['set-cookie']);
     return r;
   }
-  setPassword(id, hash, keep = '') { this.sql.exec('UPDATE accounts SET hash = ? WHERE id = ?', hash, id); this.sql.exec('DELETE FROM sessions WHERE account = ? AND id != ?', id, keep); }
+  // Signed out everywhere, or everywhere else, which also stops the alerts there.
+  signOut(id, keep = '') { this.sql.exec('DELETE FROM sessions WHERE account = ? AND id != ?', id, keep); this.sql.exec("DELETE FROM records WHERE store = 'push' AND json_extract(body, '$.account') = ? AND json_extract(body, '$.session') != ?", id, keep); }
+  setPassword(id, hash, keep) { this.sql.exec('UPDATE accounts SET hash = ? WHERE id = ?', hash, id); this.signOut(id, keep); }
   async accounts(method, id, b, me) {
     const old = id && this.one('SELECT * FROM accounts WHERE id = ?', id);
     if (id && !old) throw new Refused('That account no longer exists', 404);
@@ -285,14 +294,14 @@ export class SiteData extends DurableObject {
       if (id === me.id) throw new Refused('You cannot delete your own account');
       // Its shops stay, and move to the admin.
       for (const s of ['shops', 'products']) for (const x of this.list(s)) if (x.sellerId === id) this.write(s, { ...x, sellerId: me.id });
-      this.sql.exec('DELETE FROM sessions WHERE account = ?', id); this.sql.exec('DELETE FROM accounts WHERE id = ?', id); this.sql.exec("DELETE FROM records WHERE store IN ('profiles', 'mine') AND id = ?", id); this.sql.exec('DELETE FROM unproven WHERE account = ?', id); this.note(me.name, `deleted the account of ${old.name}`); return reply({});
+      this.signOut(id); this.sql.exec('DELETE FROM accounts WHERE id = ?', id); this.sql.exec("DELETE FROM records WHERE store IN ('profiles', 'mine') AND id = ?", id); this.sql.exec('DELETE FROM unproven WHERE account = ?', id); this.note(me.name, `deleted the account of ${old.name}`); return reply({});
     }
     if (method !== 'POST' && !(method === 'PUT' && old)) return reply({ error: 'Not found' }, 404);
     // A customer's number is how they sign in, so the admin can correct the name and close or open the account, and nothing else.
     if (old?.role === 'customer') {
       const name = cleanAccount({ name: b.name, email: 'x@x.in', role: 'seller' }, old).name, blocked = b.blocked === true;
       this.sql.exec('UPDATE accounts SET name = ?, blocked = ? WHERE id = ?', name, +blocked, id);
-      if (blocked) this.sql.exec('DELETE FROM sessions WHERE account = ?', id);
+      if (blocked) this.signOut(id);
       this.note(me.name, `${blocked && !old.blocked ? 'blocked' : !blocked && old.blocked ? 'unblocked' : 'edited'} the account of ${name}`);
       return reply({ account: PUBLIC(this.one('SELECT * FROM accounts WHERE id = ?', id)) });
     }
@@ -302,8 +311,8 @@ export class SiteData extends DurableObject {
     const hash = b.password ? await scramble(b.password) : null, key = old?.id || 'acc-' + random(8);
     if (old) this.sql.exec('UPDATE accounts SET email = ?, name = ?, phone = ?, role = ?, blocked = ? WHERE id = ?', f.email, f.name, f.phone, f.role, +blocked, key);
     else this.sql.exec('INSERT INTO accounts VALUES (?, ?, ?, ?, ?, ?, 0, ?)', key, f.email, f.name, f.phone, f.role, hash, Date.now());
-    if (old && hash) this.setPassword(key, hash, me.id === key ? me.session : '');
-    if (blocked) this.sql.exec('DELETE FROM sessions WHERE account = ?', key);
+    if (old && hash) this.setPassword(key, hash, me.id === key ? me.session : undefined);
+    if (blocked) this.signOut(key);
     this.note(me.name, old ? `${blocked && !old.blocked ? 'blocked' : !blocked && old.blocked ? 'unblocked' : hash ? 'set a new password for' : 'edited'} the account of ${f.name}` : `added an account for ${f.name}`);
     return reply({ account: PUBLIC(this.one('SELECT * FROM accounts WHERE id = ?', key)) });
   }
@@ -353,7 +362,7 @@ export class SiteData extends DurableObject {
     if (!isId(id) || !(own || shop)) throw new Refused('That message has no reader', 404);
     if (!own) this.limit('visit ' + ip, 5, 60);
     const item = { id, to: String(b.to), text: (own ? '' : 'Visit request ') + String(b.text || '').replace(/^Visit request /, '').slice(0, 400), link: own && /^\/[\w/-]*$/.test(b.link) ? b.link : '/seller', at: Date.now() };
-    this.write('notices', item); return reply({ item });
+    this.write('notices', item); this.bell(item.to); return reply({ item });
   }
   // Any visitor can report a part or a shop, or ask about one. The admin reads and closes these.
   report(b, ip, me) {

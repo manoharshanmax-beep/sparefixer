@@ -69,6 +69,7 @@ Open `/admin` on sparefixer.com. The first time, it asks for the setup code and 
 - Admin, Mechanics and Admin, Shops: add, edit, move on the map, set “not available”, deactivate or remove. Customers see the change at once.
 - Admin, Delivery boys: name, number, places and whether they are free. Choose one on an order and the customer sees the name and number.
 - Signed in as admin, every shop in the lists and on the map also has a Remove button, public map listings included. Those can be put back from Admin, Shops.
+- **Alerts on your phone.** Press “Turn on alerts” on the Overview page, on each phone or computer that should ring. A new order then shows up at once, also while the site is closed. Shops have the same button on their dashboard, and customers after an order and under Notifications. Nothing has to be set up and it costs nothing. On an iPhone, first add Sparefixer to the Home Screen and open it from there. Signing out ends the alerts on that device.
 - Admin, Activity: who changed what. Admin, Import and export: download a backup.
 
 Backup, putting data back, rebuilding the site from nothing, and the automatic checks: `docs/RUNNING.md`.
@@ -156,6 +157,7 @@ That is all: customers can then sign in on every device, and sellers can use the
 | The server itself | `worker/index.js` |
 | Everything that is saved | `src/services/storage.js` and `src/context/Store.jsx` |
 | What a page may load from other sites (security headers) | `tools/after-build.mjs` |
+| Alerts on a device | `worker/push.js`, `src/services/alerts.js`, `public/sw.js` |
 | Backup, log filter, nightly payment check | `worker/backup.js`, `log.js`, `money.js`, see `docs/RUNNING.md` |
 
 ## The data files in `public/data`
