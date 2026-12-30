@@ -4,6 +4,7 @@ import { CreditCard, Mail, MessageCircle, Package, PhoneCall, Truck, Wrench } fr
 import { useStore } from '../context/Store.jsx';
 import { EMAIL, PHONE, PHONE_TEXT } from '../data/contact.js';
 import { isName } from '../services/account.js';
+import { HEAD } from '../services/head.js';
 import { newId } from '../services/storage.js';
 import { Field, isPhone, need, Note, useForm, useSeo } from '../components/ui.jsx';
 
@@ -15,7 +16,7 @@ export default function Support() { return <Page key={useStore().account?.id || 
 function Page() {
   const { account, put, online } = useStore(), [q] = useSearchParams(), order = /^SF\w+$/.test(q.get('order') || '') ? q.get('order') : '', [topic, setTopic] = useState(TOPICS[q.get('topic')] ? q.get('topic') : order ? 'order' : ''), [state, setState] = useState(''), [problem, setProblem] = useState('');
   const form = useForm({ order, name: account && !isName(account.name) ? account.name : '', phone: account?.phone || '', text: '' }, { name: need('your name'), phone: isPhone, text: need('your question') }), v = form.values;
-  useSeo('Customer service', 'Call, email or message Sparefixer about an order, a product, a delivery or a payment.');
+  useSeo(...HEAD.support);
   const send = async (e) => {
     e.preventDefault(); if (!topic) return setProblem('Choose what your question is about.'); if (!form.check()) return;
     setState('busy'); setProblem(''); const about = ['order', 'delivery', 'payment'].includes(topic) && v.order.trim().toUpperCase();

@@ -7,6 +7,7 @@ import { look, payMode, signed, sweep } from './pay.js';
 import { copy, putBack, putPhoto } from './backup.js';
 import { problem } from './log.js';
 import { checkMoney, lastCheck } from './money.js';
+import { page, wordsOf } from './page.js';
 import { keys, news, ring, turnOff, turnOn } from './push.js';
 import { canBuy } from '../src/services/fitment.js';
 import { UNPAID } from '../src/services/orders.js';
@@ -15,7 +16,7 @@ import { SETUP } from './setup.js';
 
 const site = (env) => env.DATA.get(env.DATA.idFromName('site'), { locationHint: 'apac' });
 export default {
-  fetch: (request, env) => (new URL(request.url).pathname.startsWith('/api/') ? site(env).fetch(request) : env.ASSETS.fetch(request)),
+  fetch: (request, env) => (new URL(request.url).pathname.startsWith('/api/') ? site(env).fetch(request) : page(request, env, (path) => site(env).words(path))),
   // Every night, see `triggers` in wrangler.jsonc.
   scheduled: (event, env) => site(env).nightly(),
 };
@@ -86,6 +87,7 @@ export class SiteData extends DurableObject {
   async alarm() { await sweep(this); }
   async nightly() { try { await checkMoney(this); } catch (e) { problem(e); throw e; } }
   desk(me) { return deskFor(this, me); }
+  words(path) { return wordsOf(this, path); }
 
   // Counts attempts, so passwords and the setup code cannot be guessed and reports cannot flood in.
   limit(id, max, minutes) {

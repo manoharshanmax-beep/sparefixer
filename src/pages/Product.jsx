@@ -7,6 +7,7 @@ import { load, save } from '../services/storage.js';
 import { categoryOf } from '../data/categories.js';
 import { partTypeByName } from '../data/partTypes.js';
 import { inr, productPath, samePart } from '../services/catalogue.js';
+import { productHead } from '../services/head.js';
 import { canBuy, fitFor, LACKS, lacks, priceFor, stockText, vehicleName } from '../services/fitment.js';
 import { directionsUrl, distanceText, metres } from '../services/location.js';
 import { dateText } from '../services/text.js';
@@ -59,7 +60,7 @@ function Detail({ p, s }) {
   const shots = shotsOf(p), kind = shots[shot]?.kind, t = partTypeByName(p.sub), usable = fit.state !== 'no', item = usable && toBuy(s, p, vehicle), sellable = !!item, request = sellable && !item.shopId; // `request`: no shop has listed it, Sparefixer gets it from one
   // The shop that “Buy now” orders from.
   const from = p.shopId ? p.shop : sellersOf(s, p, vehicle)[0]?.shop, both = from?.pickup && from?.delivers !== false, off = price.amount && price.mrp > price.amount ? price.mrp - price.amount : 0;
-  useSeo(`${p.brand} ${p.name} ${p.partNo}`, `${p.name} by ${p.brand}, part number ${p.partNo}. Check whether it fits your vehicle.`, {
+  useSeo(...productHead(p), {
     schema: { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Products', '/products'], [cat.name, `/categories/${cat.id}`], [p.name, productPath(p)]].map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: 'https://sparefixer.com' + url })) },
   });
   const specs = [['Part number', <span className="code">{p.partNo}</span>], ['OEM reference', p.oem && <span className="code">{p.oem}</span>], ['Maker', p.brand], ['Type', p.kind === 'OEM' ? 'Genuine OEM part' : 'Aftermarket part'], ['Category', [cat.name, p.sub].filter(Boolean).join(', ')], ...(p.specs || []), ['Warranty', p.warranty], ['In the box', p.contents], ['Fitting notes', p.fitting]].filter((x) => x[1]);

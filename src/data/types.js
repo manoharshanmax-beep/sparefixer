@@ -28,3 +28,5 @@ export function logoFile(make, type) {
   if (LOGOS.includes(s)) return `${s}.png`;
   return MOTO_LOGOS.includes(s) ? `moto-${s}.png` : '';
 }
+// "Vans and pickups" inside a sentence is "vans and pickups", but "SUVs" stays as it is.
+export const inSentence = (s) => s.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());

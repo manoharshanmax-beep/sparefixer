@@ -408,4 +408,15 @@ assert.ok(!/\b(DROP\s+(TABLE|COLUMN)|RENAME\s+(TO|COLUMN))\b/i.test(readdirSync(
   assert.ok(!JSON.stringify((await w.b('GET', 'backup')).records).includes(at('')), 'the copy holds no device'); assert.equal((await w.visitor().raw('GET', 'photos/%E0%A4%A')).status, 404);
   for (let i = 0; i < 12; i++) { ahead += 1000; await on(w.b, 'n' + i); } assert.equal(w.site.list('push').length, 10); await rang();
 }
+// ---- 17. What a chat or a search engine reads of a page, without running the app ----
+{
+  const { page } = await import('../worker/page.js'), app = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), w = await world(), broken = new Error('no assets');
+  const heads = { '/heads/part-brake-pads.json': ['Brake pads', 'For "discs" & more <b>', '/images/share/brake-pads.jpg'] }, ASSETS = { fetch: async (r) => { const { pathname } = new URL(r.url || r); return pathname in heads ? Response.json(heads[pathname]) : new Response(app, { headers: { 'content-type': 'text/html', etag: '"1"', link: '</x.js>' } }); } };
+  const open = async (path, env = { ASSETS }) => { const r = await page(new Request('https://x.test' + path), env, async (p) => w.site.words(p)), html = await r.text(); return { r, title: html.match(/<title>([^<]*)/)[1], text: html.match(/name="description" content="([^"]*)/)[1], said: html.match(/og:description" content="([^"]*)/)[1], pic: html.match(/og:image" content="([^"]*)/)[1], url: html.match(/canonical" href="([^"]*)/)[1] }; };
+  const pads = await open('/part/brake-pads'); assert.deepEqual([pads.title, pads.pic, pads.url], ['Brake pads | Sparefixer', 'https://sparefixer.com/images/share/brake-pads.jpg', 'https://sparefixer.com/part/brake-pads']); assert.equal(pads.text, 'For &#34;discs&#34; &#38; more &#60;b&#62;'); assert.equal(pads.said, pads.text); assert.deepEqual([pads.r.headers.get('etag'), pads.r.headers.get('link')], [null, '</x.js>']);
+  // a shop and its part come from the database, as long as everybody may see them
+  const shop = w.site.read('shops', 'shop-1'), part = w.site.read('products', 'sp-1'); assert.equal((await open('/shops/' + shop.slug)).title, `${shop.name} | Sparefixer`); assert.match((await open(`/product/x--sp-1`)).text, new RegExp(`^₹${part.price} at ${shop.name}`));
+  await w.b('PUT', 'records/shops/shop-1', { ...shop, hidden: true }); for (const path of ['/shops/' + shop.slug, '/product/x--sp-1', '/shops/nobody', '/product/', '/cart']) { const x = await open(path); assert.ok(x.title.startsWith('Sparefixer |'), path); assert.equal(x.r.headers.get('etag'), '"1"'); }
+  const real = console.error; console.error = () => {}; let n = 0; assert.equal((await open('/part/brake-pads', { ASSETS: { fetch: async (r) => { if (!n++) throw broken; return ASSETS.fetch('https://x.test/'); } } })).r.status, 200, 'the page comes even when its words do not'); console.error = real;
+}
 console.log('All server checks passed: codes, accounts, own stock, orders, photos, delivery boys, stock, payments, returns and refunds.');

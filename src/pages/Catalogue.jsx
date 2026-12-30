@@ -18,6 +18,7 @@ import VehiclePicker from '../components/VehiclePicker.jsx';
 import { Empty, LoadError, Loading, MakeLogo, Note, Plate, useSeo, VehiclePic } from '../components/ui.jsx';
 import { LIVE } from '../services/live.js';
 import { call } from '../live/api.js';
+import { brandsHead, groupHead, HEAD, makeHead, modelHead, typeHead } from '../services/head.js';
 import NotFound from './NotFound.jsx';
 
 const fitting = (list, v) => (v ? list.filter((p) => fitFor(p, v).state !== 'no') : []);
@@ -25,7 +26,7 @@ const fitting = (list, v) => (v ? list.filter((p) => fitFor(p, v).state !== 'no'
 export function Products() {
   const { published, listed, vehicle } = useStore();
   const [q] = useSearchParams();
-  useSeo('All products', 'Browse spare parts by category, maker and vehicle, with part numbers and pictures.');
+  useSeo(...HEAD.products);
   const mine = useMemo(() => fitting(listed, vehicle), [listed, vehicle]);
   const forMine = vehicle && q.get('fit') !== '0';
   return (
@@ -37,7 +38,7 @@ export function Products() {
 
 export function Parts() {
   const { vehicle, listed, pickVehicle, toast } = useStore();
-  useSeo('Look for parts', 'Choose your vehicle to see every part it uses.');
+  useSeo(...HEAD.parts);
   const mine = useMemo(() => fitting(listed, vehicle), [listed, vehicle]);
   if (!vehicle) return <div className="wrap page"><div className="stack-l"><div><h1>Look for parts</h1><p className="soft measure">Answer a few questions about your vehicle to see every part it uses.</p></div><VehiclePicker onDone={(v) => { pickVehicle(v); toast(`Showing parts for your ${vehicleName(v)}`); }} /></div></div>;
   return (
@@ -81,7 +82,7 @@ export function Brands() {
   const [q, setQ] = useSearchParams();
   const [find, setFind] = useState('');
   const type = typeOf(q.get('type')) ? q.get('type') : 'car';
-  useSeo(`${typeOf(type).label} brands`, `Spare parts by ${inSentence(typeOf(type).label)} brand and model.`);
+  useSeo(...brandsHead(type));
   return (
     <div className="wrap page stack">
       <h1>Vehicle brands</h1>
@@ -100,7 +101,7 @@ export function Models() {
   const { data, error, retry } = useData(loadVehicles);
   const [find, setFind] = useState('');
   const list = data?.[type]?.[make];
-  useSeo(`${make} ${typeOf(type)?.many || ''} spare parts`, `Choose your ${make} model to see its spare parts.`);
+  useSeo(...makeHead(type, make));
   if (error) return <div className="wrap page"><LoadError retry={retry} /></div>;
   if (!data) return <div className="wrap page"><Loading /></div>;
   if (!list) return <NotFound title="We do not have that vehicle brand" text="It may be listed under another vehicle type." to="/brands" action="See all brands" />;
@@ -123,7 +124,7 @@ export function ModelPage() {
   const m = data?.[type]?.[make]?.find((x) => x.m === model);
   const v = useMemo(() => ({ type, make, model }), [type, make, model]);
   const parts = useMemo(() => fitting(listed, v), [listed, v]);
-  useSeo(`${make} ${model} spare parts`, `Every spare part for the ${make} ${model}, with pictures, part numbers and what to match.`);
+  useSeo(...modelHead(make, model));
   if (error) return <div className="wrap page"><LoadError retry={retry} /></div>;
   if (!data) return <div className="wrap page"><Loading /></div>;
   if (vehicle && vehicleKey(vehicle) === vehicleKey(v)) return <Parts />; // this is the vehicle in use, so its year and engine are known
@@ -152,7 +153,7 @@ export function PartTypePage() {
   const v = same ? vehicle : asked, ok = !v || !partType(id) || applies(partType(id), v.type, v); // is this part used on the vehicle at all
   const all = useMemo(() => listed.filter((p) => p.sub === t?.name), [listed, t]);
   const list = useMemo(() => { const l = v ? fitting(all, v) : all, now = l.filter(canBuy); return [...now, ...l.filter((p) => !canBuy(p))]; }, [all, v]), sale = list.some(canBuy);
-  useSeo(t?.name, t && `${t.name}: ${t.does} What to check and what to match when you buy.`);
+  useSeo(...(t ? typeHead(t) : []));
   if (!t) return <NotFound title="We do not have that part" to="/categories" action="See all parts" />;
   const cat = categoryOf(t.cat), name = v && vehicleName(v), need = `/shops?need=${encodeURIComponent(t.name + (v ? ` for ${name}` : ''))}`, home = same && vehicle ? '/parts' : v && modelPath(v.type, v.make, v.model);
   const near = cat.subs.map(([s]) => partTypeByName(s)).filter((x) => x && x.id !== t.id && (!v || applies(x, v.type, v))).slice(0, 6);
@@ -183,7 +184,7 @@ export function PartTypePage() {
 
 export function Categories() {
   const { listed: published } = useStore(), [at, setAt] = useState(''), [find, setFind] = useState('');
-  useSeo('Spare part categories', 'Every spare part by group: body, engine, rear, wheels, brakes, electrical, suspension and interior.');
+  useSeo(...HEAD.categories);
   const n = useMemo(() => { const m = {}; for (const p of published) m[p.sub] = (m[p.sub] || 0) + 1; return m; }, [published]), q = searchable(find);
   const list = GROUPED.filter((g) => !at || g.id === at).map((g) => [g, kindsIn(g).map(partTypeByName).filter((t) => t && (searchable(t.name).includes(q) || searchable(g.name).includes(q)))]).filter(([, types]) => types.length);
   return (
@@ -205,7 +206,7 @@ export function Category() {
   const all = useMemo(() => published.filter(here), [published, here]), list = useMemo(() => listed.filter(here), [listed, here]);
   const mine = useMemo(() => fitting(list, vehicle), [list, vehicle]);
   const subs = q.getAll('sub'), forMine = vehicle && q.get('fit') !== '0';
-  useSeo(c?.name, c && `${c.name}: ${names.slice(0, 6).join(', ')}.`);
+  useSeo(...(c ? groupHead(c, names) : []));
   if (!c) return <NotFound title="That category does not exist" to="/categories" action="See all categories" />;
   const fit = names.map(partTypeByName).filter((t) => t && (!vehicle || !forMine || applies(t, vehicle.type, vehicle))), ok = fit.length > 0, types = fit.filter((t) => searchable(t.name).includes(searchable(find)));
   const sale = (forMine ? mine : list).some(canBuy); // something can be bought: that comes first, the pictures of every kind come after it

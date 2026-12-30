@@ -1,3 +1,4 @@
+import { HEAD } from '../services/head.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useSearchParams } from 'react-router-dom';
 import { Bell, Boxes, CalendarClock, ChartNoAxesColumn, ClipboardList, FileCheck, IndianRupee, LayoutDashboard, MessageCircleQuestion, Package, Plus, Star, Store as Shop, Undo2, Users } from 'lucide-react';
@@ -15,7 +16,7 @@ export { MyShops, QuickAdd, SellerProductForm, SellerProducts, Inventory } from 
 
 export function Sell() {
   const { account, setDialog, ready } = useStore();
-  useSeo('Sell on Sparefixer', 'Register your spare parts shop or garage on Sparefixer.');
+  useSeo(...HEAD.sell);
   return <div className="wrap page"><div className="two" style={{ gridTemplateColumns: undefined }}><div className="stack-l"><div className="sell solo"><div><h1>Put your shop on the map</h1><p className="soft" style={{ fontSize: 18, maxWidth: '50ch' }}>For parts shops, mechanics, tyre and battery shops, and service centres. Register each branch, add photos, and list stock against the vehicles it fits.</p></div><ShopScene /></div>
     <ol className="how"><li><h3>Create an account</h3><p className="soft">With your email or your mobile number. It is free.</p></li><li><h3>Add your shop</h3><p className="soft">Take a photo of the front, set your hours, and pin the exact spot with GPS. Sparefixer checks it before it goes live.</p></li><li><h3>List your parts</h3><p className="soft">Pick them from the catalogue and set your price and stock. Orders, bookings and questions reach you here and by email.</p></li></ol></div>
     <aside className="stack"><div className="sheet stack"><h2>{account ? (isSeller(account) ? 'You are ready to sell' : 'Add your shop') : 'Start selling'}</h2>{!ready ? <Loading rows={1} /> : account ? <Link className="btn" to={isSeller(account) ? '/seller' : '/seller/shops/new'}>{isSeller(account) ? 'Open seller dashboard' : 'Add my shop'}</Link> : <button className="btn" onClick={() => setDialog({ name: 'login', who: 'seller', next: '/seller/shops/new' })}>Sign in or create an account</button>}</div>

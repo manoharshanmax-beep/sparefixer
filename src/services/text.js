@@ -1,8 +1,7 @@
 import { locale } from '../i18n/index.js';
 export const searchable = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
 export const plural = (n, one, many = one + 's') => `${n.toLocaleString('en-IN')} ${n === 1 ? one : many}`;
-// "Vans and pickups" inside a sentence is "vans and pickups", but "SUVs" stays as it is.
-export const inSentence = (s) => s.replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
+export { inSentence } from '../data/types.js';
 export const span = (from, to) => (from === to ? String(from) : `${from} to ${to}`);
 export const dateText = (t) => new Date(t).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 

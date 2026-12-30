@@ -4,6 +4,7 @@ import { BadgeCheck, Bookmark, CalendarClock, Flag, MapPin, MessageCircleQuestio
 import { useStore } from '../context/Store.jsx';
 import { categoryOf, DAYS } from '../data/categories.js';
 import { typeOf } from '../data/types.js';
+import { HEAD } from '../services/head.js';
 import { clock } from '../services/hours.js';
 import { directionsUrl, distanceText, metres } from '../services/location.js';
 import { fitFor, vehicleName } from '../services/fitment.js';
@@ -21,10 +22,10 @@ import MapView from '../components/MapView.jsx';
 const MECH = ['mechanic', 'service', 'emergency'], CENTRE = ['service'];
 const Page = ({ title, text, children, ...rest }) => <div className="wrap page stack-l" style={{ gap: 24 }}><div className="between"><div><h1>{title}</h1><p className="soft measure">{text}</p></div>{children}</div><NearList {...rest} /></div>;
 const AddMine = () => { const { account } = useStore(); return <Link className="btn" to={account?.role === 'admin' ? '/admin/shops/new' : isSeller(account) ? '/seller/shops/new' : '/sell'}><Plus size={17} />Add my shop</Link>; };
-export function Shops() { useSeo('Automobile shops near you', 'Find spare parts, tyre, battery and electrical shops near you, sorted by distance.'); return <Page title="Shops near you" text="Spare parts, tyre, battery and electrical shops. Choose one to see its exact place on the map." groups={SELLS} noun="shops" from="shops"><AddMine /></Page>; }
-export function Mechanics() { useSeo('Mechanics near you', 'Find car, bike and truck mechanics and service centres near you.'); return <Page title="Mechanics near you" text="Garages and service centres for cars, bikes and trucks. Choose one to see its exact place on the map." groups={MECH} noun="mechanics" from="mechanics"><AddMine /></Page>; }
-export function Centres() { useSeo('Service centres near you', 'Find automobile service centres near you.'); return <Page title="Service centres near you" text="Choose one to see its exact place on the map. “Authorised” appears only when the centre says so." groups={CENTRE} noun="service centres" from="centres" />; }
-export function Maps() { const [q] = useSearchParams(); useSeo('Sparefixer Maps', 'A map of parts shops, mechanics, tyre shops and service centres near you.'); return <div className="wrap page stack" style={{ paddingTop: 20 }}>{!q.get('shop') && <h1>Sparefixer Maps</h1>}<MapPage /></div>; }
+export function Shops() { useSeo(...HEAD.shops); return <Page title="Shops near you" text="Spare parts, tyre, battery and electrical shops. Choose one to see its exact place on the map." groups={SELLS} noun="shops" from="shops"><AddMine /></Page>; }
+export function Mechanics() { useSeo(...HEAD.mechanics); return <Page title="Mechanics near you" text="Garages and service centres for cars, bikes and trucks. Choose one to see its exact place on the map." groups={MECH} noun="mechanics" from="mechanics"><AddMine /></Page>; }
+export function Centres() { useSeo(...HEAD['service-centres']); return <Page title="Service centres near you" text="Choose one to see its exact place on the map. “Authorised” appears only when the centre says so." groups={CENTRE} noun="service centres" from="centres" />; }
+export function Maps() { const [q] = useSearchParams(); useSeo(...HEAD.maps); return <div className="wrap page stack" style={{ paddingTop: 20 }}>{!q.get('shop') && <h1>Sparefixer Maps</h1>}<MapPage /></div>; }
 
 export function ShopProfile() {
   const { slug } = useParams(), s = useStore();
@@ -41,7 +42,7 @@ function Profile({ shop, s }) {
   const [every, setEvery] = useState(false), fits = s.vehicle ? own.filter((p) => fitFor(p, s.vehicle).state !== 'no') : own, found = q.trim() ? searchParts(q, own, null).results : own, list = every ? found : found.filter((p) => fits.includes(p));
   useEffect(() => { s.loadReviews?.({ shop: shop.id }); }, [shop.id]); // eslint-disable-line
   const rate = ratingOf(reviews, shop.id, shop), mine = reviews.filter((r) => r.shopId === shop.id);
-  useSeo(shop.name, `${shop.name}, ${kindLabel(shop).toLowerCase()} in ${shop.city}.`, { index: false });
+  useSeo(shop.name, `${shop.name}, ${kindLabel(shop).toLowerCase()} in ${shop.city}.`, { index: s.online && !shop.hidden });
   const gallery = shop.photos.filter((x) => x !== shop.cover), boss = s.account?.role === 'admin', owner = boss || accountId === shop.sellerId;
   return (
     <div className="wrap page stack-l" style={{ gap: 48 }}>

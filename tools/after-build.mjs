@@ -1,28 +1,37 @@
-// Runs after `vite build`: writes the sitemap, a 404.html copy of the app so that
+// Runs after `vite build`: writes the sitemap, the title and text of every page (worker/page.js), a 404.html copy of the app so that
 // GitHub Pages can open addresses like /products directly, and the headers Cloudflare sends (dist/_headers).
-import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { CATEGORIES, GROUPED } from '../src/data/categories.js';
+import { CATEGORIES, GROUPED, kindsIn, subOf } from '../src/data/categories.js';
 import { GUIDES } from '../src/data/guides.js';
 import { PART_TYPES } from '../src/data/partTypes.js';
+import { slug } from '../src/data/types.js';
+import { groupHead, HEAD, headFile, makeHead, modelHead, productHead, typeHead } from '../src/services/head.js';
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../public/data/${name}.json`, import.meta.url)));
-const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const paths = ['', 'parts', 'products', 'brands', 'categories', 'shops', 'mechanics', 'service-centres', 'maps', 'sell', 'about', 'support', 'faq', 'help', 'guides'];
-paths.push(...[...GROUPED, ...CATEGORIES].map((c) => `categories/${c.id}`), ...GUIDES.map((g) => `guides/${g.id}`), ...PART_TYPES.map((t) => `part/${t.id}`));
-const vehicles = read('vehicles');
-for (const type in vehicles) for (const make in vehicles[type]) paths.push(`brands/${type}/${encodeURIComponent(make)}`, ...vehicles[type][make].map((m) => `brands/${type}/${encodeURIComponent(make)}/${encodeURIComponent(m.m)}`));
-for (const p of read('parts').items) paths.push(`product/${slug([p.brand, p.name, p.partNo].join(' '))}--${p.id}`);
-writeFileSync('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `<url><loc>https://sparefixer.com/${p}</loc></url>`).join('\n')}\n</urlset>\n`);
+// Every public page: its address, its title and text, and the picture a chat shows with a link to it (public/images/share, one for each kind of part).
+const all = new Map(), share = (pic) => (existsSync(`public/images/share/${pic}.jpg`) ? `/images/share/${pic}.jpg` : ''), add = (path, words, pic) => all.set('/' + path, [...words, share(pic)]);
+const vehicles = read('vehicles'), code = encodeURIComponent, picOf = (sub) => PART_TYPES.find((t) => t.name === sub)?.pic;
+all.set('/', null); // public/index.html has its own
+for (const [path, words] of Object.entries(HEAD)) add(path, words);
+for (const c of [...GROUPED, ...CATEGORIES]) add('categories/' + c.id, groupHead(c, GROUPED.includes(c) ? kindsIn(c) : c.subs.map(([s]) => s)));
+for (const g of GUIDES) add('guides/' + g.id, [g.title, g.excerpt]);
+for (const t of PART_TYPES) add('part/' + t.id, typeHead(t), t.pic);
+for (const type in vehicles) for (const make in vehicles[type]) { add(`brands/${type}/${code(make)}`, makeHead(type, make)); for (const { m } of vehicles[type][make]) add(`brands/${type}/${code(make)}/${code(m)}`, modelHead(make, m)); }
+for (const p of read('parts').items) add(`product/${slug([p.brand, p.name, p.partNo].join(' '))}--${p.id}`, productHead(p), picOf(p.sub || subOf(p)));
+writeFileSync('dist/sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...all.keys()].map((p) => `<url><loc>https://sparefixer.com${p}</loc></url>`).join('\n')}\n</urlset>\n`);
+mkdirSync('dist/heads', { recursive: true });
+const written = new Set();
+for (const [path, words] of all) if (words) { const file = 'dist' + headFile(path); if (written.has(file)) throw Error(`${path} has the same file as another page: ${file}`); written.add(file); writeFileSync(file, JSON.stringify(words)); }
 copyFileSync('dist/index.html', 'dist/404.html');
-console.log(`sitemap.xml: ${paths.length} pages`);
+console.log(`sitemap.xml: ${all.size} pages`);
 
 // Tells the browser with the page itself what it needs next, in place of after the app has started: the main picture, the code of that page and the parts.
 const files = readdirSync('dist/assets'), chunk = (name) => files.find((f) => f.startsWith(name + '-') && f.endsWith('.js')), first = readFileSync('dist/index.html', 'utf8').match(/assets\/(index-[\w-]+\.js)/)[1];
 const imports = (f, all = new Set()) => { if (f !== first && !all.has(f)) { all.add(f); for (const [, x] of readFileSync('dist/assets/' + f, 'utf8').matchAll(/(?:from|import)\s*"\.\/([\w-]+\.js)"/g)) imports(x, all); } return all; };
-const code = (name) => [...imports(chunk(name))].map((f) => `</assets/${f}>; rel=modulepreload`);
+const load = (name) => [...imports(chunk(name))].map((f) => `</assets/${f}>; rel=modulepreload`);
 const hero = '</images/hero/shut-s.webp>; rel=preload; as=image; imagesrcset="/images/hero/shut-s.webp 1200w, /images/hero/shut.webp 2400w"; imagesizes="(max-width: 900px) 150vw, 110vw"; fetchpriority=high', [parts, models] = ['parts', 'vehicles'].map((n) => `</data/${n}.json>; rel=preload; as=fetch; crossorigin`);
-const early = [['/', [hero, ...code('Home')]], ['/product/*', [parts, ...code('Product')]], ['/products', [parts, ...code('Catalogue')]], ['/search', [parts, models, ...code('Catalogue')]], ['/part/*', [parts, ...code('Catalogue')]], ['/brands/:type/:make/:model', ['</images/hero/bay.webp>; rel=preload; as=image']], ...['/brands', '/brands/*'].map((p) => [p, [models, ...code('Catalogue')]]), ...['/categories', '/categories/*', '/parts'].map((p) => [p, code('Catalogue')]), ...['/shops', '/shops/*', '/mechanics'].map((p) => [p, code('Shops')])];
+const early = [['/', [hero, ...load('Home')]], ['/product/*', [parts, ...load('Product')]], ['/products', [parts, ...load('Catalogue')]], ['/search', [parts, models, ...load('Catalogue')]], ['/part/*', [parts, ...load('Catalogue')]], ['/brands/:type/:make/:model', ['</images/hero/bay.webp>; rel=preload; as=image']], ...['/brands', '/brands/*'].map((p) => [p, [models, ...load('Catalogue')]]), ...['/categories', '/categories/*', '/parts'].map((p) => [p, load('Catalogue')]), ...['/shops', '/shops/*', '/mechanics'].map((p) => [p, load('Shops')])];
 // What a page may load and do. Scripts only come from this site and from Razorpay's payment window (and Cloudflare's own visitor counter, if it is ever switched on). “wasm” is the 3D view.
 // A new outside script, frame or map has to be added here, or the browser refuses it.
 // With the marketplace server its own addresses are set by hand, so any https address is allowed there.

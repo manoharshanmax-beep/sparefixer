@@ -5,6 +5,7 @@ import { useStore } from '../context/Store.jsx';
 import { CATEGORIES, categoryOf, PART_MAKERS } from '../data/categories.js';
 import { inr, normPart } from '../services/catalogue.js';
 import { stockText } from '../services/fitment.js';
+import { HEAD } from '../services/head.js';
 import { newId } from '../services/storage.js';
 import { dateText, download, plural, toCsv } from '../services/text.js';
 import { ChangePassword, isSeller, LoginForm } from '../components/LoginDialog.jsx';
@@ -24,7 +25,7 @@ const ImportFile = LIVE ? lazy(() => import('../live/Seller.jsx').then((m) => ({
 
 export function Sell() {
   const { account, online, ready, setDialog } = useStore(), nav = useNavigate();
-  useSeo('Sell on Sparefixer', 'Register your spare parts shop or garage on Sparefixer.');
+  useSeo(...HEAD.sell);
   return (
     <div className="wrap page"><div className="two" style={{ gridTemplateColumns: undefined }}><div className="stack-l"><div className="sell solo"><div><h1>Put your shop on the map</h1><p className="soft" style={{ fontSize: 18, maxWidth: '50ch' }}>For parts shops, mechanics, tyre and battery shops, and service centres. Register each branch, add photos, and list stock against the vehicles it fits.</p></div><ShopScene /></div>
       <ol className="how">{online ? <li><h3>Ask for an account</h3><p className="soft">Call or message us. We check your shop and give you an email and password to sign in with.</p></li> : <li><h3>Create a seller account</h3><p className="soft">Choose what kind of business you run.</p></li>}<li><h3>Add your shop</h3><p className="soft">Take a photo of the front, set your hours, and pin the exact spot with GPS.</p></li><li><h3>List your parts</h3><p className="soft">Pick them from the catalogue and set your price. Your shop gets its own page and shows on the Shops page.</p></li></ol>
