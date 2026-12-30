@@ -15,7 +15,7 @@ const rings = [], sms = {}, rzp = { orders: {}, payments: {}, refunds: {}, n: 0,
 globalThis.fetch = async (url, o = {}) => {
   const u = new URL(url), body = o.body && JSON.parse(o.body), say = (d, status = 200) => Response.json(d, { status });
   if (u.hostname === 'sms') { if (sms.fail) return say({}, 500); sms[body.phoneNumber] = body.variables.otp; sms.n = (sms.n || 0) + 1; return say({}); }
-  if (/^fcm|push/.test(u.hostname)) { rings.push([String(url), o]); return new Response(null, { status: String(url).includes('gone') ? 410 : 201 }); }
+  if (u.hostname === 'fcm.googleapis.com') { rings.push([String(url), o]); return new Response(null, { status: String(url).includes('gone') ? 410 : 201 }); }
   if (rzp.down) throw Error('no connection');
   const [, , what, ref, step, sub] = u.pathname.split('/');
   if (what === 'methods') return say({ upi: true, card: true, netbanking: { HDFC: 'x' }, wallet: {} });
