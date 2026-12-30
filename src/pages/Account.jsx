@@ -10,7 +10,7 @@ import { AddressLines } from '../components/AddressForm.jsx';
 import LocationDialog from '../components/LocationDialog.jsx';
 import { AGE_HINT, phoneTaken } from '../components/ProfileDialog.jsx';
 import { mapPath, ShopRow } from '../components/Shops.jsx';
-import { Confirm, Empty, Field, Loading, isEmail, isPhone, useForm, useSeo } from '../components/ui.jsx';
+import { Confirm, DashNav, Empty, Field, isEmail, isPhone, Loading, useForm, useSeo } from '../components/ui.jsx';
 
 // Old links to /login and /register open the sign-in window over the homepage.
 export function Login() {
@@ -22,7 +22,7 @@ export function Login() {
 export function AccountLayout() {
   const { account, signOut } = useStore(), nav = useNavigate();
   const links = [['/account', User, 'Profile'], ['/account/orders', Package, 'My orders'], ['/account/addresses', MapPin, 'Saved addresses'], ['/account/shops', Shop, 'Saved shops'], ['/wishlist', Heart, 'Wishlist'], ['/notifications', Bell, 'Notifications'], ['/support', Headset, 'Customer service']];
-  return <div className="wrap page"><div className="dash"><nav className="dash-nav" aria-label="Account">{links.map(([to, I, label]) => <NavLink key={to} to={to} end>{<I size={17} />}{label}</NavLink>)}{account && <button onClick={() => { signOut(); nav('/'); }}>Sign out</button>}</nav><Outlet /></div></div>;
+  return <div className="wrap page"><div className="dash"><DashNav label="Account">{links.map(([to, I, label]) => <NavLink key={to} to={to} end>{<I size={17} />}{label}</NavLink>)}{account && <button onClick={() => { signOut(); nav('/'); }}>Sign out</button>}</DashNav><Outlet /></div></div>;
 }
 export function NeedAccount({ children }) {
   const { account, setDialog, ready, live, online } = useStore();

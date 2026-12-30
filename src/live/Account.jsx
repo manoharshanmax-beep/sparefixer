@@ -5,7 +5,7 @@ import { useStore } from '../context/Store.jsx';
 import { dateText } from '../services/text.js';
 import { ROLES } from '../components/LoginDialog.jsx';
 import PhotoUpload from '../components/PhotoUpload.jsx';
-import { Confirm, Empty, Field, isPhone, need, useForm, useSeo } from '../components/ui.jsx';
+import { Confirm, DashNav, Empty, Field, isPhone, need, useForm, useSeo } from '../components/ui.jsx';
 import { NeedAccount as Need } from '../pages/Account.jsx';
 import { ReviewForm } from '../pages/Orders.jsx';
 import { auth, call } from './api.js';
@@ -18,7 +18,7 @@ export { Login } from '../pages/Account.jsx';
 export function AccountLayout() {
   const { account, signOut } = useStore(), nav = useNavigate();
   const links = [['/account', User, 'Profile'], ['/account/orders', Package, 'My orders'], ['/account/bookings', CalendarClock, 'Workshop bookings'], ['/account/enquiries', MessageCircleQuestion, 'Questions to shops'], ['/account/returns', Undo2, 'Returns'], ['/account/payments', ReceiptText, 'Payments and invoices'], ['/account/addresses', MapPin, 'Saved addresses'], ['/account/shops', Shop, 'Saved shops'], ['/wishlist', Heart, 'Wishlist'], ['/notifications', Bell, 'Notifications'], ['/account/support', LifeBuoy, 'Help from Sparefixer']];
-  return <div className="wrap page"><div className="dash"><nav className="dash-nav" aria-label="Account">{links.map(([to, I, label]) => <NavLink key={to} to={to} end><I size={17} />{label}</NavLink>)}{account && <button onClick={() => { signOut(); nav('/'); }}>Sign out</button>}</nav><Outlet /></div></div>;
+  return <div className="wrap page"><div className="dash"><DashNav label="Account">{links.map(([to, I, label]) => <NavLink key={to} to={to} end><I size={17} />{label}</NavLink>)}{account && <button onClick={() => { signOut(); nav('/'); }}>Sign out</button>}</DashNav><Outlet /></div></div>;
 }
 const page = (title, View) => function Page() { useSeo(title, '', { index: false }); return <Need><View /></Need>; };
 

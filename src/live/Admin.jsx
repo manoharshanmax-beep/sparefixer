@@ -6,7 +6,7 @@ import { loadParts, productPath } from '../services/catalogue.js';
 import { dateText, download, plural } from '../services/text.js';
 import { kindLabel } from '../components/Shops.jsx';
 import PhotoUpload from '../components/PhotoUpload.jsx';
-import { Confirm, Dialog, Empty, Field, isEmail, Loading, need, Note, ProductPhoto, Stars, useForm, useSeo } from '../components/ui.jsx';
+import { Confirm, DashNav, Dialog, Empty, Field, isEmail, Loading, need, Note, ProductPhoto, Stars, useForm, useSeo } from '../components/ui.jsx';
 import NotFound from '../pages/NotFound.jsx';
 import ShopForm from '../pages/ShopForm.jsx';
 import { call } from './api.js';
@@ -24,7 +24,7 @@ export default function Admin() {
   if (!boss) return <div className="wrap page"><div className="sheet stack" style={{ maxWidth: 560 }}><h1>{account ? 'Admin only' : 'Admin sign-in'}</h1>{account ? <><p className="soft">You are signed in as {account.name}, which is not an admin account.</p><button className="btn" onClick={() => signOut()}>Sign out and use another account</button></> : <><p className="soft">Use the account that was made an administrator.</p><button className="btn" onClick={() => setDialog({ name: 'login', who: 'admin' })}>Sign in</button></>}</div></div>;
   if (!TABS[tab] || !may(s, TABS[tab][2]) || (id && tab !== 'shops')) return <NotFound to="/admin" action="Admin overview" />;
   const [title, View] = TABS[tab], w = n.data?.waiting || {}, badge = { shops: w.shops, delivery: w.delivery, waiting: w.parts, refunds: w.refunds, returns: w.returns, tickets: w.tickets, enquiries: w.enquiries, reports: w.reports, payments: w.payments };
-  return <div className="wrap page"><div className="dash"><nav className="dash-nav" aria-label="Admin">{Object.entries(TABS).filter(([, x]) => may(s, x[2])).map(([t, [label]]) => <NavLink key={t} to={t === 'overview' ? '/admin' : `/admin/${t}`} end={t === 'overview'}>{label}{badge[t] > 0 && <span className="tag warn">{badge[t]}</span>}</NavLink>)}</nav>{id ? (loaded ? <ShopForm key={id} /> : <Loading />) : <div className="stack"><h1>{title}</h1><View n={n} /></div>}</div></div>;
+  return <div className="wrap page"><div className="dash"><DashNav label="Admin">{Object.entries(TABS).filter(([, x]) => may(s, x[2])).map(([t, [label]]) => <NavLink key={t} to={t === 'overview' ? '/admin' : `/admin/${t}`} end={t === 'overview'}>{label}{badge[t] > 0 && <span className="tag warn">{badge[t]}</span>}</NavLink>)}</DashNav>{id ? (loaded ? <ShopForm key={id} /> : <Loading />) : <div className="stack"><h1>{title}</h1><View n={n} /></div>}</div></div>;
 }
 const Find = ({ q, setQ, label }) => <input className="input" type="search" style={{ maxWidth: 320 }} value={q} onChange={(e) => setQ(e.target.value)} placeholder={label} aria-label={label} />;
 function useTyped() { const [q, setQ] = useState(''), [slow, setSlow] = useState(''); useEffect(() => { const t = setTimeout(() => setSlow(q.trim()), 300); return () => clearTimeout(t); }, [q]); return [q, setQ, slow]; }

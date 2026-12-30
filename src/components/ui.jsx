@@ -2,7 +2,7 @@ import { tr } from '../i18n/index.js';
 import { inSentence } from '../services/text.js';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Check, CircleAlert, Info, Minus, Plus, Star, X } from 'lucide-react';
 import { asset } from '../services/catalogue.js';
 import { PHOTOS } from '../data/photos.js';
@@ -94,6 +94,13 @@ export function Dialog({ title, top, onClose, children, className = '' }) {
 }
 export function Confirm({ title, text, action, keep = 'Keep it', onYes, onClose }) {
   return <Dialog title={title} onClose={onClose}><div className="stack"><p className="soft">{text}</p><div className="row"><button className="btn" onClick={() => { onYes(); onClose(); }}>{action}</button><button className="btn line" onClick={onClose}>{keep}</button></div></div></Dialog>;
+}
+
+// The menu of a dashboard. On a phone it scrolls sideways, so the entry of the open page is brought into view.
+export function DashNav({ label, children }) {
+  const ref = useRef(null), { pathname } = useLocation();
+  useEffect(() => { const n = ref.current, a = n.querySelector('.active')?.getBoundingClientRect(), r = n.getBoundingClientRect(); if (a) n.scrollLeft += a.left - r.left - (r.width - a.width) / 2; }, [pathname]);
+  return <nav ref={ref} className="dash-nav" aria-label={label}>{children}</nav>;
 }
 
 // `top` makes the title the page heading, for pages that show nothing else.

@@ -8,7 +8,7 @@ import { dateText, download, plural } from '../services/text.js';
 import { AddressLines } from '../components/AddressForm.jsx';
 import { isSeller } from '../components/LoginDialog.jsx';
 import { OpenState } from '../components/Shops.jsx';
-import { Confirm, Dialog, Empty, Field, Loading, need, Note, ShopScene, Stars, useForm, useSeo } from '../components/ui.jsx';
+import { Confirm, DashNav, Dialog, Empty, Field, Loading, need, Note, ShopScene, Stars, useForm, useSeo } from '../components/ui.jsx';
 import { call } from './api.js';
 import { Bars, Do, forVehicle, Line, Lines, rupee, save, Show, Status, Table, Tabs, Talk, Tell, TestNote, useLoad, when } from './parts.jsx';
 export { MyShops, QuickAdd, SellerProductForm, SellerProducts, Inventory } from '../pages/Seller.jsx';
@@ -31,7 +31,7 @@ export function SellerLayout() {
   if (!account) return <div className="wrap page"><Empty top title="Sign in to manage your shop" action="Sign in" onClick={() => setDialog({ name: 'login', who: 'seller', next: pathname })}>New here? You can create an account in the same window.</Empty></div>;
   if (!mine.length && pathname !== '/seller/shops/new' && !watch) return <div className="wrap page"><Empty top title={`Welcome, ${account.name}`} action="Add my shop" to="/seller/shops/new">Your account starts empty. Add your shop first, then list the parts it stocks.</Empty></div>;
   const shop = mine.find((s) => s.id === pick) || mine[0] || null, own = (p) => mine.some((s) => s.id === p.shopId);
-  return <div className="wrap page"><div className="dash"><nav className="dash-nav" aria-label="Seller">{mine.length > 0 && <label className="field" style={{ marginBottom: 8 }}><span className="sr">Current shop</span><select value={shop.id} onChange={(e) => setPick(e.target.value)}>{mine.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}{watch && <NavLink to="/admin/shops"><Shop size={17} />Back to all shops</NavLink>}{NAV.map(([to, I, label]) => <NavLink key={to} to={to + (watch ? `?shop=${watch}` : '')} end><I size={17} />{label}</NavLink>)}{!watch && <button onClick={() => { signOut(); nav('/'); }}>Sign out</button>}</nav>
+  return <div className="wrap page"><div className="dash"><DashNav label="Seller">{mine.length > 0 && <label className="field" style={{ marginBottom: 8 }}><span className="sr">Current shop</span><select value={shop.id} onChange={(e) => setPick(e.target.value)}>{mine.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}{watch && <NavLink to="/admin/shops"><Shop size={17} />Back to all shops</NavLink>}{NAV.map(([to, I, label]) => <NavLink key={to} to={to + (watch ? `?shop=${watch}` : '')} end><I size={17} />{label}</NavLink>)}{!watch && <button onClick={() => { signOut(); nav('/'); }}>Sign out</button>}</DashNav>
     <Outlet context={{ account, mine, shop, setPick, own: products.filter((p) => p.shopId === shop?.id), allOwn: products.filter((p) => p.shopId && own(p)), orders: [] }} /></div></div>;
 }
 const useShop = () => useOutletContext();

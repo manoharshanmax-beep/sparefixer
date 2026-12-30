@@ -11,7 +11,7 @@ import { ChangePassword, isSeller, LoginForm } from '../components/LoginDialog.j
 import { kindLabel, OpenState, ShopFront } from '../components/Shops.jsx';
 import FitEditor from '../components/FitEditor.jsx';
 import PhotoUpload from '../components/PhotoUpload.jsx';
-import { Confirm, Empty, Field, Loading, need, Note, priceOk, ProductPhoto, ShopScene, Stars, useForm, useSeo } from '../components/ui.jsx';
+import { Confirm, DashNav, Empty, Field, Loading, need, Note, priceOk, ProductPhoto, ShopScene, Stars, useForm, useSeo } from '../components/ui.jsx';
 import OrderWork, { Payments } from '../components/OrderWork.jsx';
 import StockList, { useImport } from '../components/StockList.jsx';
 import { canStop, isGone, stateOf } from '../services/orders.js';
@@ -43,7 +43,7 @@ export function SellerLayout() {
   if (!isSeller(account) && !boss) return <div className="wrap page"><Empty top title="The seller dashboard needs a seller account" action="Create a seller account" to="/sell">{account ? `You are signed in as ${account.name}, which is not a seller account.` : 'Create one, or sign in to one already on this device.'}</Empty>{!account && <button className="btn line" style={{ marginTop: 12 }} onClick={() => setDialog({ name: 'login' })}>Sign in</button>}</div>;
   const shop = mine.find((s) => s.id === pick) || mine[0] || null;
   const ctx = { account, mine, shop, setPick, own: products.filter((p) => (boss ? shop : p.sellerId === account.id) && (!shop || p.shopId === shop.id)), allOwn: products.filter((p) => p.sellerId && (boss || p.sellerId === account.id)), orders: orders.filter((o) => o.lines.some((l) => l.sellerId === account.id && (!shop || l.shopId === shop.id))).sort((a, b) => b.at - a.at) };
-  return <div className="wrap page"><div className="dash"><nav className="dash-nav" aria-label="Seller">{mine.length > 0 && <label className="field" style={{ marginBottom: 8 }}><span className="sr">Current shop</span><select value={shop.id} onChange={(e) => setPick(e.target.value)}>{mine.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}{(boss ? [['/admin/shops', Shop, 'Back to all shops'], ...NAV.filter(([to]) => /products|inventory/.test(to))] : NAV).map(([to, I, label]) => <NavLink key={to} to={to} end><I size={17} />{label}</NavLink>)}<button onClick={() => { signOut(); nav('/'); }}>Sign out</button></nav><Outlet context={ctx} /></div></div>;
+  return <div className="wrap page"><div className="dash"><DashNav label="Seller">{mine.length > 0 && <label className="field" style={{ marginBottom: 8 }}><span className="sr">Current shop</span><select value={shop.id} onChange={(e) => setPick(e.target.value)}>{mine.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}{(boss ? [['/admin/shops', Shop, 'Back to all shops'], ...NAV.filter(([to]) => /products|inventory/.test(to))] : NAV).map(([to, I, label]) => <NavLink key={to} to={to} end><I size={17} />{label}</NavLink>)}<button onClick={() => { signOut(); nav('/'); }}>Sign out</button></DashNav><Outlet context={ctx} /></div></div>;
 }
 const useSeller = () => useOutletContext();
 const lineTotal = (o, id, shopId) => o.lines.filter((l) => l.sellerId === id && (!shopId || l.shopId === shopId)).reduce((n, l) => n + l.price * l.qty, 0);

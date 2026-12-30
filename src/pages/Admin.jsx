@@ -17,7 +17,7 @@ import { dateText, download, inSentence, plural, searchable, toCsv } from '../se
 import { ChangePassword, DemoNote, isSeller, PasswordForm, SetupForm } from '../components/LoginDialog.jsx';
 import { RemoveShop, kindLabel } from '../components/Shops.jsx';
 import PhotoUpload from '../components/PhotoUpload.jsx';
-import { Confirm, Dialog, Empty, Field, gstOk, isPhone, isPin, Loading, MakeLogo, need, Note, priceOk, ProductPhoto, useForm, useSeo } from '../components/ui.jsx';
+import { Confirm, DashNav, Dialog, Empty, Field, gstOk, isPhone, isPin, Loading, MakeLogo, need, Note, priceOk, ProductPhoto, useForm, useSeo } from '../components/ui.jsx';
 import { DataCentre, Find, isMechanic, isPartsShop, Paged, Riders, Sales, Users } from './AdminData.jsx';
 import NotFound from './NotFound.jsx';
 import ShopForm from './ShopForm.jsx';
@@ -32,7 +32,7 @@ export default function Admin() {
   if (['accounts', 'customers'].includes(tab)) return <Navigate to="/admin/users" replace />; // one page since December 2026
   if (!tabs.some(([t]) => t === tab) || (id && tab !== 'shops')) return <NotFound to="/admin" action="Admin overview" />;
   const [title, View] = TABS[tab];
-  return <div className="wrap page"><div className="dash"><nav className="dash-nav" aria-label="Admin">{tabs.map(([t, [label]]) => <NavLink key={t} to={t === 'overview' ? '/admin' : `/admin/${t}`} end={t === 'overview'}>{label}{t === 'orders' && fresh > 0 && <span className="tag warn">{fresh} new</span>}</NavLink>)}</nav>{id ? <ShopForm key={id} /> : <div className="stack"><h1>{title}</h1><View /></div>}</div></div>;
+  return <div className="wrap page"><div className="dash"><DashNav label="Admin">{tabs.map(([t, [label]]) => <NavLink key={t} to={t === 'overview' ? '/admin' : `/admin/${t}`} end={t === 'overview'}>{label}{t === 'orders' && fresh > 0 && <span className="tag warn">{fresh} new</span>}</NavLink>)}</DashNav>{id ? <ShopForm key={id} /> : <div className="stack"><h1>{title}</h1><View /></div>}</div></div>;
 }
 // What anyone else sees at /admin.
 function Gate() {

@@ -5,7 +5,7 @@ import { ClipboardList, IndianRupee, LayoutDashboard, Navigation as Compass } fr
 import { useStore } from '../context/Store.jsx';
 import { directionsUrl, distanceText } from '../services/location.js';
 import { dateText } from '../services/text.js';
-import { Empty, Field, isPhone, Loading, need, Note, useForm, useSeo } from '../components/ui.jsx';
+import { DashNav, Empty, Field, isPhone, Loading, need, Note, useForm, useSeo } from '../components/ui.jsx';
 import { NeedAccount } from '../pages/Account.jsx';
 import { dayText } from '../pages/Checkout.jsx';
 import { call } from './api.js';
@@ -30,7 +30,7 @@ function Board() {
   const l = useLoad('/delivery/jobs', 'delivery'), gps = useShare(l.data?.open || []);
   // New work has no message of its own, so the list looks again every half minute.
   useEffect(() => { const t = setInterval(() => document.visibilityState === 'visible' && l.reload(), 30000); return () => clearInterval(t); }, [l.reload]);
-  return <div className="dash"><nav className="dash-nav" aria-label="Delivery">{NAV.map(([to, I, label]) => <NavLink key={to} to={to}><I size={17} />{label}</NavLink>)}</nav><div><Show of={l}>{(d) => <Outlet context={{ d, reload: l.reload, ...gps }} />}</Show></div></div>;
+  return <div className="dash"><DashNav label="Delivery">{NAV.map(([to, I, label]) => <NavLink key={to} to={to}><I size={17} />{label}</NavLink>)}</DashNav><div><Show of={l}>{(d) => <Outlet context={{ d, reload: l.reload, ...gps }} />}</Show></div></div>;
 }
 // Sends the phone's position while a delivery is on the way, at most every 10 seconds, and stops with the last one.
 function useShare(jobs) {
