@@ -9,6 +9,7 @@ import { problem } from './log.js';
 import { checkMoney, lastCheck } from './money.js';
 import { page, wordsOf } from './page.js';
 import { keys, news, ring, turnOff, turnOn } from './push.js';
+import { feeds, feedsDue, market, prices, remind, stamp } from './supply.js';
 import { canBuy } from '../src/services/fitment.js';
 import { UNPAID } from '../src/services/orders.js';
 import { pick } from '../src/services/random.js';
@@ -84,8 +85,8 @@ export class SiteData extends DurableObject {
   }
   // Payments that never came and refunds on their way are looked at again later.
   async wake(ms) { const at = Date.now() + ms, next = await this.state.storage.getAlarm(); if (!next || next > at) await this.state.storage.setAlarm(at); }
-  async alarm() { await sweep(this); }
-  async nightly() { try { await checkMoney(this); } catch (e) { problem(e); throw e; } }
+  async alarm() { await sweep(this); await feedsDue(this); }
+  async nightly() { remind(this); await feedsDue(this).catch(problem); try { await checkMoney(this); } catch (e) { problem(e); throw e; } }
   desk(me) { return deskFor(this, me); }
   words(path) { return wordsOf(this, path); }
 
@@ -119,7 +120,7 @@ export class SiteData extends DurableObject {
     }
   }
   async route(request) {
-    const url = new URL(request.url), [, , area, a1, a2] = url.pathname.split('/').map(decodeURIComponent), go = `${request.method} ${area}`;
+    const url = new URL(request.url), [, , area, a1, a2] = url.pathname.split('/').map(decodeURIComponent), go = `${request.method} ${area}`; this.host = url.hostname;
     const me = await this.who(request), ip = request.headers.get('cf-connecting-ip') || 'local';
     if (go === 'GET photos') return this.photo(a1, me);
     if (go === 'GET data') return this.data(me);
@@ -160,6 +161,7 @@ export class SiteData extends DurableObject {
     if (go === 'POST reports') return this.report(body, ip, me);
     if (go === 'POST news') return reply({ news: await news(this, body.endpoint) });
     if (area === 'shop') return reply(await orders(this, me, request.method, url.pathname.slice(9) + url.search, body, ip));
+    if (area === 'feeds') return reply(await feeds(this, me, request.method, a1, a2, body));
     if (go === 'PUT records' && a1 === 'notices') return this.notice(a2, body, me, ip);
     if (!me) throw new Refused('Sign in first', 401);
     if (go === 'POST push') { await turnOn(this, me, body.endpoint); return reply({}); }
@@ -181,6 +183,8 @@ export class SiteData extends DurableObject {
     }
     if (go === 'POST records' && a1 === 'products') return this.saveMany(body, me);
     if (area === 'records') return request.method === 'PUT' ? this.save(a1, a2, body, me) : request.method === 'DELETE' ? this.remove(a1, a2, me) : reply({ error: 'Not found' }, 404);
+    if (go === 'GET prices') return reply(prices(this, me, a1));
+    if (go === 'GET market') { admin(); return reply(await market(this, a1, url.searchParams.get('brand') || '')); }
     if (go === 'POST money') { admin(); return reply({ money: await checkMoney(this) }); }
     if (go === 'POST backup') { admin(); this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('backup', ?)", String(Date.now())); this.note(me.name, 'downloaded a full backup'); return reply({}); }
     if (area === 'accounts') { admin(); return this.accounts(request.method, a1, body, me); }
@@ -341,7 +345,7 @@ export class SiteData extends DurableObject {
     if (store === 'shops' && !this.one('SELECT id FROM accounts WHERE id = ?', item.sellerId)) item.sellerId = me.id;
     // `was` is the stock the shop saw. When it only changed something else, what was sold in the meantime stays sold.
     if (store === 'products' && old && body.was !== undefined && item.stock === body.was) item.stock = old.stock;
-    if (store === 'products') this.restock(old, item); else this.write(store, item);
+    if (store === 'products') { stamp(this, old, item, body.sure === true); this.restock(old, item); } else this.write(store, item);
     if (old) this.tidy(old);
     if (store === 'shops' && old && old.sellerId !== item.sellerId) for (const p of this.list('products')) if (p.shopId === id) this.write('products', { ...p, sellerId: item.sellerId });
     return { item, old };
@@ -351,8 +355,10 @@ export class SiteData extends DurableObject {
     if (!old) return reply({});
     if (me.role !== 'admin' && !(['shops', 'products'].includes(store) && old.sellerId === me.id)) throw new Refused('This belongs to another account', 403);
     this.sql.exec('DELETE FROM records WHERE store = ? AND id = ?', store, id);
+    if (store === 'products') this.sql.exec("DELETE FROM records WHERE store = 'prices' AND id = ?", id);
     this.tidy(old);
-    if (store === 'shops') for (const p of this.list('products')) if (p.shopId === id) { this.sql.exec("DELETE FROM records WHERE store = 'products' AND id = ?", p.id); this.tidy(p); }
+    if (store === 'shops') for (const p of this.list('products')) if (p.shopId === id) { this.sql.exec("DELETE FROM records WHERE store IN ('products', 'prices') AND id = ?", p.id); this.tidy(p); }
+    if (store === 'shops') this.sql.exec("DELETE FROM records WHERE store = 'feeds' AND json_extract(body, '$.shopId') = ?", id);
     this.note(me.name, store === 'reports' ? `closed a report about ${old.label}` : old.place ? `put back the map listing ${old.name}` : `deleted ${old.name || old.vehicle?.m || old.fields?.name || id}`);
     return reply({});
   }

@@ -14,7 +14,7 @@ export function Fit({ product, vehicle, long, model }) {
   const says = {
     yes: ['yes', CircleCheck, `Verified fit for your ${name}`],
     any: ['any', CircleCheck, 'Universal, fits all vehicles'],
-    maybe: ['maybe', CircleAlert, product.asType ? `The number for your ${name} still has to be matched` : long ? `${product.brand} lists this for the ${vehicle?.model} (“${fit.rule?.d || 'model listed'}”). That is not a confirmed fit for your exact version, so match the part number on your old part before you buy.` : `Needs checking: listed for ${vehicle?.model}, match the number`],
+    maybe: ['maybe', CircleAlert, product.asType ? `The number for your ${name} still has to be matched` : long ? `Compatibility not verified. Please confirm with the seller. The list says ${vehicle?.model} (“${fit.rule?.d || 'model listed'}”), but not your exact version, so match the number on your old part.` : `Compatibility not verified: listed for ${vehicle?.model}, match the number`],
     no: ['', CircleX, `Not compatible with your ${name}`],
     none: ['', CircleAlert, listed(product, model)],
   }[fit.state];
@@ -23,7 +23,7 @@ export function Fit({ product, vehicle, long, model }) {
 }
 function listed(p, model) {
   const names = [...new Set([model, ...(p.rules || []).map((r) => r.k.split('|')[2])].filter(Boolean))];
-  return names.length ? `For ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` and ${names.length - 2} more` : ''}` : 'Compatibility not listed';
+  return names.length ? `For ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` and ${names.length - 2} more` : ''}` : 'Compatibility not verified. Please confirm with the seller.';
 }
 
 // A catalogue part that a shop sells shows that shop's price instead of the printed MRP.
@@ -34,7 +34,7 @@ export function Price({ product, vehicle, big }) {
   const cls = `price ${big ? 'big' : ''}`;
   if (p.state === 'locked') return <div className={cls}><button className="row-s small link" style={{ alignItems: 'start' }} onClick={() => setDialog({ name: 'vehicle' })}><LockKeyhole size={15} style={{ flex: 'none', marginTop: 2 }} aria-hidden="true" />Select your vehicle to check compatibility and price</button></div>;
   if (p.state === 'unlisted') return <div className={cls}><small>No price, because it is not compatible</small></div>;
-  if (p.state === 'unavailable') return <div className={cls}><small>No shop price yet</small></div>;
+  if (p.state === 'unavailable') return <div className={cls}><small>Price unavailable</small></div>;
   return (
     <div className={cls}><b>{inr(p.amount)}</b><br />
       <small>{p.state === 'mrp' ? 'Printed MRP, not a selling price' : p.mrp ? <><s>{inr(p.mrp)}</s> MRP{!big && p.mrp > p.amount && <b className="cut">{Math.round((1 - p.amount / p.mrp) * 100)}% off</b>}</> : 'Seller price'}</small>

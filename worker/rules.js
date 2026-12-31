@@ -24,7 +24,7 @@ const rules = (v) => (Array.isArray(v) ? v : []).filter((r) => typeof r?.k === '
 const SHAPES = {
   shops: { name: text(80, 3), owner: text(80), kinds: list(12), groups: list(12), about: text(2000), phone: text(20, 10), email: text(120), gst: text(15), logo: photo, photos, cover: photo, opens: text(5, 4), closes: text(5, 4), days: list(7), services: list(60), types: list(20), brands: text(400), parts: text(400), cats: list(20), address: text(300, 3), landmark: text(120), city: text(80, 2), district: text(80), state: text(60, 2), pin: text(6, 6), point, closed: yes, delivers: (v) => v !== false, pickup: yes, deliveryDays: days },
   riders: { name: text(80, 2), phone: mobile, areas: text(300), note: text(300), available: (v) => v !== false },
-  products: { name: text(120, 2), brand: text(80, 1), partNo: text(60, 1), oem: text(80), cat: text(40, 2), sub: text(60), kind: text(20), price: number, mrp: number, stock: number, paused: yes, warranty: text(200), contents: text(300), fitting: text(500), about: text(3000), specs: pairs, photos, rules, universal: yes, shopId: text(80, 3), from: text(80) },
+  products: { name: text(120, 2), brand: text(80, 1), partNo: text(60, 1), oem: text(300), side: text(20), cat: text(40, 2), sub: text(60), kind: text(20), price: number, mrp: number, stock: number, paused: yes, warranty: text(200), contents: text(300), fitting: text(500), about: text(3000), specs: pairs, photos, rules, universal: yes, shopId: text(80, 3), from: text(80) },
 };
 const kebab = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'shop';
 
@@ -46,6 +46,8 @@ export function clean(store, id, item, me, old, shop) {
   // Only the admin decides who owns a shop and whether something is hidden.
   Object.assign(out, { id, at: old?.at || Date.now(), hidden: boss ? item.hidden === true : !!old?.hidden, sellerId: store === 'shops' && boss ? item.sellerId || owner : owner });
   if (house) out.house = true;
+  // “Checked by Sparefixer” counts for what was looked at: a new number, maker or list of vehicles has to be looked at again.
+  if (store === 'products') out.checked = boss && item.checked !== undefined ? item.checked === true : !!old?.checked && ['brand', 'partNo', 'kind', 'rules'].every((k) => JSON.stringify(old[k]) === JSON.stringify(out[k]));
   if (store === 'shops') out.slug = `${kebab(out.name)}-${id.slice(5)}`;
   return out;
 }

@@ -5,6 +5,7 @@ import { useStore } from '../context/Store.jsx';
 import { CATEGORIES, categoryOf } from '../data/categories.js';
 import { typeOf } from '../data/types.js';
 import { canBuy, fitFor, priceFor, sure, vehicleName } from '../services/fitment.js';
+import { KIND } from '../services/prices.js';
 import { onePerPart } from '../services/catalogue.js';
 import { metres } from '../services/metres.js';
 import { plural } from '../services/text.js';
@@ -91,7 +92,7 @@ export default function Listing({ products, empty, fixed = {}, sortDefault = '' 
       {!fixed.cat && <Group title="Category" open>{boxes('cat', (c) => categoryOf(c)?.name || c)}</Group>}
       {(fixed.cat || many('cat').length === 1) && <Group title="Part type" open>{boxes('sub')}</Group>}
       <Group title="Part maker" open>{boxes('maker')}</Group>
-      <Group title="Genuine or aftermarket" open>{boxes('kind', (k) => (k === 'OEM' ? 'Genuine OEM' : 'Aftermarket'))}</Group>
+      <Group title="Genuine or aftermarket" open>{boxes('kind', (k) => KIND[k] || k)}</Group>
       {!vehicle && <Group title="Vehicle type">{boxes('type', (t) => typeOf(t)?.many || t)}</Group>}
       {!vehicle && <Group title="Vehicle make">{boxes('make')}</Group>}
       {!vehicle && models.length > 0 && <Group title="Model" open><label className="field"><span className="sr">Model</span><select value={q.get('model') || ''} onChange={(e) => one('model', e.target.value)}><option value="">All models</option>{models.map(([m, n]) => <option key={m} value={m}>{m} ({n})</option>)}</select></label></Group>}

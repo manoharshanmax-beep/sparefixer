@@ -6,25 +6,7 @@ export const span = (from, to) => (from === to ? String(from) : `${from} to ${to
 export const dateText = (t) => new Date(t).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
 // Small CSV reader and writer for the seller and admin tools.
-export function parseCsv(text) {
-  const rows = [[]];
-  let cell = '', quoted = false;
-  text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quoted) {
-      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
-      else if (c === '"') quoted = false;
-      else cell += c;
-    } else if (c === '"') quoted = true;
-    else if (c === ',') { rows.at(-1).push(cell); cell = ''; }
-    else if (c === '\n') { rows.at(-1).push(cell); cell = ''; rows.push([]); }
-    else cell += c;
-  }
-  rows.at(-1).push(cell);
-  const [head, ...body] = rows.filter((r) => r.some((x) => x.trim()));
-  return (body || []).map((r) => Object.fromEntries(head.map((h, i) => [h.trim(), (r[i] || '').trim()])));
-}
+export { parseCsv } from './csv.js';
 // A leading = + - or @ would run as a formula in Excel, so it is prefixed with a quote.
 const cellOut = (v) => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s) && Number.isNaN(+s)) s = "'" + s; return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s; };
 export const toCsv = (columns, rows) => [columns.join(','), ...rows.map((r) => columns.map((c) => cellOut(r[c])).join(','))].join('\n');

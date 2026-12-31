@@ -11,11 +11,12 @@ const { SiteData } = await import('../worker/index.js');
 
 const PARTS = readFileSync(new URL('../public/data/parts.json', import.meta.url), 'utf8');
 let ahead = 0; const real = Date.now; Date.now = () => real() + ahead; // time can be moved on
-const rings = [], sms = {}, rzp = { orders: {}, payments: {}, refunds: {}, n: 0, down: false }, id = (k) => `${k}_${++rzp.n}`, SECRET = 'test-secret';
+const net = {}, rings = [], sms = {}, rzp = { orders: {}, payments: {}, refunds: {}, n: 0, down: false }, id = (k) => `${k}_${++rzp.n}`, SECRET = 'test-secret';
 globalThis.fetch = async (url, o = {}) => {
   const u = new URL(url), body = o.body && JSON.parse(o.body), say = (d, status = 200) => Response.json(d, { status });
   if (u.hostname === 'sms') { if (sms.fail) return say({}, 500); sms[body.phoneNumber] = body.variables.otp; sms.n = (sms.n || 0) + 1; return say({}); }
   if (u.hostname === 'fcm.googleapis.com') { rings.push([String(url), o]); return new Response(null, { status: String(url).includes('gone') ? 410 : 201 }); }
+  if (u.hostname in net) return net[u.hostname](u, o);
   if (rzp.down) throw Error('no connection');
   const [, , what, ref, step, sub] = u.pathname.split('/');
   if (what === 'methods') return say({ upi: true, card: true, netbanking: { HDFC: 'x' }, wallet: {} });
@@ -419,4 +420,42 @@ assert.ok(!/\b(DROP\s+(TABLE|COLUMN)|RENAME\s+(TO|COLUMN))\b/i.test(readdirSync(
   await w.b('PUT', 'records/shops/shop-1', { ...shop, hidden: true }); for (const path of ['/shops/' + shop.slug, '/product/x--sp-1', '/shops/nobody', '/product/', '/cart']) { const x = await open(path); assert.ok(x.title.startsWith('Sparefixer |'), path); assert.equal(x.r.headers.get('etag'), '"1"'); }
   const real = console.error; console.error = () => {}; let n = 0; assert.equal((await open('/part/brake-pads', { ASSETS: { fetch: async (r) => { if (!n++) throw broken; return ASSETS.fetch('https://x.test/'); } } })).r.status, 200, 'the page comes even when its words do not'); console.error = real;
 }
-console.log('All server checks passed: codes, accounts, own stock, orders, photos, delivery boys, stock, payments, returns and refunds.');
+const stay = (w) => w.site.sql.exec('UPDATE sessions SET until = ?', Date.now() + 1e12); // nobody is signed out while the test moves the time on
+// ---- 18. Every price has a date, a source and a history, and a shop's price list on the internet is read again and again ----
+{
+  const HOUR = 36e5, w = await world({ FEED_KEY_LIST1: 'secret-of-the-supplier' }), of = (n) => w.site.read('products', 'sp-' + n), save = (n, more) => w.s1('PUT', 'records/products/sp-' + n, { ...of(n), ...more });
+  stay(w); const t0 = of(1).priceAt; assert.ok(t0 > Date.now() - 5000); assert.equal(of(1).priceFrom, 'shop'); assert.equal(of(2).priceAt, undefined, 'without a price there is no date');
+  ahead += 30 * 24 * HOUR; await w.site.nightly(); const told = () => w.site.list('notices').filter((n) => /30 days old/.test(n.text)).map((n) => n.text); assert.deepEqual(told().sort(), ['1 of your prices is 30 days old. Check and confirm them.', '4 of your prices are 30 days old. Check and confirm them.']); ahead += 24 * HOUR; await w.site.nightly(); assert.equal(told().length, 2, 'once, and not every night');
+  ahead += 9 * 24 * HOUR; await save(1, { warranty: '6 months', priceAt: Date.now(), priceFrom: 'live' }); assert.deepEqual([of(1).priceAt, of(1).priceFrom], [t0, 'shop'], 'another change does not make an old price look new, and nobody can type a date');
+  await save(1, { sure: true }); assert.ok(of(1).priceAt > t0); assert.equal(of(1).sure, undefined); await save(1, { price: 260 }); await save(1, { price: null }); await save(1, { price: 255 });
+  assert.deepEqual((await w.s1('GET', 'prices/sp-1')).list.map((x) => x.price), [250, 260, null, 255]); assert.deepEqual((await w.s2('GET', 'prices/sp-1')).list, [], 'no shop sees the history of another one'); assert.equal((await w.visitor()('GET', 'prices/sp-1')).http, 401);
+  assert.deepEqual((await w.s1('GET', 'prices')).changes.slice(0, 2).map((x) => [x.was, x.price]), [[null, 255], [260, null]]); assert.equal((await w.s2('GET', 'prices')).changes.length, 1); assert.ok((await w.b('GET', 'prices')).changes.length > 5);
+
+  const list = (body, status = 200, headers = {}) => { net['lists.example.com'] = (u, o) => { net.asked = [u.href, o]; return new Response(body, { status, headers }); }; }, put = (a, more = {}, id = 'feed-list1') => a('PUT', 'feeds/' + id, { name: 'Main list', shopId: 'shop-1', url: 'https://lists.example.com/a.csv', every: 6, on: true, ...more }), run = () => w.s1('POST', 'feeds/feed-list1/run'), feed = () => w.site.read('feeds', 'feed-list1');
+  for (const url of ['http://lists.example.com/a', 'https://localhost/a', 'https://127.0.0.1/a', 'https://10.0.0.1', 'https://[::1]/', 'https://u:p@lists.example.com/', 'https://lists.example.com:8080/', 'https://x.test/api/data', 'https://db.internal/', 'ftp://lists.example.com', '', null]) assert.equal((await put(w.s1, { url })).http, 400, String(url));
+  const buyer = await enter(w); assert.equal((await put(buyer)).http, 403); assert.equal((await w.visitor()('GET', 'feeds')).http, 401); assert.equal((await put(w.s2)).http, 400, 'only for a shop of your own'); assert.equal((await put(w.s1)).http, 200); assert.equal((await put(w.s2, { shopId: 'shop-2' })).http, 403); assert.equal((await w.s2('POST', 'feeds/feed-list1/run')).http, 403); assert.deepEqual((await w.s2('GET', 'feeds')).feeds, []);
+  assert.equal((await put(w.s2, { shopId: 'shop-2' }, 'feed-LIST1')).http, 404, 'nobody makes a second list with the name of this key'); assert.match((await put(w.s1, { url: 'https://evil.example.com/a.csv' })).error, /key is saved/); assert.equal((await put(w.s1, { url: 'https://lists.example.com/b.csv' })).http, 200);
+  // the shop's own parts get the price and stock of the list. What the list does not say stays, and what is not sold here is only counted
+  list('Part Number,Brand,Selling Price,MRP,Qty\nP1,Bosch,"₹270.50",300,9\nP2,Bosch,199,250,3\nP3,Bosch,250,300,\nP4,Bosch,12,300,5\nP5,Bosch,90,100,1\nP6,Bosch,400,300,2\nNEW-9,Bosch,10,20,1\n', 200, { etag: '"v1"' });
+  let r = await run(); assert.deepEqual([r.feed.runs[0].changed, r.feed.runs[0].same, r.feed.runs[0].bad, r.feed.runs[0].unknown, r.feed.runs[0].names], [2, 1, 2, 2, ['Bosch P5', 'Bosch NEW-9']]);
+  assert.deepEqual([of(1).price, of(1).stock, of(1).priceFrom, of(2).price, of(2).stock, of(3).stock, of(4).price, of(5).price, of(6).price], [270.5, 9, 'feed-list1', 199, 3, null, 250, 100, 250]); assert.deepEqual(r.feed.runs[0].strange.map((x) => [x.partNo, x.says, x.why]), [['P4', 12, 'too big a change'], ['P6', 400, 'above the MRP']]);
+  assert.equal(net.asked[1].headers.authorization, 'Bearer secret-of-the-supplier'); assert.ok(!JSON.stringify([r, await w.b('GET', 'feeds'), await w.b('GET', 'data')]).includes('secret-of')); assert.deepEqual([r.feed.key, r.feed.keySet], ['FEED_KEY_LIST1', true]);
+  // unchanged at the supplier: the prices are right as of now, nothing else moves
+  list('partNo,price\nP1,270.5\nP2,199\n', 200, { etag: '"v2"' }); await run(); const rev = of(1).rev; ahead += HOUR; list(null, 304); r = await run(); assert.equal(net.asked[1].headers['if-none-match'], '"v2"'); assert.deepEqual([r.feed.runs[0].unchanged, r.feed.runs[0].same, of(1).rev], [true, 3, rev]); assert.ok(of(1).priceAt > Date.now() - 5000);
+  // by itself, on time, and after a failure sooner. What was there stays.
+  ahead += 6 * HOUR + 1e4; list('partNo,price,stock\nP1,280,4'); await w.alarm(); assert.equal(of(1).price, 280); assert.ok(w.store.alarm > Date.now() + 5 * HOUR && w.store.alarm < Date.now() + 7 * HOUR);
+  for (const [answer, says] of [[['<html>', 200], /web page/], [['', 200], /no rows/], [['a,b\n1,2', 200], /part number/], [['{bad', 200], /not valid JSON/], [['', 500], /500/], [['', 401], /Check the key/]]) { list(...answer); ahead += 25 * HOUR; await w.site.nightly(); assert.match(feed().runs[0].error, says); assert.equal(of(1).price, 280); }
+  assert.equal(feed().fails, 6); assert.ok((await w.s1('GET', 'data')).notices.some((n) => /could not be read 3 times/.test(n.text)));
+  net['lists.example.com'] = () => { throw Error('down'); }; for (let i = 0; i < 4; i++) { ahead += 25 * HOUR; await w.alarm(); } assert.deepEqual([feed().on, feed().fails, feed().next], [false, 10, null]); assert.match(feed().runs[0].error, /could not be reached/);
+  // a redirect is checked like the address itself, and the key stays with the first one
+  net['lists.example.com'] = () => new Response(null, { status: 302, headers: { location: 'https://127.0.0.1/x' } }); assert.match((await run()).feed.runs[0].error, /public website/); net['files.example.org'] = (u, o) => { assert.equal(o.headers.authorization, undefined); return new Response('[{"partNumber":"P1","rate":"290","quantity":2}]'); }; net['lists.example.com'] = () => new Response(null, { status: 302, headers: { location: 'https://files.example.org/x.json' } }); ahead += HOUR; await run(); assert.deepEqual([of(1).price, of(1).stock, feed().fails], [290, 2, 0]);
+  list('x'.repeat(3.1e6)); assert.match((await run()).feed.runs[0].error, /3 MB/); for (let i = 0; i < 8; i++) r = await run(); assert.equal(r.http, 429, 'nobody can hammer a supplier'); assert.ok(feed().runs.length <= 20);
+  assert.ok((await w.b('GET', 'backup')).records.some((x) => x.store === 'feeds')); await w.b('DELETE', 'records/shops/shop-1'); assert.equal(w.site.list('feeds').length + w.site.list('prices').filter((h) => h.id === 'sp-1').length, 0, 'a shop takes its lists and histories along');
+
+  // India SKU Register: only the admin, only with a key, and the answer is shown and never becomes a price
+  assert.equal((await w.s2('GET', 'market/P5')).http, 403); r = await w.b('GET', 'market/P5'); assert.deepEqual([r.http, r.code], [503, 'no_key']); assert.equal((await w.b('GET', 'market')).isr.set, false);
+  const m = await world({ ISR_API_KEY: 'isr_test' }); let asked = 0; net['indiaskuregister.com'] = (u, o) => { asked++; assert.equal(o.headers.authorization, 'Bearer isr_test'); assert.equal(u.pathname, '/api/v1/part-number/F%20002%20H23%20605'); return Response.json({ anything: [{ price: 5 }] }); };
+  r = await m.b('GET', 'market/F%20002%20H23%20605?brand=Bosch'); assert.deepEqual(r.data, { anything: [{ price: 5 }] }); r = await m.b('GET', 'market/F%20002%20H23%20605?brand=Bosch'); assert.deepEqual([r.cached, asked], [true, 1], 'the same question within a day is not paid twice');
+  net['indiaskuregister.com'] = () => new Response('', { status: 402 }); r = await m.b('GET', 'market/F%20002'); assert.match(r.error, /used up/); assert.match((await m.b('GET', 'market')).isr.error, /used up/); assert.equal(m.site.read('products', 'sp-1').price, 250);
+}
+console.log('All server checks passed: codes, accounts, own stock, orders, photos, delivery boys, stock, payments, returns and refunds, prices and price lists.');

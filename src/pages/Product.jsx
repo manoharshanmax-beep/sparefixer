@@ -8,11 +8,13 @@ import { categoryOf } from '../data/categories.js';
 import { partTypeByName } from '../data/partTypes.js';
 import { inr, productPath, samePart } from '../services/catalogue.js';
 import { productHead } from '../services/head.js';
+import { KIND, kindOf, sideOf } from '../services/prices.js';
 import { canBuy, fitFor, LACKS, lacks, priceFor, stockText, vehicleName } from '../services/fitment.js';
 import { directionsUrl, distanceText, metres } from '../services/location.js';
 import { dateText } from '../services/text.js';
 import BuyButtons, { Instead, sellersOf, toBuy } from '../components/BuyButtons.jsx';
 import { Cards } from '../components/Listing.jsx';
+import Offers, { PriceAge } from '../components/Offers.jsx';
 import { asSold, byDate, daysFor, Fit, Price, useCompare } from '../components/ProductCard.jsx';
 import { logoFile } from '../data/types.js';
 import { Dialog, Loading, LoadError, MakeLogo, Note, ProductPhoto, Qty, shotsOf, Stars, useSeo, STAGE } from '../components/ui.jsx';
@@ -63,7 +65,7 @@ function Detail({ p, s }) {
   useSeo(...productHead(p), {
     schema: { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [['Products', '/products'], [cat.name, `/categories/${cat.id}`], [p.name, productPath(p)]].map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: 'https://sparefixer.com' + url })) },
   });
-  const specs = [['Part number', <span className="code">{p.partNo}</span>], ['OEM reference', p.oem && <span className="code">{p.oem}</span>], ['Maker', p.brand], ['Type', p.kind === 'OEM' ? 'Genuine OEM part' : 'Aftermarket part'], ['Category', [cat.name, p.sub].filter(Boolean).join(', ')], ...(p.specs || []), ['Warranty', p.warranty], ['In the box', p.contents], ['Fitting notes', p.fitting]].filter((x) => x[1]);
+  const specs = [['Part number', <span className="code">{p.partNo}</span>], ['OEM reference', p.oem && <span className="code">{p.oem}</span>], ['Maker', p.brand], ['Type', p.kind === 'OEM' ? 'Genuine OEM part' : p.kind === 'OES' ? KIND.OES : 'Aftermarket part'], ['Position', sideOf(p)], ['Category', [cat.name, p.sub].filter(Boolean).join(', ')], ...(p.specs || []), ['Warranty', p.warranty], ['In the box', p.contents], ['Fitting notes', p.fitting]].filter((x) => x[1]);
   return (
     <div className="wrap page stack-l" style={{ gap: 56 }}>
       <div className="stack">
@@ -78,9 +80,9 @@ function Detail({ p, s }) {
             <p className="small faint" style={{ marginTop: 8 }}>{{ seller: 'Photo added by the seller.', drawing: 'Drawing from the maker’s parts listing.', maker: 'Photo from the maker’s catalogue. The part you receive may be marked differently.' }[kind] || `Picture of a typical part, not of this exact number.${shots.some((x) => x.kind === 'maker') ? ' The maker’s own photo is the next one.' : ''}`}</p>
           </div>
           <div className="stack">
-            <div><h1>{p.name}</h1><p className="row" style={{ marginTop: 8 }}>{logoFile(p.brand) && <span className="maker"><MakeLogo make={p.brand} /></span>}<span>{p.brand}</span><span className="code" style={{ fontSize: 17 }}>{p.partNo}</span><span className="tag">{p.kind === 'OEM' ? 'Genuine OEM' : 'Aftermarket'}</span></p></div>
+            <div><h1>{p.name}</h1><p className="row" style={{ marginTop: 8 }}>{logoFile(p.brand) && <span className="maker"><MakeLogo make={p.brand} /></span>}<span>{p.brand}</span><span className="code" style={{ fontSize: 17 }}>{p.partNo}</span><span className="tag">{kindOf(p)}</span></p></div>
             <div className="row"><Price product={p} vehicle={vehicle} big />{off > 0 && <span className="tag ok">{inr(off)} below MRP, {Math.round((off / price.mrp) * 100)}%</span>}</div>
-            {best?.shop ? price.state !== 'unlisted' && <p>Sold by <Link className="link" to={`/shops/${best.shop.slug}`}>{best.shop.name}</Link>, {best.shop.city}. {stockText(best)}{offers.length > (p.shopId ? 0 : 1) && <>. <a className="link small" href="#offers">Compare {offers.length + (p.shopId ? 1 : 0)} shops</a></>}</p> : <p>{request ? 'Sold by Sparefixer. We get it from a shop for you.' : stockText(p)}</p>}
+            {best?.shop ? price.state !== 'unlisted' && <p>Sold by <Link className="link" to={`/shops/${best.shop.slug}`}>{best.shop.name}</Link>, {best.shop.city}. {stockText(best)}{offers.length > (p.shopId ? 0 : 1) && <>. <a className="link small" href="#offers">Compare {offers.length + (p.shopId ? 1 : 0)} shops</a></>}{!s.live && price.state === 'price' && <><br /><PriceAge product={best} /></>}</p> : <p>{request ? 'Sold by Sparefixer. We get it from a shop for you.' : stockText(p)}</p>}
             {fit.state === 'no' && <Note kind="bad"><b>Not compatible with your vehicle.</b> Do not order this for your {vehicleName(vehicle)}. The maker’s records we hold do not name it.</Note>}
             <div className="sheet stack-s"><Fit product={p} vehicle={vehicle} long />{!p.universal && <button className="link small" style={{ justifySelf: 'start' }} onClick={() => setDialog({ name: 'vehicle' })}>{vehicle ? 'Check another vehicle' : 'Check if it fits your vehicle'}</button>}</div>
             {sellable && both && <div className="chips" role="radiogroup" aria-label="How to get it">{[['delivery', 'Home delivery'], ['pickup', `Pick up at ${from.name}`]].map(([k, label]) => <label key={k} className="chip"><input type="radio" name="how" checked={(how || 'delivery') === k} onChange={() => setHow(k)} />{label}</label>)}</div>}
@@ -104,7 +106,7 @@ function Detail({ p, s }) {
         <section className="stack"><h2>Vehicles it is listed for</h2>{p.universal ? <p className="soft">Universal. It is not tied to one vehicle.</p> : fits.length ? <div className="scroll-x" style={{ maxHeight: 420, overflow: 'auto' }}><table className="table"><thead><tr><th>Vehicle</th><th>Maker’s wording</th><th>Fit</th></tr></thead><tbody>{fits.map((r, i) => <tr key={i}><td>{r.k.split('|').slice(1).join(' ')}{(r.y0 || r.y1) && <span className="small soft"><br />{r.y0 || ''} to {r.y1 || 'now'}</span>}</td><td className="small">{r.d || 'Model listed'}{r.variant && `, ${r.variant}`}</td><td>{r.ok ? <span className="tag ok">Verified</span> : <span className="tag warn">Needs checking</span>}</td></tr>)}</tbody></table></div> : <p className="soft">The seller has not listed any vehicles.</p>}</section>
       </div>
       <section className="stack" id="offers"><h2>Shops offering this part</h2>
-        {offers.length ? <div className="sheet rows" style={{ paddingBlock: 4 }}>{offers.map((o) => { const op = priceFor(o, vehicle); return <div key={o.id} className="between" style={{ paddingBlock: 14 }}><div><Link className="link" to={`/shops/${o.shop.slug}`}>{o.shop.name}</Link><p className="small soft">{o.shop.city}{o.metres != null && `, ${distanceText(o.metres)} straight line`}. {stockText(o)} {s.online ? '(counted by the shop)' : '(demo stock)'}{s.live && (o.shop.ratings ? `. Shop rated ${o.shop.rating} out of 5` : '. Not yet rated')}</p></div><div className="row"><b className="num">{op.amount ? inr(op.amount) : op.state === 'locked' ? 'Select vehicle for price' : 'No price yet'}</b><Link className="link small" to={productPath(o)}>View offer</Link>{op.state !== 'unlisted' && <BuyButtons product={o} qty={qty} />}</div></div>; })}</div>
+        {offers.length ? <Offers list={p.shop ? [{ ...p, metres: place && p.shop.point ? metres(place, p.shop.point) : null }, ...offers] : offers} vehicle={vehicle} qty={qty} />
           : <p className="soft measure">{sellable && !request ? 'No other shop' : 'No registered shop'} stocks this number yet. <Link className="link" to="/shops">Find parts shops near you</Link> and quote {p.partNo}.</p>}</section>
       <section className="stack"><h2>Customer reviews</h2>{mine.length ? <div className="sheet rows">{mine.map((r) => <div key={r.id} style={{ paddingBlock: 12 }}><div className="row"><Stars value={r.stars} /><b>{r.name}</b><span className="small faint">{dateText(r.at)}</span></div><p>{r.text}</p>{r.reply && <p className="small soft">The shop answered: {r.reply}</p>}</div>)}</div> : <p className="soft">Not yet rated. Customers can review a part once their order is marked delivered.</p>}</section>
       {together.length > 0 && <section><div className="head"><h2>Often bought together</h2><span className="soft">Counted from real orders</span></div><Cards list={together} vehicle={vehicle} className="grid five" /></section>}

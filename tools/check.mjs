@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { lacks, canBuy, finishVehicle, fitFor, fromMrp, isQuick, lineProblem, nextQuestion, onePerPart, plain, priceFor, sameVehicle, typeItem, withId } from '../src/services/fitment.js';
 import { correct, distance, findVehicle, searchParts, suggest } from '../src/services/search.js';
 import { parseCsv, toCsv, totalText } from '../src/services/text.js';
+import { compareOffers, costOf, priceState, sideOf } from '../src/services/prices.js';
 import { missing } from '../src/services/account.js';
 import { cancelReason, delivers, reaches, REASONS, RETURN_REASONS } from '../src/data/delivery.js';
 import { inIndia, readFound, readPlace, savedTowns, uniquePlaces } from '../src/services/address.js';
@@ -274,6 +275,15 @@ for (const [kind, groups] of Object.entries(SEE_THROUGH)) {
   assert.deepEqual([...missing].filter((x) => !['many parts', 'Bosch', 'SF1', 'Asha', 'See'].includes(x)), []); setWords(null); delete globalThis.__miss; assert.equal(tr('Add to cart'), 'Add to cart');
 }
 
+// Prices: how old they are, what an offer costs in all, and in which order the shops are shown.
+{
+  const now = 1e12, day = 864e5, of = (id, price, more = {}, shop = {}) => ({ id, price, stock: 5, priceAt: now, shop, ...more }), ids = (list, by, set = { deliveryFee: '40' }) => compareOffers(list, by, set, now).map((p) => p.id).join('');
+  assert.deepEqual([0, .9, 1.1, 29.9, 30].map((d) => priceState(of('a', 5, { priceAt: now - d * day }), now).state), ['new', 'new', 'known', 'known', 'old']); assert.equal(priceState(of('a', null), now).state, 'none'); assert.equal(priceState({ price: 5, at: now - 40 * day }, now).state, 'old', 'a price from before dates were kept counts from the day it was added');
+  assert.deepEqual([costOf(of('a', 100), { deliveryFee: '40' }), costOf(of('a', 100), { deliveryFee: '' }), costOf(of('a', 100, {}, { delivers: false }), { deliveryFee: '40' })].map((c) => [c.fee, c.total]), [[40, 140], [null, 100], [0, 100]]);
+  const a = of('a', 200, { kind: 'OEM', stock: 2, metres: 900 }, { deliveryDays: 5 }), b = of('b', 180, { kind: 'Aftermarket', metres: 100 }, { deliveryDays: 2 }), c = of('c', 190, { kind: 'OES', stock: 9 }, { delivers: false }), d = of('d', 100, { stock: 0 });
+  assert.deepEqual(['total', 'low', 'high', 'fast', 'oem', 'stock', 'near'].map((by) => ids([a, b, c, d], by)), ['cbad', 'bcad', 'acbd', 'bacd', 'acbd', 'cbad', 'bacd']); assert.equal(ids([of('x', 50, { priceAt: now - 40 * day }), of('y', 50)], 'low'), 'yx', 'of two equal prices the newer one');
+  assert.deepEqual(['Disc Brake Pad Set, Rear', 'Rear combination lamp, right', 'Air filter', 'Shock absorber front and rear', 'Brake Copyright'].map((name) => sideOf({ name })), ['Rear', 'Rear right', '', '', '']); assert.equal(sideOf({ name: 'x', side: 'Front left' }), 'Front left'); assert.equal(sideOf({ name: 'Lamp', about: 'Left front fog lamp. Rear wiper.' }), 'Front left');
+}
 // Vehicles: every model has a year range that makes sense and a name of its own.
 for (const [type, makes] of Object.entries(JSON.parse(readFileSync(new URL('../public/data/vehicles.json', import.meta.url))))) for (const [make, list] of Object.entries(makes)) { assert.equal(new Set(list.map((m) => m.m)).size, list.length, `${type} ${make}`); for (const m of list) assert(m.g.length && m.g.every(([name, y0, y1]) => name && y0 >= 1950 && y0 <= y1 && y1 <= 2030), `${make} ${m.m}`); }
 for (const [name, cat, sub] of [['Valve guide set', 'engine', 'Valve guides'], ['Inlet valve', 'engine', 'Engine valves'], ['ABS module', 'brakes', 'ABS modules'], ['Wiper motor', 'body', 'Wiper motors'], ['Radiator cap', 'cooling', 'Radiator caps'], ['Disc Brake Pad Set, Rear', 'brakes', 'Brake pads']]) assert.equal(subOf({ name, cat }), sub);

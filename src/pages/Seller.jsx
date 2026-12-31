@@ -1,11 +1,12 @@
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
-import { Bell, Boxes, ChartNoAxesColumn, ClipboardList, LayoutDashboard, Package, Plus, Settings, Star, Store as Shop, Wallet } from 'lucide-react';
+import { Bell, Boxes, ChartNoAxesColumn, ClipboardList, LayoutDashboard, Package, Plus, RefreshCw, Settings, Star, Store as Shop, Wallet } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { CATEGORIES, categoryOf, PART_MAKERS } from '../data/categories.js';
 import { inr, normPart } from '../services/catalogue.js';
 import { stockText } from '../services/fitment.js';
 import { HEAD } from '../services/head.js';
+import { KIND, priceState, SIDES, sideOf, STALE_DAYS } from '../services/prices.js';
 import { newId } from '../services/storage.js';
 import { dateText, download, plural, toCsv } from '../services/text.js';
 import { ChangePassword, isSeller, LoginForm } from '../components/LoginDialog.jsx';
@@ -19,6 +20,7 @@ import StockList, { useImport } from '../components/StockList.jsx';
 import { canStop, isGone, stateOf } from '../services/orders.js';
 import { LIVE } from '../services/live.js';
 import NotFound from './NotFound.jsx';
+import { Feeds, PriceChanges, PriceHistory } from './Supply.jsx';
 
 // With the marketplace server a file is read and checked there, Excel too.
 const ImportFile = LIVE ? lazy(() => import('../live/Seller.jsx').then((m) => ({ default: m.ImportFile }))) : null;
@@ -34,7 +36,7 @@ export function Sell() {
   );
 }
 
-const NAV = [['/seller', LayoutDashboard, 'Overview'], ['/seller/shops', Shop, 'My shops'], ['/seller/shops/new', Plus, 'Add new shop'], ['/seller/products', Package, 'Products'], ['/seller/products/quick', Plus, 'Add parts'], ['/seller/inventory', Boxes, 'Inventory and prices'], ['/seller/orders', ClipboardList, 'Orders'], ['/seller/payments', Wallet, 'Payments'], ['/seller/reviews', Star, 'Customer reviews'], ['/seller/analytics', ChartNoAxesColumn, 'Shop analytics'], ['/notifications', Bell, 'Notifications'], ['/seller/settings', Settings, 'Business settings']];
+const NAV = [['/seller', LayoutDashboard, 'Overview'], ['/seller/shops', Shop, 'My shops'], ['/seller/shops/new', Plus, 'Add new shop'], ['/seller/products', Package, 'Products'], ['/seller/products/quick', Plus, 'Add parts'], ['/seller/inventory', Boxes, 'Inventory and prices'], ['/seller/feeds', RefreshCw, 'Price lists'], ['/seller/orders', ClipboardList, 'Orders'], ['/seller/payments', Wallet, 'Payments'], ['/seller/reviews', Star, 'Customer reviews'], ['/seller/analytics', ChartNoAxesColumn, 'Shop analytics'], ['/notifications', Bell, 'Notifications'], ['/seller/settings', Settings, 'Business settings']];
 export function SellerLayout() {
   const { account, shops, products, orders, ready, signOut, setDialog, online } = useStore(), nav = useNavigate(), [q] = useSearchParams();
   const boss = account?.role === 'admin'; // the admin works on any shop from here
@@ -111,13 +113,13 @@ export function SellerProductForm() {
 }
 function ProductForm({ product }) {
   const was = useRef(product?.stock).current; // the stock this form was opened with
-  const { mine, shop } = useSeller(), { catalogue, put, toast } = useStore(), nav = useNavigate(), [params] = useSearchParams();
+  const { mine, shop } = useSeller(), { catalogue, put, toast, online } = useStore(), nav = useNavigate(), [params] = useSearchParams();
   const [find, setFind] = useState(params.get('part') || ''), [photos, setPhotos] = useState(product?.photos || []), [rules, setRules] = useState(product?.rules || []), [universal, setUniversal] = useState(!!product?.universal), [problem, setProblem] = useState('');
-  const form = useForm({ name: '', brand: '', partNo: '', oem: '', cat: 'brakes', sub: '', kind: 'Aftermarket', price: '', mrp: '', stock: '', warranty: '', contents: '', fitting: '', about: '', paused: 'no', ...product, shopId: product?.shopId || shop.id, specs: (product?.specs || []).map((s) => s.join(': ')).join('\n'), price: product?.price ?? '', mrp: product?.mrp ?? '', stock: product?.stock ?? '', paused: product?.paused ? 'yes' : 'no' },
+  const form = useForm({ name: '', brand: '', partNo: '', oem: '', side: '', cat: 'brakes', sub: '', kind: 'Aftermarket', price: '', mrp: '', stock: '', warranty: '', contents: '', fitting: '', about: '', paused: 'no', ...product, shopId: product?.shopId || shop.id, specs: (product?.specs || []).map((s) => s.join(': ')).join('\n'), price: product?.price ?? '', mrp: product?.mrp ?? '', stock: product?.stock ?? '', paused: product?.paused ? 'yes' : 'no' },
     { name: need('the product name'), brand: need('the maker'), partNo: need('the part number printed on the box'), price: priceOk, mrp: priceOk, stock: (v) => (v === '' || (Number.isInteger(+v) && +v >= 0 && +v < 1e6) ? '' : 'Enter a whole number, or leave it empty') });
   const v = form.values, code = normPart(find);
   const hits = code.length > 2 ? (catalogue.data || []).filter((p) => normPart(p.partNo).includes(code) || normPart(p.name).includes(code)).slice(0, 6) : [];
-  const fill = (p) => { form.setValues((s) => ({ ...s, name: p.name, brand: p.brand, partNo: p.partNo, cat: p.cat, sub: p.sub, kind: p.kind, mrp: s.mrp, about: p.about, from: p.id })); setRules(p.rules.map(({ source, s, ...r }) => r)); setFind(''); toast('Details filled in from the catalogue. Check them against your box.'); };
+  const fill = (p) => { form.setValues((s) => ({ ...s, name: p.name, brand: p.brand, partNo: p.partNo, cat: p.cat, sub: p.sub, kind: p.kind, side: sideOf(p), mrp: s.mrp, about: p.about, from: p.id })); setRules(p.rules.map(({ source, s, ...r }) => r)); setFind(''); toast('Details filled in from the catalogue. Check them against your box.'); };
   const save = async (e) => {
     e.preventDefault();
     if (!form.check()) return;
@@ -132,21 +134,22 @@ function ProductForm({ product }) {
     <form className="stack" onSubmit={save} noValidate><h1>{product ? 'Edit product' : 'Add product'}</h1>
       {!product && <div className="sheet stack-s"><label className="field"><span>Start from a part number</span><input value={find} onChange={(e) => setFind(e.target.value)} placeholder="F 002 H23 605" /><small>We hold {(catalogue.data || []).length} numbers from Bosch, SKF, NGK and Maruti Suzuki lists. Picking one fills in the vehicles too.</small></label>{hits.map((p) => <button type="button" key={p.id} className="pick" onClick={() => fill(p)}><span><b>{p.name}</b> <span className="code">{p.partNo}</span><br /><span className="small soft">{p.brand}, {plural(new Set(p.rules.map((r) => r.k)).size, 'model')}</span></span></button>)}{code.length > 2 && !hits.length && <p className="small soft">No match. Fill in the details below.</p>}</div>}
       <div className="sheet form"><h2>Part</h2><div className="cols"><Field label="Product name" name="name" form={form} /><Field label="Maker" name="brand" form={form} list="makers" /><Field label="Part number" name="partNo" form={form} /></div><datalist id="makers">{PART_MAKERS.map((m) => <option key={m} value={m} />)}</datalist>
-        <div className="cols"><Field label="OEM reference (optional)" name="oem" form={form} /><Field label="Category" name="cat" as="select" form={form} onChange={(e) => form.setValues((s) => ({ ...s, cat: e.target.value, sub: '' }))}>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Field><Field label="Part type" name="sub" as="select" form={form}><option value="">Choose</option>{categoryOf(v.cat).subs.map(([s]) => <option key={s}>{s}</option>)}</Field></div>
-        <Field label="Genuine or aftermarket" name="kind" as="select" form={form} hint="Choose genuine only when the box carries the vehicle maker’s own label."><option value="Aftermarket">Aftermarket</option><option value="OEM">Genuine OEM</option></Field>
+        <div className="cols"><Field label="OEM numbers (optional)" name="oem" form={form} hint="The vehicle maker’s own numbers for this part. Put a comma between them." /><Field label="Position (optional)" name="side" as="select" form={form}><option value="">Not for one side only</option>{SIDES.map((s) => <option key={s}>{s}</option>)}</Field><Field label="Category" name="cat" as="select" form={form} onChange={(e) => form.setValues((s) => ({ ...s, cat: e.target.value, sub: '' }))}>{CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Field><Field label="Part type" name="sub" as="select" form={form}><option value="">Choose</option>{categoryOf(v.cat).subs.map(([s]) => <option key={s}>{s}</option>)}</Field></div>
+        <Field label="Genuine or aftermarket" name="kind" as="select" form={form} hint="Choose genuine only when the box carries the vehicle maker’s own label, and OES only when the box names the maker that also supplies the factory.">{['Aftermarket', 'OES', 'OEM'].map((k) => <option key={k} value={k}>{KIND[k]}</option>)}</Field>
         <div className="stack-s"><span className="legend">Photos</span><p className="small soft">Photograph the actual part or its box. Without a photo we show a picture of the part type, marked as typical.</p><PhotoUpload photos={photos} onChange={setPhotos} label="photo" max={6} /></div></div>
       <div className="sheet form"><h2>Vehicles it fits</h2><label className="check"><input type="checkbox" checked={universal} onChange={(e) => setUniversal(e.target.checked)} />Universal, not tied to a vehicle (oils, tools, some accessories)</label>{!universal && <FitEditor rules={rules} onChange={(r) => { setRules(r); setProblem(''); }} />}</div>
       <div className="sheet form"><h2>Price and stock</h2><div className="cols"><Field label="Selling price (₹)" name="price" inputMode="decimal" form={form} hint="Needed before anyone can buy it." /><Field label="MRP on the box (₹)" name="mrp" inputMode="decimal" form={form} /><Field label="Quantity in stock" name="stock" inputMode="numeric" form={form} hint="Needed before anyone can buy it. It goes down with every order." /></div><div className="cols"><Field label="Shop" name="shopId" as="select" form={form}>{mine.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Field><Field label="Availability" name="paused" as="select" form={form}><option value="no">Available</option><option value="yes">Not available right now</option></Field></div></div>
       <div className="sheet form"><h2>More details</h2><Field label="Description" name="about" as="textarea" form={form} /><Field label="Specifications" name="specs" as="textarea" form={form} hint="One per line, like “Diameter: 252 mm”." /><div className="cols"><Field label="Warranty (optional)" name="warranty" form={form} /><Field label="In the box (optional)" name="contents" form={form} /><Field label="Fitting notes (optional)" name="fitting" form={form} /></div></div>
-      {problem && <Note kind="bad">{problem}</Note>}<div className="row"><button className="btn">Save product</button><Link className="btn quiet" to="/seller/products">Cancel</Link></div></form>
+      {product && online && <PriceHistory id={product.id} />}{problem && <Note kind="bad">{problem}</Note>}<div className="row"><button className="btn">Save product</button><Link className="btn quiet" to="/seller/products">Cancel</Link></div></form>
   );
 }
 
 export function Inventory() {
-  const { own, shop } = useSeller();
+  const { own, shop } = useSeller(), { online, putMany, toast } = useStore(), [busy, setBusy] = useState(false), old = online ? own.filter((p) => priceState(p).state === 'old') : [];
+  const sure = async () => { setBusy(true); try { await putMany(old.map(({ shop: _, ...p }) => ({ ...p, sure: true }))); toast(`${plural(old.length, 'price')} confirmed`); } catch { /* the store has shown why */ } setBusy(false); };
   useSeo('Inventory', '', { index: false });
   if (!shop) return <NeedShop />;
-  return <div className="stack"><div><h1>Inventory and prices</h1><p className="soft">{shop.name}. Changes save when you leave a box.</p></div>{own.length ? <div className="sheet scroll-x" style={{ padding: 8 }}><table className="table"><thead><tr><th>Product</th><th>Price (₹)</th><th>Stock</th><th>Available</th></tr></thead><tbody>{own.map((p) => <StockRow key={p.id} p={p} />)}</tbody></table></div> : <Empty title="No products yet" action="Add parts" to="/seller/products/quick">Stock and prices will be listed here.</Empty>}</div>;
+  return <div className="stack"><div><h1>Inventory and prices</h1><p className="soft">{shop.name}. Changes save when you leave a box.</p></div>{old.length > 0 && <Note kind="warn"><b>{plural(old.length, 'price')} {old.length > 1 ? 'are' : 'is'} older than {STALE_DAYS} days.</b> Customers see that. Correct what changed, then confirm the rest. <button className="link" disabled={busy} onClick={sure}>{busy ? 'Saving' : 'These prices are still right'}</button></Note>}{own.length ? <div className="sheet scroll-x" style={{ padding: 8 }}><table className="table"><thead><tr><th>Product</th><th>Price (₹)</th><th>Stock</th><th>Available</th></tr></thead><tbody>{own.map((p) => <StockRow key={p.id} p={p} />)}</tbody></table></div> : <Empty title="No products yet" action="Add parts" to="/seller/products/quick">Stock and prices will be listed here.</Empty>}</div>;
 }
 function StockRow({ p }) {
   const { put, toast } = useStore(), [bad, setBad] = useState(''), now = useRef(p), work = useRef(Promise.resolve()); now.current = p;
@@ -157,6 +160,7 @@ function StockRow({ p }) {
   return <tr><td>{p.name}<br /><span className="small soft">{p.brand} <span className="code">{p.partNo}</span></span></td><td>{box('price', 'Price')}</td><td>{box('stock', 'Stock')}</td><td><label className="check"><input type="checkbox" checked={!p.paused} onChange={() => send({ paused: !p.paused })} /><span className="sr">{p.name} available</span></label></td></tr>;
 }
 
+export function SellerFeeds() { const { shop, mine } = useSeller(), { online } = useStore(); useSeo('Price lists', '', { index: false }); return !shop ? <NeedShop /> : <div className="stack"><h1>Price lists</h1>{online ? <><Feeds shops={mine} /><PriceChanges /></> : <Note>This copy of the site has no server, so nothing can be connected.</Note>}</div>; }
 function OrderList({ orders }) {
   const { shop } = useSeller();
   return <div className="rows">{orders.map((o) => <div key={o.id} className="stack-s" style={{ paddingBlock: 16 }}><OrderWork o={o} shops={[shop.id]} /></div>)}</div>;

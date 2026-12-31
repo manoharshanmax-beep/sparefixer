@@ -4,6 +4,7 @@ import { LoaderCircle, Trash2 } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { inr, productPath, samePart } from '../services/catalogue.js';
 import { lineProblem, plain, stockText, vehicleName } from '../services/fitment.js';
+import { kindOf } from '../services/prices.js';
 import { plural, totalText } from '../services/text.js';
 import { categoryOf } from '../data/categories.js';
 import { partTypeByName } from '../data/partTypes.js';
@@ -33,7 +34,7 @@ export function Compare() {
   const keys = [...new Set(list.flatMap((p) => (p.specs || []).map((s) => s[0])))];
   const rows = [
     ['Price', (p) => <Price product={p} vehicle={vehicle} />], ['Fit', (p) => <Fit product={p} vehicle={vehicle} />],
-    ['Maker', (p) => p.brand], ['Part number', (p) => <span className="code">{p.partNo}</span>], ['Type', (p) => (p.kind === 'OEM' ? 'Genuine OEM' : 'Aftermarket')],
+    ['Maker', (p) => p.brand], ['Part number', (p) => <span className="code">{p.partNo}</span>], ['Type', kindOf],
     ['Category', (p) => [categoryOf(p.cat).name, p.sub].filter(Boolean).join(', ')], ['Availability', stockText], ['Warranty', (p) => p.warranty || 'Not stated'], ['Seller', (p) => (p.shop ? <Link className="link" to={`/shops/${p.shop.slug}`}>{p.shop.name}</Link> : sellerName(p))],
     ['Description', (p) => <span className="small">{p.about}</span>], ...keys.map((k) => [k, (p) => (p.specs || []).find((s) => s[0] === k)?.[1] || 'Not stated']),
   ];

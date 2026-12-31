@@ -24,7 +24,7 @@ function fromRow(r, vehicles, catalogue = []) {
   if (!categoryOf(r.cat)) bad(`"${r.cat}" is not a category id`);
   const universal = /^universal$/i.test(String(r.fits).trim());
   const rules = universal ? [] : String(r.fits).split(';').map((x) => { const [type, make, model, years = ''] = x.trim().split('|'); if (!vehicles[type]?.[make]?.some((m) => m.m === model)) bad(`"${x.trim()}" is not a vehicle we know`); const [y0, y1] = years.split('-').map(Number); return { k: `${type}|${make}|${model}`, ...(y0 && { y0 }), ...(y1 && { y1 }), d: `Listed by the seller for ${model}` }; });
-  return { name: String(r.name).trim(), brand: String(r.brand).trim(), partNo: String(r.partNo).trim().replace(/^'/, ''), oem: r.oem || '', cat: r.cat, kind: r.kind === 'OEM' ? 'OEM' : 'Aftermarket', price: num(r.price), mrp: num(r.mrp), stock: num(r.stock, true), warranty: r.warranty || '', about: r.about || '', universal, rules };
+  return { name: String(r.name).trim(), brand: String(r.brand).trim(), partNo: String(r.partNo).trim().replace(/^'/, ''), oem: r.oem || '', cat: r.cat, kind: ['OEM', 'OES'].includes(r.kind) ? r.kind : 'Aftermarket', price: num(r.price), mrp: num(r.mrp), stock: num(r.stock, true), warranty: r.warranty || '', about: r.about || '', universal, rules };
 }
 const fromCatalogue = ({ id, name, brand, partNo, cat, sub, kind, mrp, about, rules }) => ({ name, brand, partNo, cat, sub, kind, mrp: mrp ?? null, about, rules: rules.map(({ source, s, ...r }) => r), universal: false, from: id });
 // Reads a file of parts into the shop. Rows of the price list that were left empty are passed over.
