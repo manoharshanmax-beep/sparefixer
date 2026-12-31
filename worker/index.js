@@ -157,6 +157,7 @@ export class SiteData extends DurableObject {
     if (big) { const done = putBack(this, body); this.note(me.name, `put back ${done.records} records and ${done.accounts} accounts from a backup`); return reply(done); }
     if (go === 'POST setup') return this.setup(body, ip);
     if (go === 'POST login') return this.login(body, ip);
+    if (go === 'POST recover') return this.recover(body, ip);
     if (go === 'POST code') return this.sendCode(body, ip);
     if (go === 'POST verify') return this.verify(body, ip, sent(request, DEVICE));
     if (go === 'POST reports') return this.report(body, ip, me);
@@ -175,6 +176,7 @@ export class SiteData extends DurableObject {
       if (!this.one('DELETE FROM codes WHERE id = ? AND until > ? RETURNING id', 'password ' + me.session, Date.now()) && !same(await scramble(String(body.old || ''), me.hash.split('$')[0]), me.hash)) throw new Refused('Your current password is not right');
       this.setPassword(me.id, await scramble(body.password), me.session); this.note(me.name, 'changed their password'); return reply({});
     }
+    if (go === 'POST recovery') return this.makeRecovery(body, me);
     if (go === 'PUT mine') { this.write('mine', { id: me.id, data: cleanMine(body) }); return reply({}); }
     if (go === 'PUT me') {
       // A customer's number is how they sign in, so only the name can change.
@@ -196,7 +198,7 @@ export class SiteData extends DurableObject {
   // shortcut: sends every shop and product to every visitor, fetch them page by page once there are a few thousand
   async data(me) {
     const key = await this.setupKey(), boss = me?.role === 'admin', seen = visible({ shops: this.list('shops'), products: this.list('products') }, me), settings = this.read('settings', 'site') || null, works = me && me.role !== 'customer';
-    return reply({ app: 'sparefixer', me: me && { ...this.read('profiles', me.id), ...PUBLIC(me), byCode: !!this.one('SELECT id FROM codes WHERE id = ? AND until > ?', 'password ' + me.session, Date.now()) }, setup: this.one("SELECT v FROM meta WHERE k = 'setup'")?.v !== key, sms: !!this.env.SMS_KEY, pay: payMode(this.env, settings?.open), ...seen, overrides: this.list('overrides'), settings, reviews: this.list('reviews').map(({ accountId, ...r }) => r),
+    return reply({ app: 'sparefixer', me: me && { ...this.read('profiles', me.id), ...PUBLIC(me), recovery: !!this.one('SELECT id FROM codes WHERE id = ?', 'recover ' + me.id), byCode: !!this.one('SELECT id FROM codes WHERE id = ? AND until > ?', 'password ' + me.session, Date.now()) }, setup: this.one("SELECT v FROM meta WHERE k = 'setup'")?.v !== key, sms: !!this.env.SMS_KEY, pay: payMode(this.env, settings?.open), ...seen, overrides: this.list('overrides'), settings, reviews: this.list('reviews').map(({ accountId, ...r }) => r),
       ...(me && { push: (await keys(this)).open, mine: this.read('mine', me.id)?.data || null, wants: wantsFor(this, me), notices: this.all("SELECT body FROM records WHERE store = 'notices' AND json_extract(body, '$.to') = ? ORDER BY json_extract(body, '$.at') DESC LIMIT 100", me.id).map((r) => JSON.parse(r.body)) }),
       ...(works && { orders: this.list('orders').filter((o) => o.status !== UNPAID && (boss || o.lines.some((l) => l.sellerId === me.id))).map((o) => forShop(o, me)) }),
       ...(boss && { money: lastCheck(this), backup: +this.one("SELECT v FROM meta WHERE k = 'backup'")?.v || 0, reports: this.list('reports'), riders: this.list('riders'), accounts: this.all('SELECT a.*, u.account IS NOT NULL AS guess FROM accounts a LEFT JOIN unproven u ON u.account = a.id ORDER BY a.at').map(PUBLIC) }) });
@@ -213,7 +215,7 @@ export class SiteData extends DurableObject {
     const f = cleanAccount({ ...b, role: 'admin' }), hash = await scramble(b.password), old = this.one('SELECT id FROM accounts WHERE email = ?', f.email), id = old?.id || 'acc-' + random(8);
     if (f.phone) this.sql.exec("UPDATE accounts SET phone = '' WHERE phone = ? AND role != 'customer'", f.phone);
     this.sql.exec('INSERT OR REPLACE INTO accounts VALUES (?, ?, ?, ?, ?, ?, 0, ?)', id, f.email, f.name, f.phone, 'admin', hash, Date.now());
-    this.signOut(id);
+    this.signOut(id); this.sql.exec('DELETE FROM codes WHERE id = ?', 'recover ' + id);
     this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('setup', ?)", key); this.note(f.name, 'set up the admin account');
     return this.enter(this.one('SELECT * FROM accounts WHERE id = ?', id));
   }
@@ -226,6 +228,27 @@ export class SiteData extends DurableObject {
     if (a.blocked) throw new Refused('This account is blocked. Contact Sparefixer.', 403);
     this.sql.exec('DELETE FROM tries WHERE id = ?', `login ${ip} ${email}`);
     return this.enter(a);
+  }
+  // ---- Forgot password, without SMS or email: a code that a shop or the admin made earlier and wrote down. It is kept scrambled and works once. ----
+  async makeRecovery(b, me) {
+    if (me.role === 'customer') throw new Refused('This account signs in with a code, not a password');
+    this.limit('password ' + me.id, 10, 15);
+    if (!same(await scramble(String(b.password || ''), me.hash.split('$')[0]), me.hash)) throw new Refused('Your current password is not right');
+    const code = [...crypto.getRandomValues(new Uint8Array(20))].map((x) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x & 31]).join(''), salt = random(8);
+    this.sql.exec('INSERT OR REPLACE INTO codes VALUES (?, ?, 0, ?)', 'recover ' + me.id, `${salt}$${await sha(salt + code)}`, Date.now() + 36500 * DAY);
+    this.note(me.name, 'made a new recovery code'); return reply({ code: code.match(/.{5}/g).join('-') });
+  }
+  async recover(b, ip) {
+    const email = String(b.email || '').trim().toLowerCase().slice(0, 120);
+    this.limit('recover ' + ip, 10, 60); this.limit('recover ' + email, 10, 60); checkPassword(b.password);
+    const a = this.one("SELECT * FROM accounts WHERE email = ? AND role != 'customer'", email), id = 'recover ' + a?.id, kept = a && this.one('SELECT code FROM codes WHERE id = ?', id)?.code, [salt, right] = (kept || '$').split('$');
+    // The same answer for an unknown email, a wrong code and an account without one.
+    const given = await sha(salt + String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '')), hash = await scramble(b.password);
+    if (!kept || !same(given, right)) throw new Refused('That email and recovery code do not match', 401);
+    if (a.blocked) throw new Refused('This account is blocked. Contact Sparefixer.', 403);
+    if (!this.one('DELETE FROM codes WHERE id = ? AND code = ? RETURNING id', id, kept)) throw new Refused('That recovery code was already used', 410);
+    this.setPassword(a.id, hash); this.note(a.name, 'set a new password with the recovery code');
+    return this.enter({ ...a, hash });
   }
   // ---- Sign-in with a code by SMS ----
   // A customer's number counts as theirs once a code by SMS proved it.
@@ -293,7 +316,8 @@ export class SiteData extends DurableObject {
   }
   // Signed out everywhere, or everywhere else, which also stops the alerts there.
   signOut(id, keep = '') { this.sql.exec('DELETE FROM sessions WHERE account = ? AND id != ?', id, keep); this.sql.exec("DELETE FROM records WHERE store = 'push' AND json_extract(body, '$.account') = ? AND json_extract(body, '$.session') != ?", id, keep); }
-  setPassword(id, hash, keep) { this.sql.exec('UPDATE accounts SET hash = ? WHERE id = ?', hash, id); this.signOut(id, keep); }
+  // Someone else set this password, so a recovery code made before does not open the account any more.
+  setPassword(id, hash, keep) { this.sql.exec('UPDATE accounts SET hash = ? WHERE id = ?', hash, id); this.signOut(id, keep); if (!keep) this.sql.exec('DELETE FROM codes WHERE id = ?', 'recover ' + id); }
   async accounts(method, id, b, me) {
     const old = id && this.one('SELECT * FROM accounts WHERE id = ?', id);
     if (id && !old) throw new Refused('That account no longer exists', 404);
@@ -302,7 +326,7 @@ export class SiteData extends DurableObject {
       if (id === me.id) throw new Refused('You cannot delete your own account');
       // Its shops stay, and move to the admin.
       for (const s of ['shops', 'products']) for (const x of this.list(s)) if (x.sellerId === id) this.write(s, { ...x, sellerId: me.id });
-      this.signOut(id); this.sql.exec('DELETE FROM accounts WHERE id = ?', id); this.sql.exec("DELETE FROM records WHERE store IN ('profiles', 'mine') AND id = ?", id); this.sql.exec('DELETE FROM unproven WHERE account = ?', id); this.note(me.name, `deleted the account of ${old.name}`); return reply({});
+      this.signOut(id); this.sql.exec('DELETE FROM accounts WHERE id = ?', id); this.sql.exec("DELETE FROM records WHERE store IN ('profiles', 'mine') AND id = ?", id); this.sql.exec('DELETE FROM unproven WHERE account = ?', id); this.sql.exec('DELETE FROM codes WHERE id = ?', 'recover ' + id); this.note(me.name, `deleted the account of ${old.name}`); return reply({});
     }
     if (method !== 'POST' && !(method === 'PUT' && old)) return reply({ error: 'Not found' }, 404);
     // A customer's number is how they sign in, so the admin can correct the name and close or open the account, and nothing else.

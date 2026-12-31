@@ -49,12 +49,13 @@ function Gate() {
 const Table = ({ head, children }) => <div className="sheet scroll-x" style={{ padding: 8 }}><table className="table"><thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
 
 function Overview() {
-  const { accounts, shops, published, orders, reports, products, online, account, byCode, lastBackup } = useStore();
+  const { accounts, shops, published, orders, reports, products, online, account, byCode, recovery, lastBackup } = useStore();
   const by = CATEGORIES.map((c) => [c.name, published.filter((p) => p.cat === c.id).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
   return <><p className="soft">{online ? 'Shops, accounts, parts, orders and reports are live on the site.' : 'Counted from this browser’s demo data and the bundled catalogue.'}</p>
     <Alerts>Get told when an order comes in</Alerts>
     {byCode && <Note>You signed in with a code. <Link className="link" to="/admin/settings">Set a new password</Link> now, while the old one is not needed.</Note>}
     {online && !account.phone && <Note kind="warn">No mobile number is registered for you. <Link className="link" to="/account">Add it</Link>, so a code by SMS can let you in if you forget the password.</Note>}
+    {online && !recovery && <Note kind="warn">You have no recovery code yet. <Link className="link" to="/admin/settings#recovery">Make one</Link> now, so you can set a new password if you forget this one.</Note>}
     {online && Date.now() - lastBackup > 7 * 864e5 && <Note kind="warn">{lastBackup ? `The last full backup is from ${dateText(lastBackup)}.` : 'There is no full backup yet.'} <Link className="link" to="/admin/catalogue">Download one</Link> and keep it somewhere safe.</Note>}
     {!published.some((p) => p.shopId && canBuy(p)) && <Note kind="warn"><b>No shop has a part in stock yet.</b> Customers can still order every part. You get the order, ask a shop for its price, call the customer and confirm. To sell with a fixed price, <Link className="link" to="/admin/shops/new">add a shop</Link> or use <Link className="link" to="/admin/stock">Our stock</Link>.</Note>}
     <div className="row"><Link className="btn" to="/admin/stock">Our stock</Link><Link className="btn line" to="/admin/shops/new">Add shop</Link><Link className="btn line" to="/admin/users">Manage users</Link><Link className="btn line" to="/admin/database">Database</Link></div><div className="stats"><div><b>{shops.length}</b>Shops</div><div><b>{accounts.filter(isSeller).length}</b>Shop accounts</div><div><b>{published.length}</b>Published products</div><div><b>{orders.length}</b>Orders</div><div><b>{reports.length}</b>Open reports</div></div>

@@ -54,7 +54,7 @@ const useSeller = () => useOutletContext();
 const lineTotal = (o, id, shopId) => o.lines.filter((l) => l.sellerId === id && (!shopId || l.shopId === shopId)).reduce((n, l) => n + l.price * l.qty, 0);
 
 export function SellerHome() {
-  const { account, shop, own, orders, mine } = useSeller(), { notices } = useStore();
+  const { account, shop, own, orders, mine } = useSeller(), { notices, online, recovery } = useStore();
   useSeo('Seller dashboard', '', { index: false });
   if (!mine.length) return <Empty top title={`Welcome, ${account.name}`} action="Add my shop" to="/seller/shops/new">Your account starts empty. Add your shop first, then list the parts it stocks.</Empty>;
   const low = own.filter((p) => p.stock != null && p.stock <= 5), open = orders.filter((o) => canStop(stateOf(o, shop.id)));
@@ -62,6 +62,7 @@ export function SellerHome() {
   return <div className="stack"><div className="between"><div><h1>{shop.name}</h1><p className="row-s soft">{shop.city} <OpenState shop={shop} /></p></div><div className="row"><Link className="btn" to={`/shops/${shop.slug}`}>See my shop page</Link><Link className="btn line" to="/shops">Shops page</Link></div></div>
     <div className="stats"><div><b>{own.length}</b>Products listed</div><div><b>{open.length}</b>Orders to handle</div><div><b>{low.length}</b>Low or out of stock</div><div><b>{visits.length}</b>Visit requests</div></div>
     <Alerts>Get told when an order comes in</Alerts>
+    {online && !recovery && <Note kind="warn">You have no recovery code yet. <Link className="link" to="/seller/settings#recovery">Make one</Link> now, so you can set a new password if you forget this one.</Note>}
     {!own.length && <Empty title="Your shop is live. Now list your parts" action="Add parts" to="/seller/products/quick">Pick them from the catalogue and set your price and stock. They appear on your shop page straight away.</Empty>}
     {open.length > 0 && <section className="sheet stack-s"><div className="between"><h2>Orders to handle</h2><Link className="link" to="/seller/orders">All orders</Link></div><OrderList orders={open.slice(0, 5)} /></section>}
     {visits.length > 0 && <section className="sheet stack-s"><h2>Visit requests</h2><div className="rows">{visits.slice(0, 5).map((n) => <p key={n.id} style={{ paddingBlock: 10 }}>{n.text.replace('Visit request for ', '')}</p>)}</div></section>}

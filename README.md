@@ -63,7 +63,7 @@ Going back to a version from before the server needs an extra step: Cloudflare r
 
 ## The admin (today's website)
 
-Open `/admin` on sparefixer.com. The first time, it asks for the setup code and lets you choose your email and password. The code works once and is not in this project, only its fingerprint in `worker/setup.js`. Forgot the password? Press “Forgot password?” and use the code sent to your registered phone. Without SMS, add a Cloudflare secret named `SETUP_CODE` (16 characters or more, your own choice): `/admin` then asks for that code once and sets up the admin again. Shops and accounts stay.
+Open `/admin` on sparefixer.com. The first time, it asks for the setup code and lets you choose your email and password. The code works once and is not in this project, only its fingerprint in `worker/setup.js`. Forgot the password? Press “Forgot password?” and use your recovery code: make one in Admin, Website settings, and keep it somewhere safe. It works once. Shop owners have the same in Business settings, and the admin can give them a new password under Users. Once SMS is on, a code to your registered phone works too. Without any of these, add a Cloudflare secret named `SETUP_CODE` (16 characters or more, your own choice): `/admin` then asks for that code once and sets up the admin again. Shops and accounts stay.
 
 - Admin, Database: every total on one page, each one a link to its list. Admin, Sales: sales and money per day, week, month and year, by category and by seller. Test orders are left out unless you tick them.
 - Admin, Users: customers, shop owners and admins. Search, open the details (orders and saved addresses), edit, deactivate. Shop owners sign in at `/sell`. Passwords are never shown.

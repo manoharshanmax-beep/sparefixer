@@ -477,4 +477,20 @@ const stay = (w) => w.site.sql.exec('UPDATE sessions SET until = ?', Date.now() 
   // “Checked by Sparefixer” is the admin's word, for the part as it was
   const of = () => w.site.read('products', 'sp-1'), set = (who, more) => who('PUT', 'records/products/sp-1', { ...of(), ...more }); await set(w.s1, { checked: true }); assert.equal(of().checked, false); await set(w.b, { checked: true }); assert.equal(of().checked, true); await set(w.s1, { price: 240 }); assert.equal(of().checked, true); await set(w.s1, { partNo: 'OTHER' }); assert.equal(of().checked, false);
 }
+// ---- 20. Forgot password: the recovery code made earlier sets a new one, once, and tells nothing to anyone else ----
+{
+  const w = await world(), make = (a, password) => a('POST', 'recovery', { password }), use = (code, more = {}, a = w.visitor()) => a('POST', 'recover', { email: 'boss@x.in', code, password: 'my newer password', ...more }), login = (email, password) => w.visitor()('POST', 'login', { email, password });
+  const a = await enter(w); assert.equal((await make(a, 'x')).http, 400, 'a customer has no password'); assert.equal((await make(w.visitor(), 'x')).http, 401); assert.equal((await make(w.b, 'not the password')).http, 400); assert.equal((await w.b('GET', 'data')).me.recovery, false);
+  const old = (await make(w.b, 'a long password')).code, { code } = await make(w.b, 'a long password'); assert.match(code, /^([A-HJ-NP-Z2-9]{5}-){3}[A-HJ-NP-Z2-9]{5}$/); assert.equal((await w.b('GET', 'data')).me.recovery, true);
+  assert.ok(!JSON.stringify([w.site.all('SELECT * FROM codes'), await w.b('GET', 'backup'), await w.b('GET', 'log')]).includes(code.replaceAll('-', '')), 'the code itself is kept nowhere');
+  const says = async (r) => { r = await r; return [r.http, r.error]; }, no = [401, 'That email and recovery code do not match'];
+  assert.deepEqual(await says(use(old)), no, 'a new code replaces the old one'); assert.deepEqual(await says(use(code, { email: 'nobody@x.in' })), no); assert.deepEqual(await says(use(code, { email: 'a@x.in' })), no, 'an account without a code answers the same'); assert.deepEqual(await says(use('')), no); assert.equal((await use(code, { password: 'short' })).http, 400);
+  const me = w.visitor(), r = await use(code.toLowerCase().replaceAll('-', ' '), {}, me); assert.deepEqual([r.http, r.me.role], [200, 'admin']); assert.equal((await me('GET', 'log')).http, 200, 'signed in at once'); assert.equal((await w.b('GET', 'log')).http, 401, 'everybody else is signed out');
+  assert.equal((await login('boss@x.in', 'a long password')).http, 401); assert.equal((await login('boss@x.in', 'my newer password')).http, 200); assert.deepEqual(await says(use(code)), no, 'it works once'); assert.equal((await me('GET', 'data')).me.recovery, false);
+  // a shop has its own, which ends when the admin sets a password, and does not open a blocked account
+  let s = (await make(w.s1, 'seller password')).code; const id = w.site.one("SELECT id FROM accounts WHERE email = 'a@x.in'").id, set = (more) => me('PUT', 'accounts/' + id, { name: 'Seller a', email: 'a@x.in', phone: '', role: 'seller', ...more });
+  await w.s1('POST', 'password', { old: 'seller password', password: 'seller password 2' }); assert.equal((await w.s1('GET', 'data')).me.recovery, true, 'changing your own password keeps it');
+  await set({ blocked: true }); assert.equal((await use(s, { email: 'a@x.in' })).http, 403); await set({ blocked: false }); await set({ password: 'set by the admin' }); assert.deepEqual(await says(use(s, { email: 'a@x.in' })), no);
+  let last; for (let i = 0; i < 12; i++) last = await use('x', { email: 'b@x.in' }); assert.equal(last.http, 429, 'nobody can keep guessing');
+}
 console.log('All server checks passed: codes, accounts, own stock, orders, photos, delivery boys, stock, payments, returns and refunds, prices, price lists and part requests.');

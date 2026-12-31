@@ -1,9 +1,11 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, ShieldUser, ShoppingBag, Store } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { api } from '../services/storage.js';
+import { download } from '../services/text.js';
 import { MARK, WORD } from '../data/logo.js';
+import { PHONE, PHONE_TEXT } from '../data/contact.js';
 import { Dialog, Field, Loading, Note, isEmail, isPhone, need, useForm } from './ui.jsx';
 import Language from './Language.jsx';
 import Otp from './Otp.jsx';
@@ -35,6 +37,27 @@ export function PasswordForm({ onDone }) {
 }
 export const longEnough = (v) => (String(v).length < 10 ? 'Use at least 10 characters' : '');
 const again = (v, all) => (v === all.password ? '' : 'The two passwords are different');
+// Forgot password: the email, the recovery code made earlier, and a new password. It signs in straight away.
+export function ForgotForm({ onDone }) {
+  const { login, toast } = useStore(), [busy, setBusy] = useState(false), [problem, setProblem] = useState('');
+  const form = useForm({ email: '', code: '', password: '', repeat: '' }, { email: isEmail, code: need('your recovery code'), password: longEnough, repeat: again });
+  const submit = async (e) => {
+    e.preventDefault(); if (!form.check()) return; setBusy(true); setProblem(''); const { repeat, ...fields } = form.values;
+    try { const a = await login('recover', fields); toast('New password saved. Make a new recovery code, the old one is used up.'); onDone?.(a); } catch (err) { setProblem(err.message); setBusy(false); }
+  };
+  return <form className="form" onSubmit={submit} noValidate><Field label="Email" name="email" type="email" form={form} autoComplete="username" /><Field label="Recovery code" name="code" form={form} autoComplete="off" autoCapitalize="characters" spellCheck="false" hint="The code you saved when you made it in your settings." />
+    <Field label="New password" name="password" type="password" form={form} autoComplete="new-password" hint="At least 10 characters. Do not share it." /><Field label="New password again" name="repeat" type="password" form={form} autoComplete="new-password" />
+    {problem && <Note kind="bad">{problem}</Note>}<button className="btn" disabled={busy}>{busy ? 'Saving' : 'Save new password'}</button><p className="small soft">No recovery code? Shop owners get a new password from Sparefixer: <a className="link" href={`tel:${PHONE}`}>{PHONE_TEXT}</a></p></form>;
+}
+// Makes the code for “Forgot password?”. It is shown once, a new one replaces the old.
+function RecoveryCode() {
+  const { account, recovery, toast, refresh } = useStore(), [code, setCode] = useState(''), [busy, setBusy] = useState(false), form = useForm({ now: '' }, { now: need('your current password') }), box = useRef(null);
+  useEffect(() => { if (location.hash === '#recovery') requestAnimationFrame(() => box.current?.scrollIntoView()); }, []); // from the reminder on the overview
+  const make = async (e) => { e.preventDefault(); if (!form.check()) return; setBusy(true); try { setCode((await api('POST', 'recovery', { password: form.values.now })).code); form.setValues({ now: '' }); refresh(true); } catch (err) { form.setErrors({ now: err.message }); } setBusy(false); };
+  return <section ref={box} className="sheet form" style={{ scrollMarginTop: 150 }}><div><h2>Recovery code</h2><p className="soft measure">If you forget your password, this code lets you set a new one under “Forgot password?”. It works once. Whoever has it can open your account, so keep it like a key and not on this device only.</p></div>
+    {code ? <><Note kind="ok"><b>Save this code now. It is not shown again.</b><br /><span className="code" style={{ fontSize: 20, overflowWrap: 'anywhere' }}>{code}</span></Note><div className="row"><button className="btn" onClick={() => navigator.clipboard.writeText(code).then(() => toast('Code copied'), () => toast('Copying did not work. Write the code down.'))}>Copy code</button><button className="btn line" onClick={() => download('sparefixer-recovery-code.txt', `Sparefixer recovery code\n\n${code}\n\nAccount: ${account.email}\nUse it at https://sparefixer.com/${account.role === 'admin' ? 'admin' : ''} under "Forgot password?". It works once. Do not share it.\n`)}>Download as a file</button></div></>
+      : <form className="form" onSubmit={make} noValidate><p>{recovery ? <span className="tag ok">You have a recovery code</span> : <span className="tag warn">No recovery code yet</span>}</p><Field label="Current password" name="now" type="password" form={form} autoComplete="current-password" /><button className="btn" style={{ justifySelf: 'start' }} disabled={busy}>{recovery ? 'Make a new code' : 'Make a recovery code'}</button></form>}</section>;
+}
 // Creates the one admin account, with the setup code that came with the website.
 export function SetupForm({ onDone }) {
   const { login, toast } = useStore(), [busy, setBusy] = useState(false), [problem, setProblem] = useState('');
@@ -58,7 +81,7 @@ export function ChangePassword() {
     try { await api('POST', 'password', { old: form.values.old, password: form.values.password }); form.setValues(start); toast('Password changed. Other devices are signed out.'); refresh(true); } catch (err) { form.setErrors({ [byCode ? 'password' : 'old']: err.message }); }
     setBusy(false);
   };
-  return <form className="sheet form" onSubmit={submit} noValidate><h2>{byCode ? 'Set a new password' : 'Change password'}</h2>{byCode && <p className="soft">You signed in with a code, so the old password is not needed for the next 15 minutes.</p>}<div className="cols">{!byCode && <Field label="Current password" name="old" type="password" form={form} autoComplete="current-password" />}<Field label="New password" name="password" type="password" form={form} autoComplete="new-password" /><Field label="New password again" name="repeat" type="password" form={form} autoComplete="new-password" /></div><button className="btn" style={{ justifySelf: 'start' }} disabled={busy}>{byCode ? 'Save new password' : 'Change password'}</button></form>;
+  return <><form className="sheet form" onSubmit={submit} noValidate><h2>{byCode ? 'Set a new password' : 'Change password'}</h2>{byCode && <p className="soft">You signed in with a code, so the old password is not needed for the next 15 minutes.</p>}<div className="cols">{!byCode && <Field label="Current password" name="old" type="password" form={form} autoComplete="current-password" />}<Field label="New password" name="password" type="password" form={form} autoComplete="new-password" /><Field label="New password again" name="repeat" type="password" form={form} autoComplete="new-password" /></div><button className="btn" style={{ justifySelf: 'start' }} disabled={busy}>{byCode ? 'Save new password' : 'Change password'}</button></form><RecoveryCode /></>;
 }
 export function LoginForm({ onDone, role = 'customer', roles = ['customer'] }) {
   const { accounts, signIn, register, toast } = useStore();
@@ -94,11 +117,12 @@ const spaced = (n, at) => `${n.slice(0, at)} ${n.slice(at)}`;
 export default function LoginDialog(props) { return LIVE ? <Suspense fallback={null}><SignIn {...props} /></Suspense> : <Window {...props} />; }
 function Window({ onClose, onDone, reason, start, forgot }) {
   const { ready, online, sms, setup, accounts, signIn, register, refresh, toast } = useStore();
-  const [who, setWho] = useState(start || (reason ? 'customer' : '')), [sent, setSent] = useState(null), [way, setWay] = useState(forgot ? 'code' : ''), [over, setOver] = useState('');
+  const [who, setWho] = useState(start || (reason ? 'customer' : '')), [sent, setSent] = useState(null), [way, setWay] = useState(forgot ? (sms ? 'code' : 'forgot') : ''), [over, setOver] = useState('');
   // Sellers start with a code by SMS, the admin with the password. Both can switch.
   const byCode = sms && (way || (who === 'seller' ? 'code' : 'password')) === 'code';
-  const swap = sms ? <button className="btn quiet" onClick={() => setWay(byCode ? 'password' : 'code')}>{byCode ? 'Use email and password instead' : 'Forgot password? Get a code by SMS'}</button>
-    : <p className="small soft">Forgot your password? Signing in with a code by SMS will work here once SMS is switched on.</p>;
+  const swap = sms ? <><button className="btn quiet" onClick={() => setWay(byCode ? 'password' : 'code')}>{byCode ? 'Use email and password instead' : 'Forgot password? Get a code by SMS'}</button>{byCode && <button className="btn quiet" onClick={() => setWay('forgot')}>Use my recovery code</button>}</>
+    : <button className="btn quiet" onClick={() => setWay(way === 'forgot' ? '' : 'forgot')}>{way === 'forgot' ? 'Back to sign-in' : 'Forgot password?'}</button>;
+  const byPassword = way === 'forgot' ? <ForgotForm onDone={onDone} /> : <PasswordForm onDone={onDone} />;
   // The server makes and checks the code. Until SMS is switched on it also sends it back, to be shown here.
   const send = async (phone) => { const r = online ? await api('POST', 'code', { phone, role: who }) : demoCode(phone); setOver(''); setSent({ ...r, phone, role: who, at: Date.now() }); };
   const check = async (code) => {
@@ -120,9 +144,9 @@ function Window({ onClose, onDone, reason, start, forgot }) {
     : who === 'customer' ? <>{reason && <p className="soft">{reason}</p>}<PhoneForm send={send} over={over} demo={!sms} />
         {mine.length > 0 && <div className="stack-s"><p className="small soft">Or use an account already in this browser</p>{mine.map((a) => <button key={a.id} className="pick" onClick={() => { signIn(a); toast(`Signed in as ${a.name}`); onDone?.(a); }}><span><b>{a.name}</b><br /><span className="small soft">{a.email || a.phone}</span></span></button>)}</div>}</>
     : who === 'seller' ? (!online ? <LoginForm role="seller" roles={['seller', 'mechanic', 'provider', 'centre']} onDone={onDone} />
-      : <>{byCode ? <PhoneForm send={send} over={over} /> : <PasswordForm onDone={onDone} />}{swap}
+      : <>{byCode ? <PhoneForm send={send} over={over} /> : byPassword}{swap}
         <p className="small soft">No shop account yet? <Link className="link" to="/sell" onClick={onClose}>See how to join</Link></p></>)
-    : online ? <>{byCode ? <PhoneForm send={send} over={over} hint="Use the mobile number registered for the admin." /> : <PasswordForm onDone={onDone} />}{swap}{setup && <p className="small soft">First time here? <Link className="link" to="/admin" onClick={onClose}>Create the admin account</Link></p>}</>
+    : online ? <>{byCode ? <PhoneForm send={send} over={over} hint="Use the mobile number registered for the admin." /> : byPassword}{swap}{setup && <p className="small soft">First time here? <Link className="link" to="/admin" onClick={onClose}>Create the admin account</Link></p>}</>
       : <Link className="btn" to="/admin" onClick={onClose}>Open the admin demo</Link>;
   return (
     <Dialog className="glass" top={<LogoStamp />} title={sent ? 'Enter the code' : who ? `${WHO[who][1]} sign-in` : 'Who is signing in?'} onClose={onClose}>
