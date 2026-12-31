@@ -1,6 +1,6 @@
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom';
-import { Bell, Boxes, ChartNoAxesColumn, ClipboardList, LayoutDashboard, Package, Plus, RefreshCw, Settings, Star, Store as Shop, Wallet } from 'lucide-react';
+import { Bell, Boxes, ChartNoAxesColumn, ClipboardList, LayoutDashboard, MessagesSquare, Package, Plus, RefreshCw, Settings, Star, Store as Shop, Wallet } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { CATEGORIES, categoryOf, PART_MAKERS } from '../data/categories.js';
 import { inr, normPart } from '../services/catalogue.js';
@@ -21,6 +21,7 @@ import { canStop, isGone, stateOf } from '../services/orders.js';
 import { LIVE } from '../services/live.js';
 import NotFound from './NotFound.jsx';
 import { Feeds, PriceChanges, PriceHistory } from './Supply.jsx';
+import { Requests } from './Wants.jsx';
 
 // With the marketplace server a file is read and checked there, Excel too.
 const ImportFile = LIVE ? lazy(() => import('../live/Seller.jsx').then((m) => ({ default: m.ImportFile }))) : null;
@@ -30,13 +31,13 @@ export function Sell() {
   useSeo(...HEAD.sell);
   return (
     <div className="wrap page"><div className="two" style={{ gridTemplateColumns: undefined }}><div className="stack-l"><div className="sell solo"><div><h1>Put your shop on the map</h1><p className="soft" style={{ fontSize: 18, maxWidth: '50ch' }}>For parts shops, mechanics, tyre and battery shops, and service centres. Register each branch, add photos, and list stock against the vehicles it fits.</p></div><ShopScene /></div>
-      <ol className="how">{online ? <li><h3>Ask for an account</h3><p className="soft">Call or message us. We check your shop and give you an email and password to sign in with.</p></li> : <li><h3>Create a seller account</h3><p className="soft">Choose what kind of business you run.</p></li>}<li><h3>Add your shop</h3><p className="soft">Take a photo of the front, set your hours, and pin the exact spot with GPS.</p></li><li><h3>List your parts</h3><p className="soft">Pick them from the catalogue and set your price. Your shop gets its own page and shows on the Shops page.</p></li></ol>
+      <ol className="how">{online ? <li><h3>Ask for an account</h3><p className="soft">Send us your shop’s name, town and number. We check your shop and give you an email and password to sign in with.</p></li> : <li><h3>Create a seller account</h3><p className="soft">Choose what kind of business you run.</p></li>}<li><h3>Add your shop</h3><p className="soft">Take a photo of the front, set your hours, and pin the exact spot with GPS.</p></li><li><h3>List your parts</h3><p className="soft">Pick them from the catalogue and set your price. Your shop gets its own page and shows on the Shops page.</p></li></ol>
       {!online && <Note>This is a working preview. Shops you add are stored in this browser and are visible to every demo account here, but not on other devices yet.</Note>}</div>
-      <aside className="sheet stack"><h2>{isSeller(account) ? 'You are ready to sell' : online ? 'Shop owner sign-in' : 'Create a seller account'}</h2>{!ready ? <Loading rows={2} /> : isSeller(account) ? <Link className="btn" to="/seller">Open seller dashboard</Link> : online ? <><p className="soft">For shops that already have a Sparefixer account.</p><button className="btn" onClick={() => setDialog({ name: 'login', who: 'seller' })}>Sign in to my shop</button><p className="small soft">No account yet, or forgot your password? <Link className="link" to="/contact">Contact Sparefixer</Link>.</p></> : <LoginForm role="seller" roles={['seller', 'mechanic', 'provider', 'centre']} onDone={(a) => nav(isSeller(a) ? '/seller/shops/new' : '/sell')} />}</aside></div></div>
+      <aside className="sheet stack"><h2>{isSeller(account) ? 'You are ready to sell' : online ? 'Shop owner sign-in' : 'Create a seller account'}</h2>{!ready ? <Loading rows={2} /> : isSeller(account) ? <Link className="btn" to="/seller">Open seller dashboard</Link> : online ? <><p className="soft">For shops that already have a Sparefixer account.</p><button className="btn" onClick={() => setDialog({ name: 'login', who: 'seller' })}>Sign in to my shop</button><Link className="btn line" to="/support?topic=sell">Ask for an account</Link><p className="small soft">Forgot your password? <Link className="link" to="/contact">Contact Sparefixer</Link>.</p></> : <LoginForm role="seller" roles={['seller', 'mechanic', 'provider', 'centre']} onDone={(a) => nav(isSeller(a) ? '/seller/shops/new' : '/sell')} />}</aside></div></div>
   );
 }
 
-const NAV = [['/seller', LayoutDashboard, 'Overview'], ['/seller/shops', Shop, 'My shops'], ['/seller/shops/new', Plus, 'Add new shop'], ['/seller/products', Package, 'Products'], ['/seller/products/quick', Plus, 'Add parts'], ['/seller/inventory', Boxes, 'Inventory and prices'], ['/seller/feeds', RefreshCw, 'Price lists'], ['/seller/orders', ClipboardList, 'Orders'], ['/seller/payments', Wallet, 'Payments'], ['/seller/reviews', Star, 'Customer reviews'], ['/seller/analytics', ChartNoAxesColumn, 'Shop analytics'], ['/notifications', Bell, 'Notifications'], ['/seller/settings', Settings, 'Business settings']];
+const NAV = [['/seller', LayoutDashboard, 'Overview'], ['/seller/shops', Shop, 'My shops'], ['/seller/shops/new', Plus, 'Add new shop'], ['/seller/products', Package, 'Products'], ['/seller/products/quick', Plus, 'Add parts'], ['/seller/inventory', Boxes, 'Inventory and prices'], ['/seller/feeds', RefreshCw, 'Price lists'], ['/seller/requests', MessagesSquare, 'Part requests'], ['/seller/orders', ClipboardList, 'Orders'], ['/seller/payments', Wallet, 'Payments'], ['/seller/reviews', Star, 'Customer reviews'], ['/seller/analytics', ChartNoAxesColumn, 'Shop analytics'], ['/notifications', Bell, 'Notifications'], ['/seller/settings', Settings, 'Business settings']];
 export function SellerLayout() {
   const { account, shops, products, orders, ready, signOut, setDialog, online } = useStore(), nav = useNavigate(), [q] = useSearchParams();
   const boss = account?.role === 'admin'; // the admin works on any shop from here
@@ -160,6 +161,7 @@ function StockRow({ p }) {
   return <tr><td>{p.name}<br /><span className="small soft">{p.brand} <span className="code">{p.partNo}</span></span></td><td>{box('price', 'Price')}</td><td>{box('stock', 'Stock')}</td><td><label className="check"><input type="checkbox" checked={!p.paused} onChange={() => send({ paused: !p.paused })} /><span className="sr">{p.name} available</span></label></td></tr>;
 }
 
+export function SellerRequests() { const { shop, mine } = useSeller(); useSeo('Part requests', '', { index: false }); return shop ? <div className="stack"><h1>Part requests</h1><Requests shops={mine} /></div> : <NeedShop />; }
 export function SellerFeeds() { const { shop, mine } = useSeller(), { online } = useStore(); useSeo('Price lists', '', { index: false }); return !shop ? <NeedShop /> : <div className="stack"><h1>Price lists</h1>{online ? <><Feeds shops={mine} /><PriceChanges /></> : <Note>This copy of the site has no server, so nothing can be connected.</Note>}</div>; }
 function OrderList({ orders }) {
   const { shop } = useSeller();

@@ -23,6 +23,7 @@ import { useLoad } from '../live/parts.jsx';
 import Turntable from '../components/Turntable.jsx';
 import NotFound from './NotFound.jsx';
 
+const askPath = (p) => `/request-part?part=${encodeURIComponent(p.sub || p.name)}&no=${encodeURIComponent(`${p.brand} ${p.partNo}`)}`;
 export default function Product() {
   const { slug } = useParams();
   const s = useStore();
@@ -89,6 +90,7 @@ function Detail({ p, s }) {
             {usable ? <div className="row buy-row">{sellable && <Qty value={qty} max={Math.min(99, best?.stock ?? 99)} onChange={setQty} />}<div className="buy-bar stick"><span className="what"><b>{p.name}</b><small>{p.brand} {p.partNo}{price.amount > 0 && `, ${price.state === 'mrp' ? 'printed MRP ' : ''}${inr(price.amount)}`}</small></span><BuyButtons product={p} qty={qty} wide how={both ? how || 'delivery' : ''} /></div></div>
               : <div className="row">{t && <Link className="btn" to={`/part/${t.id}`}>{t.name} for my {vehicle.model}</Link>}<button className="btn line" onClick={() => setDialog({ name: 'vehicle' })}>Change vehicle</button></div>}
             {usable && !sellable && <p className="small soft measure">{LACKS[lacks(s.everyOffer(p))]} We watch it for you: press Notify me once, and the message comes as soon as it can be bought. <Link className="link" to={`/shops?need=${encodeURIComponent(`${p.brand} ${p.partNo}`)}`}>Find shops near me</Link></p>}
+            {!s.live && (!sellable || request) && <p className="small"><Link className="link" to={askPath(p)}>Request a quote from all shops</Link></p>}
             {request && <Note><b>Order now, pay on delivery.</b> We call you with the price and the delivery date before we send it. If you do not agree, cancel the order. It costs you nothing.</Note>}
             {(!sellable || request) && <Instead product={p} vehicle={vehicle} />}
             {price.state === 'mrp' && <p className="small soft measure">This is the MRP printed in the maker’s list, not the final price. {['Bosch', 'SKF'].includes(p.brand) ? 'The list is from an earlier year, so the current MRP may differ.' : 'Confirm it on the box.'}</p>}

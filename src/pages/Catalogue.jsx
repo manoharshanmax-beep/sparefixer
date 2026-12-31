@@ -167,7 +167,7 @@ export function PartTypePage() {
             {list.length > 12 && <Link className="btn line" style={{ justifySelf: 'start' }} to={`/categories/${cat.id}?sub=${encodeURIComponent(t.name)}${v && !same ? `&fit=0&make=${encodeURIComponent(v.make)}&model=${encodeURIComponent(v.model)}` : ''}`}>See all {list.length}</Link>}</>
             : <div className="sheet row" style={{ gap: 20 }}><ShopIcon size={28} aria-hidden="true" /><p className="measure" style={{ flex: 1, minWidth: 240 }}>{v ? <><b>Compatible part information is currently unavailable.</b> The makers’ lists we hold do not give a number for this part on the {v.model}.</> : 'No part number on file yet.'} {live ? 'Ask for it, or take your old part to a shop near you.' : `Order it here. We find the right number${v ? ` for your ${v.model}` : ''}, get it from a shop and call you with the price before we send it. If you do not agree, cancel the order.`}</p></div>}
           {!live && list.length > 0 && <p className="soft">Not sure which number is yours? Order the part here and we match it for your vehicle.</p>}
-          <div className="row"><div className="buy-bar stick"><span className="what"><b>{t.name}</b><small>{v ? `For ${name}. ` : ''}Number and price confirmed by phone</small></span><BuyButtons product={productById.get('type-' + t.id) || typeItem(t)} wide vehicle={v?.id ? v : null} /></div><Link className="btn line" to={need}><MapPin size={17} />Find shops near me</Link><Link className="btn line" to={need.replace('/shops', '/mechanics')}>Find a mechanic</Link></div></>}
+          <div className="row"><div className="buy-bar stick"><span className="what"><b>{t.name}</b><small>{v ? `For ${name}. ` : ''}Number and price confirmed by phone</small></span><BuyButtons product={productById.get('type-' + t.id) || typeItem(t)} wide vehicle={v?.id ? v : null} /></div><Link className="btn line" to={need}><MapPin size={17} />Find shops near me</Link><Link className="btn line" to={need.replace('/shops', '/mechanics')}>Find a mechanic</Link></div>{!live && <p className="soft">Want to compare prices first? <Link className="link" to={`/request-part?part=${encodeURIComponent(t.name)}`}>Ask all shops for a price</Link>.</p>}</>}
       </div>
       <section className="stack"><h2>About {inSentence(t.name)}</h2>
         <div className="product">
@@ -269,6 +269,7 @@ export function SearchPage() {
       {!sale && near}
       {!none && <Listing products={found.results} fixed={{ keepOrder: true }} empty={!found.results.length ? <Empty title={`No products found for “${q}”`} action="Browse all categories" to="/categories">{used.length > 0 ? 'No part number is on file for it. Open the kind of part above to order it, and we match the number for your vehicle.' : 'Check the spelling, search by the number printed on your old part, or drop the year.'}</Empty> : undefined} />}
       {sale && near}
+      {!LIVE && !none && <p className="soft">Not the right one? <Link className="link" to={`/request-part?part=${encodeURIComponent(q)}`}>Ask all shops for it</Link>.</p>}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { checkMoney, lastCheck } from './money.js';
 import { page, wordsOf } from './page.js';
 import { keys, news, ring, turnOff, turnOn } from './push.js';
 import { feeds, feedsDue, market, prices, remind, stamp } from './supply.js';
+import { tidyWants, wants, wantsFor } from './wants.js';
 import { canBuy } from '../src/services/fitment.js';
 import { UNPAID } from '../src/services/orders.js';
 import { pick } from '../src/services/random.js';
@@ -86,7 +87,7 @@ export class SiteData extends DurableObject {
   // Payments that never came and refunds on their way are looked at again later.
   async wake(ms) { const at = Date.now() + ms, next = await this.state.storage.getAlarm(); if (!next || next > at) await this.state.storage.setAlarm(at); }
   async alarm() { await sweep(this); await feedsDue(this); }
-  async nightly() { remind(this); await feedsDue(this).catch(problem); try { await checkMoney(this); } catch (e) { problem(e); throw e; } }
+  async nightly() { tidyWants(this); remind(this); await feedsDue(this).catch(problem); try { await checkMoney(this); } catch (e) { problem(e); throw e; } }
   desk(me) { return deskFor(this, me); }
   words(path) { return wordsOf(this, path); }
 
@@ -161,6 +162,7 @@ export class SiteData extends DurableObject {
     if (go === 'POST reports') return this.report(body, ip, me);
     if (go === 'POST news') return reply({ news: await news(this, body.endpoint) });
     if (area === 'shop') return reply(await orders(this, me, request.method, url.pathname.slice(9) + url.search, body, ip));
+    if (area === 'wants') return reply(wants(this, me, request.method, a1, a2, body));
     if (area === 'feeds') return reply(await feeds(this, me, request.method, a1, a2, body));
     if (go === 'PUT records' && a1 === 'notices') return this.notice(a2, body, me, ip);
     if (!me) throw new Refused('Sign in first', 401);
@@ -195,7 +197,7 @@ export class SiteData extends DurableObject {
   async data(me) {
     const key = await this.setupKey(), boss = me?.role === 'admin', seen = visible({ shops: this.list('shops'), products: this.list('products') }, me), settings = this.read('settings', 'site') || null, works = me && me.role !== 'customer';
     return reply({ app: 'sparefixer', me: me && { ...this.read('profiles', me.id), ...PUBLIC(me), byCode: !!this.one('SELECT id FROM codes WHERE id = ? AND until > ?', 'password ' + me.session, Date.now()) }, setup: this.one("SELECT v FROM meta WHERE k = 'setup'")?.v !== key, sms: !!this.env.SMS_KEY, pay: payMode(this.env, settings?.open), ...seen, overrides: this.list('overrides'), settings, reviews: this.list('reviews').map(({ accountId, ...r }) => r),
-      ...(me && { push: (await keys(this)).open, mine: this.read('mine', me.id)?.data || null, notices: this.all("SELECT body FROM records WHERE store = 'notices' AND json_extract(body, '$.to') = ? ORDER BY json_extract(body, '$.at') DESC LIMIT 100", me.id).map((r) => JSON.parse(r.body)) }),
+      ...(me && { push: (await keys(this)).open, mine: this.read('mine', me.id)?.data || null, wants: wantsFor(this, me), notices: this.all("SELECT body FROM records WHERE store = 'notices' AND json_extract(body, '$.to') = ? ORDER BY json_extract(body, '$.at') DESC LIMIT 100", me.id).map((r) => JSON.parse(r.body)) }),
       ...(works && { orders: this.list('orders').filter((o) => o.status !== UNPAID && (boss || o.lines.some((l) => l.sellerId === me.id))).map((o) => forShop(o, me)) }),
       ...(boss && { money: lastCheck(this), backup: +this.one("SELECT v FROM meta WHERE k = 'backup'")?.v || 0, reports: this.list('reports'), riders: this.list('riders'), accounts: this.all('SELECT a.*, u.account IS NOT NULL AS guess FROM accounts a LEFT JOIN unproven u ON u.account = a.id ORDER BY a.at').map(PUBLIC) }) });
   }
@@ -416,7 +418,7 @@ export class SiteData extends DurableObject {
   // A photo of an order is for the customer, the shop that sells that part, and the admin. Every other photo is on public pages.
   photo(id, me) {
     const p = this.one('SELECT p.type, p.body, o.photo, o.account, o.order_id FROM photos p LEFT JOIN order_photos o ON o.photo = p.id WHERE p.id = ?', id || '');
-    const sells = () => p.order_id && this.read('orders', p.order_id)?.lines.some((l) => l.sellerId === me.id && Object.values(l.photos || {}).includes(id));
+    const sells = () => p.order_id && (p.order_id.startsWith('want-') ? me.role !== 'customer' : this.read('orders', p.order_id)?.lines.some((l) => l.sellerId === me.id && Object.values(l.photos || {}).includes(id)));
     if (!p || (p.photo && !(me && (me.role === 'admin' || me.id === p.account || sells())))) return reply({ error: 'Not found' }, 404);
     return new Response(p.body, { headers: { 'content-type': p.type, 'cache-control': p.photo ? 'private, no-store' : 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } });
   }

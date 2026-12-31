@@ -8,7 +8,7 @@ import { LIVE } from './services/live.js';
 const catalogue = () => import('./pages/Catalogue.jsx'), shopping = () => import('./pages/Shopping.jsx'), shops = () => import('./pages/Shops.jsx'), info = () => import('./pages/Info.jsx');
 // With a marketplace server (VITE_API_URL) these areas come from src/live, without one from the demo pages.
 const account = LIVE ? () => import('./live/Account.jsx') : () => import('./pages/Account.jsx'), seller = LIVE ? () => import('./live/Seller.jsx') : () => import('./pages/Seller.jsx');
-const checkout = () => import('./pages/Checkout.jsx'), orders = () => import('./pages/Orders.jsx'), delivery = LIVE ? () => import('./live/Delivery.jsx') : null, admin = LIVE ? () => import('./live/Admin.jsx') : () => import('./pages/Admin.jsx');
+const checkout = () => import('./pages/Checkout.jsx'), orders = () => import('./pages/Orders.jsx'), wants = () => import('./pages/Wants.jsx'), delivery = LIVE ? () => import('./live/Delivery.jsx') : null, admin = LIVE ? () => import('./live/Admin.jsx') : () => import('./pages/Admin.jsx');
 const page = (load, name) => { const P = later(load, name); return <P />; };
 
 // Addresses that were used before 25 December 2026.
@@ -65,6 +65,7 @@ const ROUTES = (
         <Route path="orders" element={page(orders, 'Orders')} />
         <Route path="orders/:id" element={page(orders, 'OrderDetails')} />
         <Route path="shops" element={page(account, 'SavedShops')} />
+        {!LIVE && <Route path="requests" element={page(wants, 'MyRequests')} />}
         {LIVE && ['Returns', 'Payments', 'Bookings', 'Enquiries', 'Support'].map((n) => <Route key={n} path={n.toLowerCase()} element={page(account, n)} />)}
       </Route>
 
@@ -84,6 +85,7 @@ const ROUTES = (
         <Route path="analytics" element={page(seller, 'Analytics')} />
         {!LIVE && <Route path="payments" element={page(seller, 'SellerPayments')} />}
         {!LIVE && <Route path="settings" element={page(seller, 'SellerSettings')} />}
+        {!LIVE && <Route path="requests" element={page(seller, 'SellerRequests')} />}
         {!LIVE && <Route path="feeds" element={page(seller, 'SellerFeeds')} />}
         {LIVE && Object.entries({ returns: 'SellerReturns', bookings: 'SellerBookings', enquiries: 'SellerEnquiries', earnings: 'SellerEarnings', staff: 'Staff', papers: 'Papers' }).map(([path, n]) => <Route key={path} path={path} element={page(seller, n)} />)}
       </Route>
@@ -99,6 +101,7 @@ const ROUTES = (
 
       <Route path="about" element={page(info, 'About')} />
       <Route path="support" element={page(() => import('./pages/Support.jsx'), 'default')} />
+      {!LIVE && <Route path="request-part" element={page(wants, 'AskPart')} />}
       <Route path="contact" element={<Navigate to="/support" replace />} />
       <Route path="faq" element={page(info, 'Faq')} />
       <Route path="help" element={page(info, 'Help')} />

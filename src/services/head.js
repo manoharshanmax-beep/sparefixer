@@ -15,6 +15,7 @@ export const HEAD = {
   sell: ['Sell on Sparefixer', 'Register your spare parts shop or garage on Sparefixer.'],
   about: ['About Sparefixer', 'Sparefixer helps vehicle owners in India find the right spare part by vehicle and part number.'],
   support: ['Customer service', 'Call, email or message Sparefixer about an order, a product, a delivery or a payment.'],
+  'request-part': ['Ask all shops for a part', 'A spare part you cannot find? Describe it once, and every shop on Sparefixer can answer with its price.'],
   faq: ['Common questions', 'Answers about fit, prices, orders and shops on Sparefixer.'],
   help: ['Help centre', 'Help with finding parts, orders and selling on Sparefixer.'],
   guides: ['Guides', 'Short guides on choosing, checking and fitting spare parts.'],

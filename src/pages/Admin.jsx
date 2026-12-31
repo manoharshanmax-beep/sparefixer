@@ -24,18 +24,19 @@ import { priceState } from '../services/prices.js';
 import NotFound from './NotFound.jsx';
 import ShopForm from './ShopForm.jsx';
 import { Suppliers } from './Supply.jsx';
+import { Requests } from './Wants.jsx';
 
-const TABS = { overview: ['Overview', Overview], database: ['Database', DataCentre], orders: ['Orders', Orders], sales: ['Sales', Sales], payments: ['Payments', Payments], users: ['Users', Users], mechanics: ['Mechanics', Mechanics], shops: ['Shops', Shops], riders: ['Delivery boys', Riders], suppliers: ['Suppliers and prices', Suppliers], stock: ['Our stock', Stock], products: ['Products', Products], vehicles: ['Vehicles', Vehicles], makers: ['Manufacturers', Makers], categories: ['Categories', Categories], images: ['Images', Images], reports: ['Reports', Reports], activity: ['Activity', Activity], catalogue: ['Import and export', Transfer], settings: ['Website settings', Settings] };
+const TABS = { overview: ['Overview', Overview], database: ['Database', DataCentre], orders: ['Orders', Orders], sales: ['Sales', Sales], payments: ['Payments', Payments], users: ['Users', Users], mechanics: ['Mechanics', Mechanics], shops: ['Shops', Shops], riders: ['Delivery boys', Riders], requests: ['Part requests', () => <Requests shops={useStore().shops} />], suppliers: ['Suppliers and prices', Suppliers], stock: ['Our stock', Stock], products: ['Products', Products], vehicles: ['Vehicles', Vehicles], makers: ['Manufacturers', Makers], categories: ['Categories', Categories], images: ['Images', Images], reports: ['Reports', Reports], activity: ['Activity', Activity], catalogue: ['Import and export', Transfer], settings: ['Website settings', Settings] };
 export default function Admin() {
-  const { tab = 'overview', id } = useParams(), { account, ready, orders, online } = useStore(), fresh = orders.filter((o) => o.status === 'Placed' || openReturns(o).length).length;
+  const { tab = 'overview', id } = useParams(), { account, ready, orders, online, wants } = useStore(), open = wants.filter((w) => w.status === 'open').length, fresh = orders.filter((o) => o.status === 'Placed' || openReturns(o).length).length;
   useSeo('Admin dashboard', '', { index: false });
   if (!ready) return <div className="wrap page"><Loading /></div>;
   if (account?.role !== 'admin') return <div className="wrap page"><div className="sheet stack" style={{ maxWidth: 560 }}><Gate /></div></div>;
-  const tabs = Object.entries(TABS).filter(([t]) => online || !['activity', 'suppliers'].includes(t));
+  const tabs = Object.entries(TABS).filter(([t]) => online || !['activity', 'requests', 'suppliers'].includes(t));
   if (['accounts', 'customers'].includes(tab)) return <Navigate to="/admin/users" replace />; // one page since December 2026
   if (!tabs.some(([t]) => t === tab) || (id && tab !== 'shops')) return <NotFound to="/admin" action="Admin overview" />;
   const [title, View] = TABS[tab];
-  return <div className="wrap page"><div className="dash"><DashNav label="Admin">{tabs.map(([t, [label]]) => <NavLink key={t} to={t === 'overview' ? '/admin' : `/admin/${t}`} end={t === 'overview'}>{label}{t === 'orders' && fresh > 0 && <span className="tag warn">{fresh} new</span>}</NavLink>)}</DashNav>{id ? <ShopForm key={id} /> : <div className="stack"><h1>{title}</h1><View /></div>}</div></div>;
+  return <div className="wrap page"><div className="dash"><DashNav label="Admin">{tabs.map(([t, [label]]) => <NavLink key={t} to={t === 'overview' ? '/admin' : `/admin/${t}`} end={t === 'overview'}>{label}{t === 'orders' && fresh > 0 && <span className="tag warn">{fresh} new</span>}{t === 'requests' && open > 0 && <span className="tag warn">{open} new</span>}</NavLink>)}</DashNav>{id ? <ShopForm key={id} /> : <div className="stack"><h1>{title}</h1><View /></div>}</div></div>;
 }
 // What anyone else sees at /admin.
 function Gate() {

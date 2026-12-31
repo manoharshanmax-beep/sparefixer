@@ -47,7 +47,7 @@ function Drawer({ close }) {
       <nav onClick={(e) => e.target.closest('a') && close()}>
         {NAV.map(([to, label]) => <Link key={to} to={to}>{label}</Link>)}<Link to="/service-centres">Service centres</Link><Link to="/support"><Headset size={18} aria-hidden="true" />Customer service</Link>
         <h2>Your account</h2>
-        {account ? <Link to="/account">My account</Link> : <button onClick={() => { close(); setDialog({ name: 'login' }); }}>Sign in</button>}<Link to="/wishlist">Wishlist</Link><Link to="/compare">Compare</Link><Link to="/account/orders">My orders</Link>
+        {account ? <Link to="/account">My account</Link> : <button onClick={() => { close(); setDialog({ name: 'login' }); }}>Sign in</button>}<Link to="/wishlist">Wishlist</Link><Link to="/compare">Compare</Link><Link to="/account/orders">My orders</Link>{!LIVE && <Link to="/request-part">Ask all shops for a part</Link>}
         <h2>Sparefixer</h2>
         <Link to={isSeller(account) ? '/seller' : '/sell'}>{isSeller(account) ? 'Seller dashboard' : 'Sell on Sparefixer'}</Link><Link to="/guides">Guides</Link><Link to="/help">Help centre</Link>
         <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}{theme === 'dark' ? 'Light theme' : 'Dark theme'}</button>
@@ -167,7 +167,7 @@ function Footer() {
     <footer className="foot"><div className="wrap">
       <div className="foot-cols">
         <div><Logo /><p className="measure" style={{ maxWidth: '34ch' }}>Find the right part. Fix it right. Spare parts, shops and mechanics for vehicles on Indian roads.</p></div>
-        {col('Find parts', [['/parts', 'Look for parts'], ['/products', 'All products'], ['/brands', 'Vehicle brands'], ['/categories', 'Categories'], ['/guides', 'Guides']])}
+        {col('Find parts', [['/parts', 'Look for parts'], ['/products', 'All products'], ['/brands', 'Vehicle brands'], ['/categories', 'Categories'], ...(LIVE ? [] : [['/request-part', 'Ask all shops for a part']]), ['/guides', 'Guides']])}
         {col('Near you', [['/shops', 'Shops'], ['/mechanics', 'Mechanics'], ['/service-centres', 'Service centres'], ['/maps', 'Sparefixer Maps']])}
         {col('Company', [['/about', 'About us'], [isSeller(account) ? '/seller' : '/sell', 'Sell on Sparefixer'], ['/admin', online ? 'Admin' : 'Admin demo']])}
         {col('Help', [['/support', 'Customer service'], ['/help', 'Help centre'], ['/faq', 'Common questions'], ['/account/orders', 'Track an order'], ['/shipping', 'Shipping and delivery'], ['/returns', 'Returns and refunds']])}

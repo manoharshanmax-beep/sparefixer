@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useNavigate, useSearchParams } from 'react-router-dom';
-import { Bell, Headset, Heart, MapPin, Package, Store as Shop, User } from 'lucide-react';
+import { Bell, Headset, Heart, MapPin, MessagesSquare, Package, Store as Shop, User } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
 import { isAge, isName } from '../services/account.js';
 import { dateText } from '../services/text.js';
@@ -22,7 +22,7 @@ export function Login() {
 
 export function AccountLayout() {
   const { account, signOut } = useStore(), nav = useNavigate();
-  const links = [['/account', User, 'Profile'], ['/account/orders', Package, 'My orders'], ['/account/addresses', MapPin, 'Saved addresses'], ['/account/shops', Shop, 'Saved shops'], ['/wishlist', Heart, 'Wishlist'], ['/notifications', Bell, 'Notifications'], ['/support', Headset, 'Customer service']];
+  const links = [['/account', User, 'Profile'], ['/account/orders', Package, 'My orders'], ['/account/requests', MessagesSquare, 'My part requests'], ['/account/addresses', MapPin, 'Saved addresses'], ['/account/shops', Shop, 'Saved shops'], ['/wishlist', Heart, 'Wishlist'], ['/notifications', Bell, 'Notifications'], ['/support', Headset, 'Customer service']];
   return <div className="wrap page"><div className="dash"><DashNav label="Account">{links.map(([to, I, label]) => <NavLink key={to} to={to} end>{<I size={17} />}{label}</NavLink>)}{account && <button onClick={() => { signOut(); nav('/'); }}>Sign out</button>}</DashNav><Outlet /></div></div>;
 }
 export function NeedAccount({ children }) {

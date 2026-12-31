@@ -261,6 +261,8 @@ export function StoreProvider({ children }) {
     if (last) { setWeb((w) => ({ ...w, me: null, accounts: null })); setShared((s) => ({ ...s, orders: [], notices: [], reports: [] })); last.then(() => api('POST', 'logout')).then(() => globalThis.Notification?.permission === 'granted' && import('../services/alerts.js').then((a) => a.turnOffAlerts(false))).catch((e) => toast(e.message)).finally(() => reload(true)); }
   }, [toast, reload, send]);
 
+  // A part nobody lists: the customer asks, a shop answers with a price, which is then on sale like any other (worker/wants.js).
+  const askShops = useCallback(async (path, body, own) => { const work = api('POST', 'wants' + (path && '/' + path), body); const r = await (own || !path ? work : ask(work)); await reload(true); return r.want; }, [ask, reload]);
   // The language stays on this device, and in the account for the next one.
   const setLang = useCallback((l) => { db.save('lang', l); update({ lang: l }); setLanguage(l).catch(() => toast('That language did not load. Check your internet and try again.')); }, [update, toast]);
   useEffect(() => { if (data.lang && data.lang !== language()) { db.save('lang', data.lang); setLanguage(data.lang).catch(() => {}); } }, [accountId, data.lang]);
@@ -279,7 +281,7 @@ export function StoreProvider({ children }) {
   const site = useMemo(() => ({ ...(web ? { cod: true, online: !!web.pay, paymentTest: web.pay === 'test', ordersOpen: !!settings.open } : SITE), returnDays: +settings.returnDays || 0 }), [web, settings.open, settings.returnDays]);
   const value = {
     ready, catalogue, ...shared, products, published, listed, productById, shopById, visibleShops, edits, put, putMany, drop, notify,
-    accounts: known, account, accountId, online, setup: !!web?.setup, pushKey: web?.push, lastBackup: web?.backup, moneyCheck: web?.money, sms: !!web?.sms, real: !!me && accountId === me.id, byCode: !!me?.byCode, refresh: reload, login, saveAccount, data, vehicle, pickVehicle, clearVehicle, update, ...actions, addToCart, bestOffer, offersFor, everyOffer, lineOf, moveOrder, giveOrder, answerReturn, paidBack,
+    accounts: known, account, accountId, online, setup: !!web?.setup, pushKey: web?.push, lastBackup: web?.backup, moneyCheck: web?.money, sms: !!web?.sms, wants: web?.wants || [], askShops, real: !!me && accountId === me.id, byCode: !!me?.byCode, refresh: reload, login, saveAccount, data, vehicle, pickVehicle, clearVehicle, update, ...actions, addToCart, bestOffer, offersFor, everyOffer, lineOf, moveOrder, giveOrder, answerReturn, paidBack,
     signIn, register, signOut, editAccount, removeAccount, place, setPlace, settings, setSettings, theme, setTheme, setLang, toast, toasts, dialog, setDialog,
     server, site, saveAddress, dropAddress, loadMe,
   };
