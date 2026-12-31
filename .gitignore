@@ -8,3 +8,4 @@ dist
 backend/.local
 backend/uploads
 zap
+.dev.vars

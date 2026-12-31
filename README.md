@@ -23,6 +23,7 @@ No account is needed anywhere. The terminal shows the website's address and an a
 |---|---|
 | [docs/SETUP.md](docs/SETUP.md) | Running it on your computer, all commands |
 | [docs/DEPLOY.md](docs/DEPLOY.md) | Putting it online: Supabase, Render, DNS, Google, Razorpay, emails, backups, going back |
+| [docs/CATALOGUE-AND-PRICES.md](docs/CATALOGUE-AND-PRICES.md) | Vehicles, parts, prices, price lists, part requests: audit, services in India, how to connect them, what is still open, 31 December 2026 |
 | [docs/REPORT-VEHICLE-AND-BUYING.md](docs/REPORT-VEHICLE-AND-BUYING.md) | Vehicle chosen once, pages that sell first: every fault with its cause, repair and test, 27 December 2026 |
 | [docs/REPORT-OWN-STOCK-AND-RETURNS.md](docs/REPORT-OWN-STOCK-AND-RETURNS.md) | Selling your own stock, pickup, couriers, invoices, returns, payments: what is new and how it was tested |
 | [docs/REPORT-LOGIN-AND-BUYING.md](docs/REPORT-LOGIN-AND-BUYING.md) | Sign-in codes and buying: every fault with its cause, repair and test, 26 December 2026 |
@@ -157,6 +158,8 @@ That is all: customers can then sign in on every device, and sellers can use the
 | The server itself | `worker/index.js` |
 | Everything that is saved | `src/services/storage.js` and `src/context/Store.jsx` |
 | What a page may load from other sites (security headers) | `tools/after-build.mjs` |
+| Price dates, history and price lists on the internet | `worker/supply.js`, `src/services/prices.js` (order and age), `src/pages/Supply.jsx` |
+| Part requests and the shops’ answers | `worker/wants.js`, `src/pages/Wants.jsx` |
 | Alerts on a device | `worker/push.js`, `src/services/alerts.js`, `public/sw.js` |
 | Title, text and picture of a shared link | `src/services/head.js` (the words), `tools/after-build.mjs` (writes them down), `worker/page.js` (puts them into the page) |
 | Backup, log filter, nightly payment check | `worker/backup.js`, `log.js`, `money.js`, see `docs/RUNNING.md` |

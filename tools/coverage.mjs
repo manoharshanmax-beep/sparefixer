@@ -10,7 +10,9 @@ const V = read('vehicles'), all = read('parts').items, live = all.filter((p) => 
 const models = TYPES.flatMap((t) => Object.entries(V[t.id] || {}).flatMap(([make, ms]) => ms.map((m) => ({ type: t, make, ...m, key: [t.id, make, m.m].join('|') }))));
 const withRules = new Set(all.flatMap((p) => p.rules.map((r) => r.k))), exact = new Set(all.flatMap((p) => p.rules.filter((r) => r.ok).map((r) => r.k)));
 const noPhoto = models.filter((m) => !m.g.some((g) => g[3])), unchecked = models.filter((m) => m.un);
-const wanted = { 'Cars and SUVs': ['Chevrolet', 'Fiat'], 'Motorcycles': ['Husqvarna', 'KTM'], 'Tractors': ['Escorts'], 'Commercial': ['Maruti Suzuki'] };
+const wanted = { cars: ['Chevrolet', 'Fiat', 'Opel', 'Hindustan Motors'], twoWheelers: ['Husqvarna', 'KTM', 'Simple', 'Ather', 'OLA'], commercial: ['Force Motors', 'Volvo', 'Scania', 'Isuzu', 'BharatBenz', 'Eicher'], tractors: ['Escorts'] };
+// Named in the brief of 31 December 2026 and not a kind of part here yet, with the reason.
+const noKind = [['Superchargers', 'no model in this list has one from the factory'], ['Fuel tanks for cars and trucks', 'only the two-wheeler tank is there'], ['Bus body parts', 'built by the body maker for each bus, without shared part numbers'], ['Seat belts and airbags', 'safety parts: only a workshop of the maker should sell and fit them']];
 const have = new Set(models.map((m) => m.make)), missingMakes = Object.values(wanted).flat().filter((m) => !have.has(m));
 const makers = [...new Set(all.map((p) => p.brand))], missingMakers = PART_MAKERS.filter((m) => !makers.includes(m));
 const makes = [...new Set(models.map((m) => m.make))], noLogo = makes.filter((m) => !models.some((x) => x.make === m && logoFile(m, x.type.id)));
@@ -39,8 +41,9 @@ t.push('# Catalogue coverage report', '', 'Written by `npm run coverage` from th
   '## Parts by category', '', '| Category | Part numbers | Part types with no number yet |', '|---|---:|---|',
   ...CATEGORIES.map((c) => { const l = all.filter((p) => p.cat === c.id), done = new Set(l.map(subOf)); return `| ${c.name} | ${l.length} | ${c.subs.map((s) => s[0]).filter((s) => !done.has(s)).join(', ')} |`; }), '',
   '## Missing makes and makers', '', `- Vehicle makes named in the brief with no models here: ${missingMakes.join(', ') || 'none'}. Older models from before 2017 are thin across every make.`, `- Part makers held: ${makers.join(', ')}.`, `- Part makers in the brief with nothing on file: ${missingMakers.join(', ')}.`, '',
+  '## Kinds of part that are not here yet', '', ...noKind.map(([a, b]) => `- ${a}: ${b}.`), '',
   `## Manufacturers without a logo (${noLogo.length})`, '', noLogo.sort().join(', '), '', `## Models without a photo (${noPhoto.length})`, '', noPhoto.map((m) => `${m.make} ${m.m}`).join(', '), '',
-  `## Models with unchecked production years (${unchecked.length})`, '', 'These names were added so sellers can list parts for them. No parts, photos or years are held yet.', '', unchecked.map((m) => `${m.make} ${m.m}`).join(', '), '',
+  `## Models with unchecked production years (${unchecked.length})`, '', 'These names were added so sellers can list parts for them. No parts or photos are held yet, and the years are not checked against a source. The page says so when one is chosen.', '', unchecked.map((m) => `${m.make} ${m.m}`).join(', '), '',
   '## What one exact vehicle shows', '', '“Verified” means the maker names that exact version, or every version of that engine. “To check” means the maker lists the model only, so the site asks for the old part number first.', '',
   '| Vehicle | Verified numbers | Numbers to check | Kinds of part it has | Kinds with no number yet |', '|---|---:|---:|---:|---:|', ...popular.map(shows).map((s) => `| ${vehicleName(s.v)}${s.v.fuel ? `, ${s.v.fuel}` : ''}${s.v.trans ? ` ${s.v.trans}` : ''} | ${s.yes.length} | ${s.check.length} | ${s.kinds.length} | ${s.none.length} |`), '',
   `**${vehicleName(swift.v)} petrol manual in detail.** Verified: ${listOf(swift.yes)}. To check: ${listOf(swift.check)}. No number yet: ${swift.none.map((k) => k.name).join(', ')}.`, '',
