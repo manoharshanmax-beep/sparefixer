@@ -274,6 +274,9 @@ for (const [kind, groups] of Object.entries(SEE_THROUGH)) {
   assert.deepEqual([...missing].filter((x) => !['many parts', 'Bosch', 'SF1', 'Asha', 'See'].includes(x)), []); setWords(null); delete globalThis.__miss; assert.equal(tr('Add to cart'), 'Add to cart');
 }
 
+// Vehicles: every model has a year range that makes sense and a name of its own.
+for (const [type, makes] of Object.entries(JSON.parse(readFileSync(new URL('../public/data/vehicles.json', import.meta.url))))) for (const [make, list] of Object.entries(makes)) { assert.equal(new Set(list.map((m) => m.m)).size, list.length, `${type} ${make}`); for (const m of list) assert(m.g.length && m.g.every(([name, y0, y1]) => name && y0 >= 1950 && y0 <= y1 && y1 <= 2030), `${make} ${m.m}`); }
+
 // Codes: every number is as likely as any other.
 const tally = Array(10).fill(0); for (let i = 0; i < 1e5; i++) tally[pick(10)]++; assert(tally.every((n) => n > 9500 && n < 10500), tally.join(' ')); assert(Array.from({ length: 2000 }, () => pick(1000)).every((n) => n >= 0 && n < 1000));
 console.log(`All checks passed: ${parts.length} part numbers, ${PART_TYPES.length} part types.`);
