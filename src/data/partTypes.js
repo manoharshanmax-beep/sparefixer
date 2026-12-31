@@ -16,6 +16,7 @@ Wheel cylinders|wheel-cylinder|CSPA||Pushes the brake shoes apart inside the dru
 Brake boosters|brake-booster|CSP||Uses engine vacuum to make the pedal lighter.|Very hard brake pedal; hissing when you press it; engine note changes while braking|Mounting stud pattern, pushrod length and ABS type
 Brake hoses|brake-hose|CSPBOATUX||Carries brake fluid to a moving wheel.|Cracks or swelling in the rubber; damp fittings; brakes that drag|Length, end fittings and wheel position
 ABS sensors|abs-sensor|CSPBOTU||Reads wheel speed for the anti-lock system.|ABS warning lamp stays on; ABS cuts in at low speed|Wheel position, plug shape and cable length
+ABS modules|abs-module|CSPTUB||Controls the brake pressure so the wheels do not lock.|ABS lamp stays on; no pressure at one wheel|The number on the module and its plug shape
 Brake fluid|brake-fluid|CSPBOAX||Carries pedal pressure to the brakes.|Dark or cloudy fluid; spongy pedal; more than two years since it was changed|The DOT grade printed on the reservoir cap
 Parking brake|parking-brake|CSPATURX||Holds the vehicle still when parked.|Lever travels too far; vehicle rolls on a slope; cable feels stiff|Lever or cable, cable length and left or right side
 #filters
@@ -31,7 +32,10 @@ Crankshafts|crankshaft|*|i|Turns piston movement into rotation.|Low oil pressure
 Camshafts|camshaft|*|i|Opens and closes the valves.|Ticking from the top of the engine; loss of power; worn lobes|Engine code, and intake or exhaust side
 Cylinder heads|cylinder-head|*|i|Closes the top of the engine and holds the valves.|Coolant loss with no leak; white smoke; repeated head gasket failure|Engine code, bare or with valves
 Cylinder blocks|cylinder-block|*|i|The main body of the engine.|Cracks; cylinders worn past the oversize limit|Engine code and bore size
+Engine assemblies|engine-assembly|*|i|A complete engine, without the parts bolted to it.|Damage inside the block; a repair costs more than a replacement|Engine code, emission stage, and papers for the engine number
 Engine valves|engine-valves|*|i|Let air in and exhaust gas out.|Low compression; popping from the exhaust; ticking noise|Intake or exhaust, head and stem diameter, length
+Rocker arms|rocker-arm|*|i|Pass the camshaft’s movement on to the valves.|Ticking from the top of the engine; loss of power; worn pad|Engine code, and intake or exhaust side
+Valve guides|valve-guides|*|i|Hold each valve straight in the cylinder head.|Blue smoke after idling; high oil use; ticking noise|Engine code, stem diameter and outside diameter
 Timing belts and chains|timing-kit|*|i|Keeps the valves in step with the pistons.|Rattle at cold start; past the maker’s change interval; engine will not start|Belt or chain, tooth or link count, and engine code
 Drive belts|drive-belt|CSPATURX|i|Drives the alternator, water pump and AC.|Squeal at start-up; cracks across the ribs; battery lamp on|Number of ribs and length, printed on the back of the belt
 Tensioners|tensioner|*|i|Keeps a belt or chain tight.|Chirping or rattling; belt wandering off its pulley|Belt or chain type and engine code
@@ -45,9 +49,16 @@ Spark plugs|spark-plug|CSPBOA|p|Lights the petrol and air in the cylinder.|Hard 
 Glow plugs|glow-plug|CSPRX|d|Warms a diesel cylinder for cold starts.|Slow cold start; white smoke for the first minute; glow lamp blinking|Thread, length and voltage
 Fuel injectors|fuel-injector|*|i|Sprays a measured amount of fuel into the engine.|Rough idle; black smoke; diesel knock; fuel smell|The number on the injector body, and petrol or diesel
 Fuel pumps|fuel-pump|*|i|Moves fuel from the tank to the engine.|Engine cuts out; long cranking; whining from the tank|Pressure rating, in-tank or in-line, and plug shape
+Fuel rails|fuel-rail|CSPTUBX|i|Carries fuel under pressure to every injector.|Fuel smell; seepage at an injector; hard starting|Engine code, number of injectors, and the number on the rail
+Fuel pressure regulators|fuel-regulator|CSPTUBRX|i|Keeps the fuel pressure steady.|Black smoke; fuel in the vacuum hose; uneven idle|The number on the part, pressure, and engine code
 Turbochargers|turbocharger|CSPTURX|i|Uses exhaust gas to push more air into the engine.|Loss of power; blue smoke; siren-like whistle|The number on the turbo’s plate and the engine code
 Manifolds|manifold|CSPATURX|i|Pipes that feed air in or lead exhaust out.|Hissing near the engine; ticking when cold; high idle|Intake or exhaust, and engine code
+Throttle bodies|throttle-body|CSPBOA|p|Lets a measured amount of air into the engine.|Uneven idle; jerky pull; engine lamp on|Bore size, plug shape, and cable or electronic type
 Silencers|exhaust|CSPTURX|i|Quietens the exhaust and carries gas to the back.|Loud exhaust; rust holes; exhaust smell in the cabin|Section (front, middle or rear), pipe diameter and hanger positions
+Catalytic converters|catalytic-converter|CSPTUBOA|i|Cleans harmful gases out of the exhaust.|Rattle under the vehicle; weak pull; fails the pollution test|Emission stage (BS4 or BS6), pipe diameter and sensor holes
+Diesel particulate filters|dpf|CSPTUX|d|Catches the soot of a diesel engine.|Filter lamp on; weak pull; engine speed is limited|Emission stage, the number on the case, and sensor positions
+Oxygen sensors|oxygen-sensor|CSPTUBOA|i|Measures the oxygen in the exhaust, so the engine mixes fuel correctly.|Engine lamp on; high fuel use; uneven idle|Number of wires, cable length, plug shape, and before or after the converter
+Exhaust pipes|exhaust-pipe|CSPTURXBA|i|Carry the gas from the engine to the silencer.|Loud exhaust; rust holes; smell under the bonnet|Section, pipe diameter and flange holes
 #suspension
 Shock absorbers|shock-absorber|CSPBOATU||Stops the vehicle bouncing after a bump.|Oil on the shock body; bouncing more than twice when pushed; uneven tyre wear|Front or rear, mounting eye or stud, and open length
 Struts|strut|CSP||A shock absorber that also carries the spring and wheel.|Knocking over bumps; oil leak; nose dips when braking|Left or right side, and gas or oil type
@@ -57,6 +68,7 @@ Control arms|control-arm|CSP||Links the wheel hub to the body.|Clunk when brakin
 Ball joints|ball-joint|CSPTURX||A pivot that lets the wheel steer and move up and down.|Clicking while turning; play when you rock the wheel; split boot|Taper size, stud length and bolt-on or press-in type
 Bushes|bush|*||Rubber sleeves that let joints move quietly.|Squeaks; clunks over bumps; perished rubber|Inside and outside diameter, length and position
 Stabiliser links|stabiliser-link|CSPTU||Connects the anti-roll bar to the suspension.|Rattle on small bumps; more lean in corners|Length, thread size and left or right side
+Stabiliser bars|stabiliser-bar|CSPTU||Keeps the body level in a bend.|Leans more in bends; knock from one side; cracked end|Bar diameter, front or rear, and mounting points
 Suspension mounts|suspension-mount|CSPBOTU||The rubber and bearing at the top of the strut or shock.|Creak while turning the wheel; knock from the top of the suspension|Stud pattern, and with or without bearing
 #steering
 Steering racks|steering-rack|CSP||Turns the steering wheel’s rotation into side movement.|Play in the wheel; knocking on rough roads; fluid leak or steering lamp|Manual, hydraulic or electric, and right-hand drive
@@ -77,6 +89,7 @@ Clutch kits|clutch-kit|CSPBATUR|i|Plate, cover and release bearing sold together
 Gearboxes|gearbox|CSPBATURX|i|Changes the engine’s speed and pull to suit the road.|Jumps out of gear; grinding; howling in one gear|Gearbox code, number of gears and final drive ratio
 Transmission mounts|transmission-mount|CSPTURX||Rubber blocks that hold the gearbox.|Clunk when moving off; gear lever shakes|Position and gearbox type
 Gear assemblies|gears|*||The gears, shafts and hubs inside the gearbox.|Whining in one gear; hard shifting; metal in the oil|Tooth count, gearbox code and which gear
+Synchroniser rings|synchro-ring|CSPTURX||Bring two gears to the same speed before they lock.|Crunch when changing gear; gear jumps out|Gearbox code and which gear
 Drive shafts|drive-shaft|CSPA||Takes power from the gearbox to the wheels.|Clicking on full turns; grease on the inside of the wheel; vibration|Left or right side, length and spline count
 CV joints|cv-joint|CSPA||A joint that drives the wheel while it steers.|Clicking when turning; split boot; grease thrown around|Inner or outer joint, spline count and ABS ring
 Differential parts|differential|CSPATURX||Lets the driven wheels turn at different speeds.|Whine that changes with speed; clunk on taking up drive|Ratio, tooth count and axle type
@@ -85,6 +98,7 @@ CVT belts|cvt-belt|CS|i|The steel belt inside a CVT automatic.|Slipping feel; ju
 Bearing kits|bearing-kit|*||The bearings that gearbox and wheel shafts run in.|Rumble that rises with speed; play in a shaft|Bearing number stamped on the ring
 #electrical
 Alternators|alternator|CSPATURX|i|Charges the battery while the engine runs.|Battery lamp on; dim lights at idle; battery goes flat|Amp rating, plug shape and pulley type
+Regulators and rectifiers|regulator-rectifier|BOAR|i|Turns the alternator’s current into a steady charge for the battery.|Battery keeps going flat; bulbs blow; battery boils|Number of wires, plug shape, and single or three phase
 Starter motors|starter-motor|*|i|Cranks the engine.|Single click and no crank; slow cranking with a good battery|Tooth count, voltage and mounting holes
 Wiring harnesses|wiring-harness|*||The bundled wires that feed every circuit.|Faults that come and go; melted insulation; rat damage|Variant, year and which section of the vehicle
 Relays|relay|*||A switch that lets a small current control a big one.|Horn, fan or pump works on and off; no click when switched|Voltage, amp rating and pin layout
@@ -95,6 +109,8 @@ Switches|switches|*||Controls for lights, windows and starting.|Has to be presse
 Horns|horn|*||Warns other road users.|Weak or no sound; works only when tapped|Voltage, high or low tone, and bracket type
 ECUs|ecu|*||The computer that runs the engine or motor.|Several warning lamps together; no start with good fuel and battery|The full number on the label. It may need coding
 Instrument clusters|instrument-cluster|*||Shows speed, fuel and warnings.|Dead needles or display; wrong fuel reading|Variant, plug type and unit number
+Infotainment systems|infotainment|CSPTU||The screen for music, maps and calls.|Screen stays black; no sound; touch does not react|Screen size, frame for your model, and plug type
+Speakers|speaker|CSPTU||Turn the signal of the music system into sound.|Crackling; one side is silent; torn cone|Diameter, depth and position (front, rear or shelf)
 #battery
 Car batteries|car-battery|CSP||Starts the engine and runs the electrics.|Slow cranking; swollen case; more than four years old|Ah rating, terminal side, and length, width and height
 Two-wheeler batteries|bike-battery|BO||Runs the starter, horn and lights on two-wheelers.|Self-start fails; dim indicators; horn sounds weak|Ah rating, terminal side and size of the tray
@@ -102,6 +118,7 @@ Commercial batteries|truck-battery|ATUPRX||Large batteries for heavy starting lo
 Chargers|battery-charger|*||Refills a flat battery from the mains.|Useful when the vehicle stands for weeks|Battery voltage, amp rating and battery type
 #cooling
 Radiators|radiator|*|i|Cools the engine’s coolant. Only on liquid-cooled engines.|Overheating; coolant stains on the fins; low coolant|Core size, manual or automatic, and hose positions
+Radiator caps|radiator-cap|*|i|Closes the cooling system and holds its pressure.|Coolant boils over; dried coolant round the cap; collapsed hose|Pressure printed on the cap, and diameter
 Cooling fans|cooling-fan|*|i|Pulls air through the radiator in slow traffic.|Overheats only in traffic; fan never starts; loud whirring|Fan diameter, plug pins and shroud shape
 Thermostats|thermostat|*|i|Holds coolant back until the engine is warm.|Slow warm-up; sudden overheating; heater blows cold|Opening temperature and housing type
 Coolant reservoirs|coolant-reservoir|*||Holds spare coolant as it expands.|Cracks; coolant below MIN soon after filling|Hose positions and cap type
@@ -110,14 +127,17 @@ Coolant|coolant|*||Carries heat away and prevents rust and freezing.|Rusty colou
 #ac
 AC compressors|ac-compressor|CSPTUX||Pumps refrigerant round the AC system.|No cooling; loud clutch; oil stain on the body|Pulley grooves, plug pins and pipe positions
 Condensers|condenser|CSPTUX||Sheds the AC system’s heat in front of the radiator.|Weak cooling in traffic; oily patch or bent fins|Core size and pipe fittings
+AC pipes|ac-pipes|CSPTURX||Carry the refrigerant between the parts of the AC.|AC loses its cooling; oily stain at a joint|Section, model and year, and refrigerant type
 Evaporators|evaporator|CSPTUX||The cold coil that chills cabin air.|Cooling fades; bad smell; gas needs refilling often|Core size, pipe fittings and left or right dashboard
 Blower motors|blower-motor|CSPTUX||Pushes air through the vents.|Air only at top speed; squeal behind the dashboard|Fan diameter, rotation direction and plug
 Expansion valves|expansion-valve|CSPTUX||Meters refrigerant into the evaporator.|Frost on pipes; cooling that comes and goes|Block or pipe type and tonnage
 AC switches|ac-switches|CSPTUX||The controls for temperature, fan and airflow.|Knob turns without effect; lamp does not light|Manual or automatic, and plug type
 #body
 Wiper blades|wiper-blades|CSPATUX||Clears rain from the glass.|Streaks; juddering; torn rubber|Length for each side, and hook or button arm
+Wiper motors|wiper-motor|CSPATURX||Moves the wipers.|Wipers stop halfway; one speed only; humming|Front or rear, plug shape and number of pins
 Bumpers|bumper|CSPTU||Absorbs small knocks at the front and rear.|Cracks; broken clips; loose fit|Front or rear, year, and fog lamp or sensor holes
 Bonnets|bonnet|CSPR||Covers the engine.|Dent; rust along the edge; does not close level|Model year and hinge type
+Radiator supports|radiator-support|CSPTU||The frame that holds the radiator and the front lamps.|Bent after a front hit; lamps out of line|Model, year, and manual or automatic
 Doors|car-door|CSPTUX||The door shell, handles and hinges.|Drops when opened; water leaks; rust|Side, front or rear, and variant
 Fenders|fender|CSPBOTR||The panel over the wheel.|Dent; rust round the arch|Left or right side and model year
 Grilles|grille|CSPTUR||Lets air reach the radiator.|Broken bars or clips; faded chrome|Year, variant and badge size
@@ -125,9 +145,11 @@ Mirrors|mirrors|*||Shows what is behind you.|Cracked glass; loose arm; motor doe
 Lamp bezels|lamp-bezel|CSPBO||The trim ring round a lamp.|Cracked; missing after a bump|Left or right, and with or without lamp hole
 Windshields|windshield|CSPATUX||The laminated front glass.|Crack in the driver’s view; chips that spread|Sensor or antenna cut-outs, tint band and year
 Window glass|window-glass|CSPTUX||Door and quarter glass.|Scratches; slow or tilted movement|Side, front or rear, and hole positions
+Window regulators|window-regulator|CSPTU||Lifts and lowers the door glass.|Glass drops or tilts; grinding noise; works only by hand|Door, left or right, and manual or electric
 Mudguards|mudguard|BOATUR||Stops mud and stones thrown by the tyre.|Cracks; rubs on the tyre|Front or rear, tyre size and mounting holes
 Door handles|car-door|CSPTUX||Opens a door from outside or inside.|Handle is loose or broken; door opens from one side only; handle does not spring back|Front or rear door, left or right side, inside or outside, and colour
 Dashboard parts|ac-vents|CSPATU||The panels, vents and trims in front of the driver.|Cracked or faded panel; broken vent; rattling trim|Which panel or vent, its colour, and with or without an airbag
+Door panels|door-panel|CSPT||The inside trim of a door.|Loose or broken clips; torn trim; rattles|Door, left or right, colour, and window switch type
 Car seats|seat-covers|CSPTU||Seats with their frames and rails.|Torn cushion; seat does not slide or lock; broken recline lever|Front or rear, left or right side, and fabric or leather
 Body panels|body-panel|*||Outer panels such as tailgates, side covers and quarter panels.|Dents; rust; broken lugs|Panel name, side, colour code and year
 #lighting
@@ -148,6 +170,7 @@ Wheel bearings|wheel-bearing|*||Lets the wheel spin freely.|Humming that rises w
 Wheel hubs|wheel-hub|*||The part the wheel bolts to.|Damaged studs; wobble; worn splines|Number of studs, spline count and ABS type
 Nuts and bolts|nuts-bolts|*||Wheel nuts, bolts and studs.|Rounded corners; damaged thread; rust|Thread size and pitch, seat shape and length
 Tyre valves|tyre-valve|*||Lets air in and keeps it there.|Slow leak; cracked rubber stem|Rubber or metal, hole size and TPMS type
+Tyre pressure sensors|tpms-sensor|CSPBTU||Tell the driver when a tyre loses air.|Tyre lamp stays on; one wheel shows no value|Model and year, frequency, and valve type
 #twowheeler
 Chain and sprocket kits|chain-sprocket|B||Chain with front and rear sprockets.|Hooked teeth; chain needs tightening often; jerky ride|Chain size, link count and tooth counts
 Drive chains|drive-chain|B||Takes power to the rear wheel.|Tight spots; rust; can be pulled off the sprocket|Size (such as 428 or 520) and number of links
@@ -155,6 +178,7 @@ Cables|clutch-cable|BOA||Throttle, brake, clutch and speedometer cables.|Stiff c
 Carburettors|carburettor|BOA|p|Mixes petrol and air on older engines.|Flooding; uneven idle; black plug|Bore size, slide or CV type, and model
 Footrests|footrests|BO||Pegs for the rider and passenger.|Bent bracket; worn rubber|Rider or passenger, side and pin size
 Handlebars|handlebar|BOA||The bar you steer with.|Bent after a fall; turns in the clamp|Bar diameter, width and rise
+Fork assemblies|fork|BO||The front suspension of a two-wheeler.|Oil on the fork leg; dives hard when braking; bent after a fall|Model, year, and drum or disc brake
 Grips and levers|grips-levers|BOA||Where your hands hold the bike.|Slippery grip; bent or loose lever|Bar diameter, side and brake type
 Stands|stands|BO||Centre and side stands.|Leans too far; spring hangs loose|Centre or side, and mounting bolt size
 Seats|bike-seat|BO||Seat base, foam and cover.|Split cover; flat foam; broken lock|Model, single or split seat
@@ -171,6 +195,7 @@ Motors|ev-motor|*|e|Drives the wheels.|Grinding; loss of power; overheating mess
 Motor controllers|motor-controller|*|e|Meters battery power to the motor.|Jerking; error code; no drive with a charged battery|Voltage, current rating and connector set
 Charging ports|charging-port|*|e|Where the charger plugs in.|Loose plug; burn marks; charging stops and starts|Connector standard and number of pins
 Charging cables|charging-cable|*|e|Links the vehicle to the socket or charger.|Hot plug; damaged sheath|Connector standard, current rating and length
+High-voltage cables|hv-cable|CSPBOATU|e|Carry the battery’s current to the motor and charger.|Damaged orange cover; warning lamp; vehicle does not start|Model, position and plug type. Only a trained workshop may fit it
 Onboard chargers|onboard-charger|*|e|Turns mains AC into DC for the battery.|Will not charge at home but does at a fast charger|Power, voltage and connector set
 DC-DC converters|dc-converter|*|e|Makes 12 V from the main battery for lights and horn.|12 V battery goes flat; dim lights|Input voltage range and output current
 Thermal parts|thermal-parts|CSPTU|e|Keeps the battery and motor at a safe temperature.|Reduced power in heat; coolant leak|Position, pipe size and vehicle version
