@@ -228,7 +228,7 @@ export class SiteData extends DurableObject {
     const key = await this.setupKey();
     if (this.one("SELECT v FROM meta WHERE k = 'setup'")?.v === key) throw new Refused('The admin account already exists. Sign in instead.', 403);
     if (!same(await sha(String(b.code || '').trim().toUpperCase()), key)) throw new Refused('That setup code is not right', 403);
-    const f = cleanAccount({ ...b, role: 'admin' }), hash = await secret(b.password), old = this.one('SELECT id FROM accounts WHERE email = ?', f.email), id = old?.id || 'acc-' + random(8);
+    const f = cleanAccount({ ...b, role: 'admin' }), hash = await secret(b.password), old = this.find(f.email), id = old?.id || 'acc-' + random(8);
     if (f.phone) this.sql.exec("UPDATE accounts SET phone = '' WHERE phone = ? AND role != 'customer'", f.phone);
     this.sql.exec('INSERT OR REPLACE INTO accounts VALUES (?, ?, ?, ?, ?, ?, 0, ?)', id, f.email, f.name, f.phone, 'admin', hash, Date.now());
     this.signOut(id); this.sql.exec("DELETE FROM codes WHERE id IN ('recover ' || ?, 'reset ' || ?)", id, id);
@@ -400,7 +400,7 @@ export class SiteData extends DurableObject {
     }
     const f = cleanAccount(b, old), blocked = b.blocked === true; this.freePhone(f.phone, old);
     if (old?.id === me.id && (f.role !== 'admin' || blocked)) throw new Refused('You cannot block yourself or stop being the admin');
-    if (this.one('SELECT id FROM accounts WHERE email = ? AND id != ?', f.email, id || '')) throw new Refused('Another account already uses this email');
+    if ((this.find(f.email)?.id ?? id) !== id) throw new Refused('Another account already uses this email');
     // The admin's own password changes only with the old one or with “Forgot password?”, never by a form that a browser may fill in.
     if (b.password && old?.id === me.id) throw new Refused('Change your own password under Website settings');
     const hash = b.password ? await secret(b.password) : null, key = old?.id || 'acc-' + random(8);
