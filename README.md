@@ -63,7 +63,7 @@ Going back to a version from before the server needs an extra step: Cloudflare r
 
 ## The admin (today's website)
 
-Open `/admin` on sparefixer.com. The first time, it asks for the setup code and lets you choose your email and password. The code works once and is not in this project, only its fingerprint in `worker/setup.js`. Forgot the password? Press “Forgot password?” and use your recovery code: make one in Admin, Website settings, and keep it somewhere safe. It works once. Shop owners have the same in Business settings, and the admin can give them a new password under Users. Once SMS is on, a code to your registered phone works too. Without any of these, add a Cloudflare secret named `SETUP_CODE` (16 characters or more, your own choice): `/admin` then asks for that code once and sets up the admin again. Shops and accounts stay.
+Open `/admin` on sparefixer.com. The first time, it asks for the setup code and lets you choose your email and password. The code works once and is not in this project, only its fingerprint in `worker/setup.js`. Forgot the password? Press “Forgot password?” and get a code by email or WhatsApp once their keys are in Cloudflare ([docs/LOGIN-AND-CODES.md](docs/LOGIN-AND-CODES.md)), or use your recovery code: make one in Admin, Website settings, and keep it somewhere safe. It works once. Shop owners have the same, and the admin can give them a new password under Users. Without any of these, add a Cloudflare secret named `SETUP_CODE` (16 characters or more, your own choice): `/admin` then asks for that code once and sets up the admin again. Shops and accounts stay.
 
 - Admin, Database: every total on one page, each one a link to its list. Admin, Sales: sales and money per day, week, month and year, by category and by seller. Test orders are left out unless you tick them.
 - Admin, Users: customers, shop owners and admins. Search, open the details (orders and saved addresses), edit, deactivate. Shop owners sign in at `/sell`. Passwords are never shown.
@@ -118,7 +118,7 @@ The sign-in window (`src/components/LoginDialog.jsx`, the code form is `Otp.jsx`
 1. Make an account at [StartMessaging](https://startmessaging.com), add money and create an API key.
 2. In Cloudflare open the Worker that runs sparefixer.com, then Settings, Variables and Secrets, and add a **Secret** named `SMS_KEY` with that key. Never put the key in this project.
 
-That is all: customers can then sign in on every device, and sellers can use the mobile number on their account. The admin signs in with the password, or with a code to the registered mobile number (at most 5 a day) and can then set a new password. Another service can be used by changing the one `fetch` in `sendCode` in `worker/index.js`. A code works for 10 minutes and has 3 tries, counted on the server. A new code or a refresh keeps the count. A number gets at most 4 codes in 30 minutes and one every 30 seconds, a visitor 10 an hour, and the whole site 300 a day.
+That is all: customers can then sign in on every device, and sellers can use the mobile number on their account. The admin signs in with the password, or with a code to the registered mobile number (at most 5 a day) and can then set a new password. Another service can be used by changing `sms` in `worker/codes.js`. A code works for 5 minutes and has 3 tries, counted on the server. A new code or a refresh keeps the count. A number gets at most 4 codes in 30 minutes and one every 30 seconds, a visitor 10 an hour, and the whole site 300 a day.
 
 ## Where things are
 

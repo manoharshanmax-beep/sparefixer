@@ -16,7 +16,7 @@ Something deleted by mistake? On the same page press **Put back from a backup**.
 You need: this project from GitHub, your newest backup file, and your Cloudflare, SMS and Razorpay accounts.
 
 1. **Site and server.** Cloudflare, Workers & Pages, Create, import this GitHub project, name `sparefixer-website`. The deploy command is `npx wrangler deploy`. Cloudflare creates an empty database with it.
-2. **Secrets.** In that Worker: Settings, Variables and Secrets. Add `SETUP_CODE`, a new code of your own with 16 characters or more. If you used them before, also `SMS_KEY`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` and `RAZORPAY_LIVE_APPROVED`. Take the values from the SMS and Razorpay websites. Never write them into this project.
+2. **Secrets.** In that Worker: Settings, Variables and Secrets. Add `SETUP_CODE`, a new code of your own with 16 characters or more. If you used them before, also `RESEND_API_KEY`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `SMS_KEY`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` and `RAZORPAY_LIVE_APPROVED`. Take the values from the websites of Resend, Meta, the SMS service and Razorpay. Never write them into this project.
 3. **Address.** In that Worker: Settings, Domains & Routes, add `sparefixer.com`.
 4. **Admin.** Open `sparefixer.com/admin`, enter your setup code, and use the **same email as before**.
 5. **Data.** Admin, Import and export, **Put back from a backup**.
