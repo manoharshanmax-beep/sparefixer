@@ -15,7 +15,7 @@ import OrderWork, { openReturns, Payments as PaymentList } from '../components/O
 import Alerts from '../components/Alerts.jsx';
 import StockList from '../components/StockList.jsx';
 import { dateText, download, inSentence, plural, searchable, toCsv } from '../services/text.js';
-import { ChangePassword, DemoNote, isSeller, PasswordForm, SetupForm } from '../components/LoginDialog.jsx';
+import { AuthCard, ChangePassword, DemoNote, isSeller, PasswordForm, SetupForm } from '../components/LoginDialog.jsx';
 import { RemoveShop, kindLabel } from '../components/Shops.jsx';
 import PhotoUpload from '../components/PhotoUpload.jsx';
 import { Confirm, DashNav, Dialog, Empty, Field, gstOk, isPhone, isPin, Loading, MakeLogo, need, Note, priceOk, ProductPhoto, useForm, useSeo } from '../components/ui.jsx';
@@ -31,7 +31,7 @@ export default function Admin() {
   const { tab = 'overview', id } = useParams(), { account, ready, orders, online, wants } = useStore(), open = wants.filter((w) => w.status === 'open').length, fresh = orders.filter((o) => o.status === 'Placed' || openReturns(o).length).length;
   useSeo('Admin dashboard', '', { index: false });
   if (!ready) return <div className="wrap page"><Loading /></div>;
-  if (account?.role !== 'admin') return <div className="wrap page"><div className="sheet stack" style={{ maxWidth: 560 }}><Gate /></div></div>;
+  if (account?.role !== 'admin') return <div className="wrap page"><Gate /></div>;
   const tabs = Object.entries(TABS).filter(([t]) => online || !['activity', 'requests', 'suppliers'].includes(t));
   if (['accounts', 'customers'].includes(tab)) return <Navigate to="/admin/users" replace />; // one page since December 2026
   if (!tabs.some(([t]) => t === tab) || (id && tab !== 'shops')) return <NotFound to="/admin" action="Admin overview" />;
@@ -41,21 +41,21 @@ export default function Admin() {
 // What anyone else sees at /admin.
 function Gate() {
   const { account, accounts, register, signIn, signOut, online, setup, setDialog } = useStore(), [making, setMaking] = useState(setup);
-  if (!online) return <><h1>Admin demo</h1><p className="soft">Manage the shops, products and accounts stored in this browser. This copy of the site has no server, so this is a preview and not a secure login.</p><DemoNote /><button className="btn" onClick={() => { const a = accounts.find((x) => x.role === 'admin'); if (a) signIn(a); else register({ name: 'Demo admin', email: 'admin@demo.sparefixer.com', role: 'admin' }); }}>Open as demo admin</button></>;
-  if (account) return <><h1>Admin only</h1><p className="soft">You are signed in as {account.name}, which is not an admin account.</p><button className="btn" onClick={signOut}>Sign out and use another account</button></>;
-  if (making) return <><h1>Create the admin account</h1><p className="soft">This is done once. The admin can add and change every shop, part and account on Sparefixer.</p><SetupForm /><button className="btn quiet" onClick={() => setMaking(false)}>I already have an admin account</button></>;
-  return <><h1>Admin sign-in</h1><PasswordForm /><button className="btn quiet" onClick={() => setDialog({ name: 'login', who: 'admin', forgot: true })}>Forgot password?</button>{setup && <button className="btn quiet" onClick={() => setMaking(true)}>Use a setup code instead</button>}</>;
+  if (!online) return <AuthCard title="Admin demo"><p className="soft">Manage the shops, products and accounts stored in this browser. This copy of the site has no server, so this is a preview and not a secure login.</p><DemoNote /><button className="btn" onClick={() => { const a = accounts.find((x) => x.role === 'admin'); if (a) signIn(a); else register({ name: 'Demo admin', email: 'admin@demo.sparefixer.com', role: 'admin' }); }}>Open as demo admin</button></AuthCard>;
+  if (account) return <AuthCard title="Admin only"><p className="soft">You are signed in as {account.name}, which is not an admin account.</p><button className="btn" onClick={signOut}>Sign out and use another account</button></AuthCard>;
+  if (making) return <AuthCard title="Create the admin account"><p className="soft">This is done once. The admin can add and change every shop, part and account on Sparefixer.</p><SetupForm /><button className="btn quiet" onClick={() => setMaking(false)}>I already have an admin account</button></AuthCard>;
+  return <AuthCard title="Admin sign-in"><PasswordForm /><div className="between">{setup ? <button className="link" onClick={() => setMaking(true)}>Use a setup code instead</button> : <span />}<button className="link" onClick={() => setDialog({ name: 'login', who: 'admin', forgot: true })}>Forgot password?</button></div></AuthCard>;
 }
 const Table = ({ head, children }) => <div className="sheet scroll-x" style={{ padding: 8 }}><table className="table"><thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead><tbody>{children}</tbody></table></div>;
 
 function Overview() {
-  const { accounts, shops, published, orders, reports, products, online, account, byCode, recovery, lastBackup } = useStore();
+  const { accounts, shops, published, orders, reports, products, online, account, byCode, recovery, codes, lastBackup } = useStore();
   const by = CATEGORIES.map((c) => [c.name, published.filter((p) => p.cat === c.id).length]).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
   return <><p className="soft">{online ? 'Shops, accounts, parts, orders and reports are live on the site.' : 'Counted from this browser’s demo data and the bundled catalogue.'}</p>
     <Alerts>Get told when an order comes in</Alerts>
     {byCode && <Note>You signed in with a code. <Link className="link" to="/admin/settings">Set a new password</Link> now, while the old one is not needed.</Note>}
-    {online && !account.phone && <Note kind="warn">No mobile number is registered for you. <Link className="link" to="/account">Add it</Link>, so a code by SMS can let you in if you forget the password.</Note>}
-    {online && !recovery && <Note kind="warn">You have no recovery code yet. <Link className="link" to="/admin/settings#recovery">Make one</Link> now, so you can set a new password if you forget this one.</Note>}
+    {online && !account.phone && <Note kind="warn">No mobile number is registered for you. <Link className="link" to="/account">Add it</Link>, so a code can be sent to it if you forget the password.</Note>}
+    {online && !recovery && !codes.email && <Note kind="warn">You have no recovery code yet. <Link className="link" to="/admin/settings#recovery">Make one</Link> now, so you can set a new password if you forget this one.</Note>}
     {online && Date.now() - lastBackup > 7 * 864e5 && <Note kind="warn">{lastBackup ? `The last full backup is from ${dateText(lastBackup)}.` : 'There is no full backup yet.'} <Link className="link" to="/admin/catalogue">Download one</Link> and keep it somewhere safe.</Note>}
     {!published.some((p) => p.shopId && canBuy(p)) && <Note kind="warn"><b>No shop has a part in stock yet.</b> Customers can still order every part. You get the order, ask a shop for its price, call the customer and confirm. To sell with a fixed price, <Link className="link" to="/admin/shops/new">add a shop</Link> or use <Link className="link" to="/admin/stock">Our stock</Link>.</Note>}
     <div className="row"><Link className="btn" to="/admin/stock">Our stock</Link><Link className="btn line" to="/admin/shops/new">Add shop</Link><Link className="btn line" to="/admin/users">Manage users</Link><Link className="btn line" to="/admin/database">Database</Link></div><div className="stats"><div><b>{shops.length}</b>Shops</div><div><b>{accounts.filter(isSeller).length}</b>Shop accounts</div><div><b>{published.length}</b>Published products</div><div><b>{orders.length}</b>Orders</div><div><b>{reports.length}</b>Open reports</div></div>
@@ -219,6 +219,14 @@ function Transfer() {
       <div className="row">{online ? <button className="btn" disabled={!!busy} onClick={backUp}>Download full backup</button> : <button className="btn line" onClick={() => download('sparefixer-data.json', JSON.stringify({ app: 'sparefixer', at: Date.now(), ...Object.fromEntries(SAVED.map((s) => [s, store[s === 'products' ? 'products' : s].filter((x) => s !== 'products' || x.sellerId).map(({ shop, ...x }) => (s === 'products' ? x : { ...x, ...(shop && { shop }) }))])) }), 'application/json')}>Export JSON</button>}<label className="btn line" style={{ cursor: 'pointer' }}>{online ? 'Put back from a backup' : 'Import JSON'}<input type="file" accept=".json" className="sr" disabled={!!busy} onChange={(e) => { load(e.target.files[0]); e.target.value = ''; }} /></label></div>{busy && <p className="small soft" role="status">{busy}…</p>}{error && <p className="err" role="alert">{error}</p>}
       {found && <Confirm title={`Put back the backup of ${dateText(found.data.at)}?`} text={`It holds ${plural(found.data.records.length, 'record')}, ${plural(found.data.accounts.length, 'account')} and ${plural(found.data.photos.length, 'photo')}. Only what is missing on the site is added. Nothing that is there now is changed or removed. Shop accounts that come back need a new password from you.`} action="Put back" keep="Cancel" onYes={putBack} onClose={() => setFound(null)} />}</section></>;
 }
+// Which codes can be sent for “Forgot password?”, and a test that says what the service answered.
+function Codes() {
+  const { codes, account, toast } = useStore(), [busy, setBusy] = useState(''), [said, setSaid] = useState(null);
+  const test = async (by) => { setBusy(by); setSaid(null); try { await api('POST', 'trycode', { by }); setSaid(['ok', by === 'email' ? `Sent to ${account.email}. Look in the inbox, and in spam.` : `Sent to ${account.phone} by ${codes.phone}.`]); } catch (e) { setSaid(['bad', e.message]); } setBusy(''); };
+  const row = (by, name, on, ready, key) => <div className="between"><span><b>{name}</b> <span className={`tag ${on ? 'ok' : 'warn'}`}>{on ? 'On' : 'Off'}</span>{!on && <><br /><span className="small soft">{key}</span></>}</span>{on && ready && <button className="btn line sm" disabled={!!busy} onClick={() => test(by)}>{busy === by ? 'Sending' : 'Send me a test'}</button>}</div>;
+  return <section className="sheet stack"><div><h2>Codes for a forgotten password</h2><p className="soft measure">“Forgot password?” sends a code to the email or the number of the account, for you and for every shop. Each way needs a key, which you add in Cloudflare. <a className="link" href="https://github.com/manoharshanmax-beep/sparefixer/blob/main/docs/LOGIN-AND-CODES.md" target="_blank" rel="noreferrer">Read the steps</a></p></div>
+    {row('email', 'Email', codes.email, true, 'Needs the secret RESEND_API_KEY. Free for 100 emails a day.')}{row('phone', codes.phone || 'WhatsApp', !!codes.phone, account.phone, 'Needs the secrets WHATSAPP_TOKEN and WHATSAPP_PHONE_ID from Meta.')}{said && <Note kind={said[0]}>{said[1]}</Note>}</section>;
+}
 function Settings() {
   const { settings, setSettings, toast, online, sms, site, published } = useStore(), [open, setOpen] = useState(!!settings.open), selling = published.filter((p) => p.shopId && canBuy(p)).length;
   // What a real order needs. The switch below stays the admin’s own decision.
@@ -229,7 +237,7 @@ function Settings() {
       {online && <div className="stack-s"><span className="legend">Before you open</span><div className="stack-s">{ready.map(([ok, text, to, go]) => <p key={text} className={`fit ${ok ? 'yes' : 'maybe'}`}>{ok ? <Check size={16} aria-hidden="true" /> : <TriangleAlert size={16} aria-hidden="true" />}<span>{text}{to && <>. <Link className="link" to={to}>{go}</Link></>}</span></p>)}</div>
         <label className="check"><input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} />The shop is open for real orders</label><p className="small soft measure">Off: orders are saved and shops see them, but every page says that this is a test. On: the test notice goes away, and shops have to deliver what is ordered.{!sms && ' Codes by SMS are not switched on, so call each customer before you send anything.'}</p>
         <p className="small soft measure">Online payment: {site.online ? (site.paymentTest ? 'on, with Razorpay’s test keys. No real money is taken.' : 'on.') : open ? 'off. Real orders need live Razorpay keys and your approval, see “Selling” in README.md. Until then customers pay cash on delivery.' : 'off. Add your Razorpay test keys in Cloudflare to try it, see “Selling” in README.md.'}</p></div>}
-      <button className="btn" style={{ justifySelf: 'start' }}>Save settings</button></form>{online && <ChangePassword />}</>;
+      <button className="btn" style={{ justifySelf: 'start' }}>Save settings</button></form>{online && <><ChangePassword /><Codes /></>}</>;
 }
 // Who changed what, newest first.
 function Activity() {

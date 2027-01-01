@@ -90,7 +90,7 @@ export function cleanAge(v) {
   return +v;
 }
 export function checkPassword(p) {
-  if (typeof p !== 'string' || p.length < 10) throw new Refused('Use a password of at least 10 characters');
+  if (typeof p !== 'string' || p.trim().length < 10) throw new Refused('Use a password of at least 10 characters');
   if (p.length > 200) throw new Refused('That password is too long');
 }
 

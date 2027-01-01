@@ -281,7 +281,7 @@ export function StoreProvider({ children }) {
   const site = useMemo(() => ({ ...(web ? { cod: true, online: !!web.pay, paymentTest: web.pay === 'test', ordersOpen: !!settings.open } : SITE), returnDays: +settings.returnDays || 0 }), [web, settings.open, settings.returnDays]);
   const value = {
     ready, catalogue, ...shared, products, published, listed, productById, shopById, visibleShops, edits, put, putMany, drop, notify,
-    accounts: known, account, accountId, online, setup: !!web?.setup, pushKey: web?.push, lastBackup: web?.backup, moneyCheck: web?.money, sms: !!web?.sms, wants: web?.wants || [], askShops, real: !!me && accountId === me.id, byCode: !!me?.byCode, recovery: !!me?.recovery, refresh: reload, login, saveAccount, data, vehicle, pickVehicle, clearVehicle, update, ...actions, addToCart, bestOffer, offersFor, everyOffer, lineOf, moveOrder, giveOrder, answerReturn, paidBack,
+    accounts: known, account, accountId, online, setup: !!web?.setup, pushKey: web?.push, lastBackup: web?.backup, moneyCheck: web?.money, sms: !!web?.sms, codes: web?.codes || {}, wants: web?.wants || [], askShops, real: !!me && accountId === me.id, byCode: !!me?.byCode, recovery: !!me?.recovery, refresh: reload, login, saveAccount, data, vehicle, pickVehicle, clearVehicle, update, ...actions, addToCart, bestOffer, offersFor, everyOffer, lineOf, moveOrder, giveOrder, answerReturn, paidBack,
     signIn, register, signOut, editAccount, removeAccount, place, setPlace, settings, setSettings, theme, setTheme, setLang, toast, toasts, dialog, setDialog,
     server, site, saveAddress, dropAddress, loadMe,
   };

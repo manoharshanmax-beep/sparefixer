@@ -5,7 +5,7 @@ import { lacks, canBuy, finishVehicle, fitFor, fromMrp, isQuick, lineProblem, ne
 import { correct, distance, findVehicle, searchParts, suggest } from '../src/services/search.js';
 import { parseCsv, toCsv, totalText } from '../src/services/text.js';
 import { compareOffers, costOf, priceState, sideOf } from '../src/services/prices.js';
-import { missing } from '../src/services/account.js';
+import { missing, strength } from '../src/services/account.js';
 import { cancelReason, delivers, reaches, REASONS, RETURN_REASONS } from '../src/data/delivery.js';
 import { inIndia, readFound, readPlace, savedTowns, uniquePlaces } from '../src/services/address.js';
 import { cancelled, isGone, moved, needsPhotos, nextSteps, orderJson, quote, stateOf, STATUSES } from '../src/services/orders.js';
@@ -290,4 +290,6 @@ for (const [name, cat, sub] of [['Valve guide set', 'engine', 'Valve guides'], [
 
 // Codes: every number is as likely as any other.
 const tally = Array(10).fill(0); for (let i = 0; i < 1e5; i++) tally[pick(10)]++; assert(tally.every((n) => n > 9500 && n < 10500), tally.join(' ')); assert(Array.from({ length: 2000 }, () => pick(1000)).every((n) => n >= 0 && n < 1000));
+// How hard a password is to guess
+assert.deepEqual(['short', 'aaaaaaaaaaaa', 'Password2027', 'coil springs', 'Coil springs 9', 'Coil-springs-for-9!'].map(strength), [0, 1, 1, 2, 3, 4]);
 console.log(`All checks passed: ${parts.length} part numbers, ${PART_TYPES.length} part types.`);

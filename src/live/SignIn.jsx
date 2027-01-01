@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { useStore } from '../context/Store.jsx';
-import { LogoStamp, longEnough, WHO } from '../components/LoginDialog.jsx';
+import { Brand, longEnough, WHO } from '../components/LoginDialog.jsx';
 import Otp from '../components/Otp.jsx';
 import { Dialog, Field, isEmail, isPhone, Loading, need, Note, useForm } from '../components/ui.jsx';
 import { incorrect } from '../services/otp.js';
@@ -40,7 +40,7 @@ export default function SignIn({ onClose, onDone, reason, start, step: first }) 
         {step === 'phone' ? <Phone sent={sent} /> : step === 'up' ? <Create sent={sent} /> : step === 'forgot' ? <Forgot sent={sent} /> : <Password sent={sent} />}
         <div className="between">{step === 'in' ? <>{who !== 'admin' ? link('up', 'Create an account') : <span />}{link('forgot', 'Forgot password?')}</> : link('in', 'Sign in with email and password')}</div>
         {(can.phone || can.google) && <div className="stack-s">{can.phone && step !== 'phone' && <button className="btn line" onClick={() => setStep('phone')}>Get a code by SMS</button>}{can.google && <button className="btn line" onClick={google}>Continue with Google</button>}</div>}</>;
-  return <Dialog className="glass" top={<LogoStamp />} title={title} onClose={onClose}><div className="stack step" key={who + step + code?.at}>{body}{who && !reason && !first && step !== 'code' && step !== 'new' && <button className="btn quiet" onClick={() => { setWho(''); setStep('in'); }}><ArrowLeft size={16} aria-hidden="true" />Someone else</button>}</div></Dialog>;
+  return <Dialog className="auth" top={<Brand />} title={title} onClose={onClose}><div className="stack step" key={who + step + code?.at}>{body}{who && !reason && !first && step !== 'code' && step !== 'new' && <button className="btn quiet" onClick={() => { setWho(''); setStep('in'); }}><ArrowLeft size={16} aria-hidden="true" />Someone else</button>}</div></Dialog>;
 }
 function Password({ sent }) {
   const form = useForm({ email: '', password: '' }, { email: isEmail, password: need('your password') });

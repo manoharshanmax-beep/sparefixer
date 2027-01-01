@@ -5,6 +5,7 @@ import { checkPassword, clean, cleanAccount, cleanAge, cleanMine, isId, mobile, 
 import { bill, deskFor, forShop, orders } from './orders.js';
 import { look, payMode, signed, sweep } from './pay.js';
 import { copy, putBack, putPhoto } from './backup.js';
+import { email, message, sms, ways } from './codes.js';
 import { problem } from './log.js';
 import { checkMoney, lastCheck } from './money.js';
 import { page, wordsOf } from './page.js';
@@ -23,7 +24,7 @@ export default {
   scheduled: (event, env) => site(env).nightly(),
 };
 
-const DAY = 864e5, COOKIE = '__Host-sparefixer', DEVICE = '__Host-sparefixer-device', LIFE = 6e5, TRIES = 3, bytes = (s) => new TextEncoder().encode(s);
+const DAY = 864e5, COOKIE = '__Host-sparefixer', DEVICE = '__Host-sparefixer-device', LIFE = 3e5, WAIT = 3e4, TRIES = 3, bytes = (s) => new TextEncoder().encode(s);
 const hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
 const random = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
 const sha = async (s) => hex(await crypto.subtle.digest('SHA-256', bytes(s)));
@@ -33,8 +34,19 @@ async function scramble(password, salt = random(16)) {
   const key = await crypto.subtle.importKey('raw', bytes(password), 'PBKDF2', false, ['deriveBits']);
   return salt + '$' + hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(salt), iterations: 100000 }, key, 256));
 }
+// Phones and chats add a space at the end of a pasted password. New ones are kept without it, and one that was saved with it still opens the account.
+const secret = (password) => { checkPassword(password); return scramble(password.trim()); };
+// The same work is done without a hash, so the time it takes does not tell which emails exist.
+async function fits(password, hash) {
+  const p = String(password || '').slice(0, 200), [salt] = hash?.split('$') || []; let yes = false;
+  for (const x of new Set([p, p.trim()])) if (same(await scramble(x, salt), hash || '')) yes = true;
+  return yes;
+}
 const reply = (data, status = 200, headers = {}) => Response.json(data, { status, headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers } });
 const cookie = (token, days, name = COOKIE) => ({ 'set-cookie': `${name}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${days * 86400}` });
+const address = (v) => String(v || '').trim().toLowerCase().slice(0, 120);
+// Gmail does not look at dots: spare.fixer@gmail.com and sparefixer@gmail.com are one mailbox. Limits count per mailbox, or every other dot would be a new chance.
+const mailbox = (mail) => (mail.endsWith('@gmail.com') ? mail.replaceAll('.', '') : mail);
 const sent = (request, name) => request.headers.get('cookie')?.match(new RegExp(`${name}=([0-9a-f]{64})`))?.[1];
 // What a photo really is, by its first bytes and not by what the browser says.
 const isImage = (type, b) => { const at = (i, ...x) => x.every((v, n) => b[i + n] === v); return { 'image/jpeg': at(0, 0xff, 0xd8, 0xff), 'image/png': at(0, 0x89, 0x50, 0x4e, 0x47), 'image/webp': at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50) }[type]; };
@@ -157,7 +169,9 @@ export class SiteData extends DurableObject {
     if (big) { const done = putBack(this, body); this.note(me.name, `put back ${done.records} records and ${done.accounts} accounts from a backup`); return reply(done); }
     if (go === 'POST setup') return this.setup(body, ip);
     if (go === 'POST login') return this.login(body, ip);
-    if (go === 'POST recover') return this.recover(body, ip);
+    if (go === 'POST forgot') return this.forgot(body, ip);
+    if (go === 'POST proof') return this.proof(body, ip);
+    if (go === 'POST reset') return this.reset(body, ip);
     if (go === 'POST code') return this.sendCode(body, ip);
     if (go === 'POST verify') return this.verify(body, ip, sent(request, DEVICE));
     if (go === 'POST reports') return this.report(body, ip, me);
@@ -172,9 +186,9 @@ export class SiteData extends DurableObject {
     if (go === 'POST logout') { this.sql.exec('DELETE FROM sessions WHERE id = ?', me.session); this.sql.exec("DELETE FROM records WHERE store = 'push' AND json_extract(body, '$.session') = ?", me.session); return reply({}, 200, cookie('', 0)); }
     if (go === 'POST password') {
       if (me.role === 'customer') throw new Refused('This account signs in with a code, not a password');
-      this.limit('password ' + me.id, 10, 15); checkPassword(body.password);
-      if (!this.one('DELETE FROM codes WHERE id = ? AND until > ? RETURNING id', 'password ' + me.session, Date.now()) && !same(await scramble(String(body.old || ''), me.hash.split('$')[0]), me.hash)) throw new Refused('Your current password is not right');
-      this.setPassword(me.id, await scramble(body.password), me.session); this.note(me.name, 'changed their password'); return reply({});
+      this.limit('password ' + me.id, 10, 15); const hash = await secret(body.password);
+      if (!this.one('DELETE FROM codes WHERE id = ? AND until > ? RETURNING id', 'password ' + me.session, Date.now()) && !(await fits(body.old, me.hash))) throw new Refused('Your current password is not right');
+      this.setPassword(me, hash, 'in the settings of your account', me.session); this.note(me.name, 'changed their password'); return reply({});
     }
     if (go === 'POST recovery') return this.makeRecovery(body, me);
     if (go === 'PUT mine') { this.write('mine', { id: me.id, data: cleanMine(body) }); return reply({}); }
@@ -189,6 +203,8 @@ export class SiteData extends DurableObject {
     if (area === 'records') return request.method === 'PUT' ? this.save(a1, a2, body, me) : request.method === 'DELETE' ? this.remove(a1, a2, me) : reply({ error: 'Not found' }, 404);
     if (go === 'GET prices') return reply(prices(this, me, a1));
     if (go === 'GET market') { admin(); return reply(await market(this, a1, url.searchParams.get('brand') || '')); }
+    // Sends a code to the admin's own address or number, and says what the service answered. “Forgot password?” never does, because that would tell who has an account.
+    if (go === 'POST trycode') { admin(); this.limit('trycode ' + me.id, 10, 60); const code = this.digits(); if (body.by === 'phone') { if (!ways(this.env).phone || !me.phone) throw new Refused('There is no key for it yet, or no mobile number in your account'); await message(this.env, me.phone, code); } else { if (!ways(this.env).email) throw new Refused('There is no key for it yet'); await email(this.env, me.email, 'Sparefixer: codes by email work', 'This is a test from your own settings. The number above opens nothing.', code); } return reply({}); }
     if (go === 'POST money') { admin(); return reply({ money: await checkMoney(this) }); }
     if (go === 'POST backup') { admin(); this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('backup', ?)", String(Date.now())); this.note(me.name, 'downloaded a full backup'); return reply({}); }
     if (area === 'accounts') { admin(); return this.accounts(request.method, a1, body, me); }
@@ -198,7 +214,7 @@ export class SiteData extends DurableObject {
   // shortcut: sends every shop and product to every visitor, fetch them page by page once there are a few thousand
   async data(me) {
     const key = await this.setupKey(), boss = me?.role === 'admin', seen = visible({ shops: this.list('shops'), products: this.list('products') }, me), settings = this.read('settings', 'site') || null, works = me && me.role !== 'customer';
-    return reply({ app: 'sparefixer', me: me && { ...this.read('profiles', me.id), ...PUBLIC(me), recovery: !!this.one('SELECT id FROM codes WHERE id = ?', 'recover ' + me.id), byCode: !!this.one('SELECT id FROM codes WHERE id = ? AND until > ?', 'password ' + me.session, Date.now()) }, setup: this.one("SELECT v FROM meta WHERE k = 'setup'")?.v !== key, sms: !!this.env.SMS_KEY, pay: payMode(this.env, settings?.open), ...seen, overrides: this.list('overrides'), settings, reviews: this.list('reviews').map(({ accountId, ...r }) => r),
+    return reply({ app: 'sparefixer', me: me && { ...this.read('profiles', me.id), ...PUBLIC(me), recovery: !!this.one('SELECT id FROM codes WHERE id = ?', 'recover ' + me.id), byCode: !!this.one('SELECT id FROM codes WHERE id = ? AND until > ?', 'password ' + me.session, Date.now()) }, setup: this.one("SELECT v FROM meta WHERE k = 'setup'")?.v !== key, sms: !!this.env.SMS_KEY, codes: ways(this.env), pay: payMode(this.env, settings?.open), ...seen, overrides: this.list('overrides'), settings, reviews: this.list('reviews').map(({ accountId, ...r }) => r),
       ...(me && { push: (await keys(this)).open, mine: this.read('mine', me.id)?.data || null, wants: wantsFor(this, me), notices: this.all("SELECT body FROM records WHERE store = 'notices' AND json_extract(body, '$.to') = ? ORDER BY json_extract(body, '$.at') DESC LIMIT 100", me.id).map((r) => JSON.parse(r.body)) }),
       ...(works && { orders: this.list('orders').filter((o) => o.status !== UNPAID && (boss || o.lines.some((l) => l.sellerId === me.id))).map((o) => forShop(o, me)) }),
       ...(boss && { money: lastCheck(this), backup: +this.one("SELECT v FROM meta WHERE k = 'backup'")?.v || 0, reports: this.list('reports'), riders: this.list('riders'), accounts: this.all('SELECT a.*, u.account IS NOT NULL AS guess FROM accounts a LEFT JOIN unproven u ON u.account = a.id ORDER BY a.at').map(PUBLIC) }) });
@@ -212,43 +228,100 @@ export class SiteData extends DurableObject {
     const key = await this.setupKey();
     if (this.one("SELECT v FROM meta WHERE k = 'setup'")?.v === key) throw new Refused('The admin account already exists. Sign in instead.', 403);
     if (!same(await sha(String(b.code || '').trim().toUpperCase()), key)) throw new Refused('That setup code is not right', 403);
-    const f = cleanAccount({ ...b, role: 'admin' }), hash = await scramble(b.password), old = this.one('SELECT id FROM accounts WHERE email = ?', f.email), id = old?.id || 'acc-' + random(8);
+    const f = cleanAccount({ ...b, role: 'admin' }), hash = await secret(b.password), old = this.one('SELECT id FROM accounts WHERE email = ?', f.email), id = old?.id || 'acc-' + random(8);
     if (f.phone) this.sql.exec("UPDATE accounts SET phone = '' WHERE phone = ? AND role != 'customer'", f.phone);
     this.sql.exec('INSERT OR REPLACE INTO accounts VALUES (?, ?, ?, ?, ?, ?, 0, ?)', id, f.email, f.name, f.phone, 'admin', hash, Date.now());
-    this.signOut(id); this.sql.exec('DELETE FROM codes WHERE id = ?', 'recover ' + id);
+    this.signOut(id); this.sql.exec("DELETE FROM codes WHERE id IN ('recover ' || ?, 'reset ' || ?)", id, id);
     this.sql.exec("INSERT OR REPLACE INTO meta VALUES ('setup', ?)", key); this.note(f.name, 'set up the admin account');
     return this.enter(this.one('SELECT * FROM accounts WHERE id = ?', id));
   }
   async login(b, ip) {
-    const email = String(b.email || '').trim().toLowerCase().slice(0, 120), a = this.one('SELECT * FROM accounts WHERE email = ?', email);
-    this.limit('ip ' + ip, 40, 15); this.limit(`login ${ip} ${email}`, 6, 15);
-    // The same work is done for an unknown email, so the answer does not tell which emails exist.
-    const hash = await scramble(String(b.password || '').slice(0, 200), a?.hash.split('$')[0]);
-    if (!a || !same(hash, a.hash)) throw new Refused('That email and password do not match', 401);
+    const typed = address(b.email), a = this.find(typed), tries = `login ${ip} ${mailbox(typed)}`;
+    this.limit('ip ' + ip, 40, 15); this.limit(tries, 6, 15);
+    if (!(await fits(b.password, a?.hash))) throw new Refused('That email and password do not match', 401);
     if (a.blocked) throw new Refused('This account is blocked. Contact Sparefixer.', 403);
-    this.sql.exec('DELETE FROM tries WHERE id = ?', `login ${ip} ${email}`);
+    this.sql.exec('DELETE FROM tries WHERE id = ?', tries);
     return this.enter(a);
   }
-  // ---- Forgot password, without SMS or email: a code that a shop or the admin made earlier and wrote down. It is kept scrambled and works once. ----
+  find(mail) { return this.one('SELECT * FROM accounts WHERE email = ?', mail) || (mail.endsWith('@gmail.com') ? this.one("SELECT * FROM accounts WHERE email LIKE '%@gmail.com' AND replace(email, '.', '') = ?", mailbox(mail)) : undefined); }
+  // ---- Codes of six digits ----
+  digits() { return String(pick(1e6)).padStart(6, '0'); }
+  // The last code of this person while it still counts. A new one keeps the count of wrong tries.
+  lastCode(id) { return this.one('SELECT * FROM codes WHERE id = ? AND until > ? AND n < ?', id, Date.now(), TRIES); }
+  clock(c) { const now = Date.now(); return { lasts: Math.round((c.until - now) / 1000), wait: Math.max(0, Math.ceil((WAIT - (now - (c.until - LIFE))) / 1000)), left: TRIES - c.n }; }
+  async newCode(id, n = 0) {
+    const code = this.digits(), salt = random(8);
+    this.sql.exec('INSERT OR REPLACE INTO codes VALUES (?, ?, ?, ?)', id, `${salt}$${await sha(salt + code)}$`, n, Date.now() + LIFE);
+    return code;
+  }
+  // Throws until the code is right, and then it is used up.
+  async useCode(id, typed, over = 'Too many incorrect attempts. Please log in again.') {
+    const now = Date.now(), locked = () => new Refused(over, 401, { code: 'locked', left: 0 });
+    this.sql.exec('DELETE FROM codes WHERE until < ?', now - 36e5);
+    // Counted before it is compared, so guesses sent at the same moment cannot slip past the limit.
+    const c = this.one('UPDATE codes SET n = n + 1 WHERE id = ? AND until > ? AND n < ? RETURNING *', id, now, TRIES);
+    if (!c) throw this.one('SELECT id FROM codes WHERE id = ? AND n >= ?', id, TRIES) ? locked() : new Refused('This OTP has expired. Press “Resend OTP” to get a new one.', 410, { code: 'expired' });
+    const [salt, right, last] = c.code.split('$'), given = await sha(salt + String(typed || '').slice(0, 10));
+    if (!same(given, right)) {
+      // The same wrong code again is a repeat after a lost connection, not another try.
+      const n = given === last ? this.one('UPDATE codes SET n = n - 1 WHERE id = ? RETURNING n', id).n : c.n, left = TRIES - n;
+      this.sql.exec('UPDATE codes SET code = ? WHERE id = ? AND code = ?', `${salt}$${right}$${given}`, id, c.code);
+      throw left > 0 ? new Refused(`Incorrect OTP. You have ${left} ${left === 1 ? 'attempt' : 'attempts'} remaining.`, 401, { code: 'wrong', left }) : locked();
+    }
+    if (!this.one('DELETE FROM codes WHERE id = ? RETURNING id', id)) throw new Refused('That code was already used. Ask for a new one.', 410, { code: 'expired' });
+  }
+  // ---- Forgot password ----
+  // 1. A code goes to the email or the mobile number that the account already has. The answer is the same when nobody has it, and so is everything
+  //    after it: that code exists too, but it is sent to nobody and opens nothing.
+  owner(by, to) { return by === 'phone' ? this.one("SELECT * FROM accounts WHERE phone = ? AND role != 'customer'", to) : this.find(to); }
+  reach(b) { const by = b.by === 'phone' ? 'phone' : 'email', to = by === 'phone' ? mobile(b.to) : address(b.to); return { by, to, id: `forgot ${by} ${mailbox(to)}` }; }
+  async forgot(b, ip) {
+    const { by, to, id } = this.reach(b), way = ways(this.env)[by];
+    if (!way) throw new Refused('These codes are not switched on yet', 503);
+    const old = this.lastCode(id); if (old && this.clock(old).wait) return reply(this.clock(old)); // it is still on its way
+    this.limit('forgot ip ' + ip, 10, 60); this.limit(id, 4, 30); this.limit('day ' + id, 10, 1440);
+    const code = await this.newCode(id, old?.n), a = this.owner(by, to);
+    // Not waited for, or the time would tell that there is an account. What goes wrong is in the admin's Activity.
+    if (a && !a.blocked) this.deliver(by, a, code).catch((e) => this.note('Sparefixer', `could not send a code by ${by === 'phone' ? way : 'email'}: ${e.more?.answer || e.message}`));
+    return reply(this.clock(this.lastCode(id)));
+  }
+  // shortcut: 90 emails a day fit Resend's free plan (100), raise it together with the plan
+  async deliver(by, a, code) {
+    this.limit(`forgot today ${by}`, by === 'phone' ? 300 : 90, 1440);
+    if (by === 'phone') return message(this.env, a.phone, code);
+    return email(this.env, a.email, 'Your code for a new Sparefixer password', 'Type this code on Sparefixer to choose a new password. It works once, for 5 minutes. Nobody from Sparefixer will ask you for it. If you did not ask for a new password, do nothing: your password stays as it is.', code);
+  }
+  // 2. The code, or the recovery code that was made earlier, is changed for a pass of ten minutes that can only set a new password.
+  async proof(b, ip) {
+    this.limit('verify ' + ip, 60, 15); let a;
+    if (b.by === 'recovery') {
+      const mail = address(b.to); this.limit('recover ' + ip, 10, 60); this.limit('recover ' + mailbox(mail), 10, 60);
+      a = this.find(mail); const kept = a && this.one('SELECT code FROM codes WHERE id = ?', 'recover ' + a.id)?.code, [salt, right] = (kept || '$').split('$');
+      if (!same(await sha(salt + String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '')), right)) throw new Refused('That email and recovery code do not match', 401);
+    } else {
+      const { by, to, id } = this.reach(b); await this.useCode(id, b.code, 'Too many incorrect attempts. Ask for a new code.');
+      a = this.owner(by, to); if (!a) throw new Refused('This OTP has expired. Press “Resend OTP” to get a new one.', 410, { code: 'expired' });
+    }
+    if (a.blocked) throw new Refused('This account is blocked. Contact Sparefixer.', 403);
+    const pass = random(32); this.sql.exec('INSERT OR REPLACE INTO codes VALUES (?, ?, 0, ?)', 'reset ' + a.id, await sha(pass), Date.now() + 6e5);
+    return reply({ pass, email: a.email });
+  }
+  // 3. The new password. Everybody is signed out, and the recovery code is used up.
+  async reset(b, ip) {
+    this.limit('verify ' + ip, 60, 15);
+    const hash = await secret(b.password), id = this.one("DELETE FROM codes WHERE id LIKE 'reset %' AND code = ? AND until > ? RETURNING id", await sha(String(b.pass || '')), Date.now())?.id.slice(6), a = id && this.one('SELECT * FROM accounts WHERE id = ?', id);
+    if (!a) throw new Refused('That took too long. Start again with a new code.', 410, { code: 'expired' });
+    this.setPassword(a, hash, 'with “Forgot password?”'); this.note(a.name, 'set a new password with “Forgot password?”');
+    this.sql.exec("DELETE FROM tries WHERE id LIKE 'login %' AND substr(id, -length(?)) = ?", ' ' + mailbox(a.email), ' ' + mailbox(a.email)); // the wrong guesses from before
+    return reply({ email: a.email });
+  }
   async makeRecovery(b, me) {
     if (me.role === 'customer') throw new Refused('This account signs in with a code, not a password');
     this.limit('password ' + me.id, 10, 15);
-    if (!same(await scramble(String(b.password || ''), me.hash.split('$')[0]), me.hash)) throw new Refused('Your current password is not right');
+    if (!(await fits(b.password, me.hash))) throw new Refused('Your current password is not right');
     const code = [...crypto.getRandomValues(new Uint8Array(20))].map((x) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x & 31]).join(''), salt = random(8);
     this.sql.exec('INSERT OR REPLACE INTO codes VALUES (?, ?, 0, ?)', 'recover ' + me.id, `${salt}$${await sha(salt + code)}`, Date.now() + 36500 * DAY);
     this.note(me.name, 'made a new recovery code'); return reply({ code: code.match(/.{5}/g).join('-') });
-  }
-  async recover(b, ip) {
-    const email = String(b.email || '').trim().toLowerCase().slice(0, 120);
-    this.limit('recover ' + ip, 10, 60); this.limit('recover ' + email, 10, 60); checkPassword(b.password);
-    const a = this.one("SELECT * FROM accounts WHERE email = ? AND role != 'customer'", email), id = 'recover ' + a?.id, kept = a && this.one('SELECT code FROM codes WHERE id = ?', id)?.code, [salt, right] = (kept || '$').split('$');
-    // The same answer for an unknown email, a wrong code and an account without one.
-    const given = await sha(salt + String(b.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '')), hash = await scramble(b.password);
-    if (!kept || !same(given, right)) throw new Refused('That email and recovery code do not match', 401);
-    if (a.blocked) throw new Refused('This account is blocked. Contact Sparefixer.', 403);
-    if (!this.one('DELETE FROM codes WHERE id = ? AND code = ? RETURNING id', id, kept)) throw new Refused('That recovery code was already used', 410);
-    this.setPassword(a.id, hash); this.note(a.name, 'set a new password with the recovery code');
-    return this.enter({ ...a, hash });
   }
   // ---- Sign-in with a code by SMS ----
   // A customer's number counts as theirs once a code by SMS proved it.
@@ -261,43 +334,26 @@ export class SiteData extends DurableObject {
   // Until SMS is switched on a customer's code is shown on their own screen. Such an account opens only on the device it was made on.
   // shortcut: limits per number, per visitor and per day protect the SMS balance, add Cloudflare Turnstile if bots still use it up
   async sendCode(b, ip) {
-    const bySms = !!this.env.SMS_KEY, role = CODE_ROLE(b.role), phone = mobile(b.phone), id = role + phone, now = Date.now();
+    const bySms = !!this.env.SMS_KEY, role = CODE_ROLE(b.role), phone = mobile(b.phone), id = role + phone;
     if (!bySms && role !== 'customer') throw new Refused('Sign-in by SMS is not switched on yet', 503);
-    const a = bySms && this.byPhone(role, phone), old = this.one('SELECT * FROM codes WHERE id = ? AND until > ? AND n < ?', id, now, TRIES);
-    // The last code is still on its way: no second SMS within 30 seconds.
-    if (bySms && old && now - (old.until - LIFE) < 3e4) return reply({ lasts: Math.floor((old.until - now) / 1000), wait: Math.ceil((3e4 - (now - (old.until - LIFE))) / 1000), left: TRIES - old.n });
+    const a = bySms && this.byPhone(role, phone), old = this.lastCode(id);
+    if (bySms && old && this.clock(old).wait) return reply(this.clock(old)); // the last code is still on its way
     this.limit('sms ip ' + ip, bySms ? 10 : 30, 60); this.limit('sms ' + phone, bySms ? 4 : 10, 30);
     if (bySms && role !== 'customer' && !a) throw new Refused(role === 'admin' ? 'This is not the admin’s registered mobile number.' : 'No shop account uses this number. Contact Sparefixer to get one.', 404);
     if (a?.blocked) throw new Refused('This account is blocked. Contact Sparefixer.', 403);
     // Few codes a day for one account, so nobody can keep guessing at it. The password still works.
     if (bySms) { this.limit(`sms day ${role} ${phone}`, role === 'admin' ? 5 : 10, 1440); this.limit('sms today', 300, 1440); }
-    const code = String(pick(1e6)).padStart(6, '0'), salt = random(8), hash = await sha(salt + code), n = old?.n || 0, until = now + LIFE;
-    this.sql.exec('INSERT OR REPLACE INTO codes VALUES (?, ?, ?, ?)', id, `${salt}$${hash}$`, n, until);
-    if (bySms) {
-      const r = await fetch(this.env.SMS_URL || 'https://api.startmessaging.com/otp/send', { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': this.env.SMS_KEY }, body: JSON.stringify({ phoneNumber: '+91' + phone, variables: { otp: code, appName: 'Sparefixer' } }), signal: AbortSignal.timeout(15000) }).catch((e) => ({ ok: false, status: e.name }));
-      if (!r.ok) {
-        problem('SMS service answered', r.status);
-        if (old) this.sql.exec('INSERT OR REPLACE INTO codes VALUES (?, ?, ?, ?)', id, old.code, old.n, old.until); else this.sql.exec('DELETE FROM codes WHERE id = ?', id);
-        throw new Refused('The SMS could not be sent. Try again in a minute.', 502);
-      }
+    const code = await this.newCode(id, old?.n);
+    if (bySms) try { await sms(this.env, phone, code); } catch {
+      if (old) this.sql.exec('INSERT OR REPLACE INTO codes VALUES (?, ?, ?, ?)', id, old.code, old.n, old.until); else this.sql.exec('DELETE FROM codes WHERE id = ?', id);
+      throw new Refused('The SMS could not be sent. Try again in a minute.', 502);
     }
-    return reply({ lasts: LIFE / 1000, wait: 30, left: TRIES - n, ...(!bySms && { shown: code }) });
+    return reply({ lasts: LIFE / 1000, wait: WAIT / 1000, left: TRIES - (old?.n || 0), ...(!bySms && { shown: code }) });
   }
   async verify(b, ip, token) {
     this.limit('verify ' + ip, 60, 15);
-    const bySms = !!this.env.SMS_KEY, role = CODE_ROLE(b.role), phone = mobile(b.phone), id = role + phone, now = Date.now(), over = () => new Refused('Too many incorrect attempts. Please log in again.', 401, { code: 'locked', left: 0 });
-    this.sql.exec('DELETE FROM codes WHERE until < ?', now - 36e5);
-    // Counted before it is compared, so guesses sent at the same moment cannot slip past the limit.
-    const c = this.one('UPDATE codes SET n = n + 1 WHERE id = ? AND until > ? AND n < ? RETURNING *', id, now, TRIES);
-    if (!c) throw this.one('SELECT id FROM codes WHERE id = ? AND n >= ?', id, TRIES) ? over() : new Refused('This OTP has expired. Press “Resend OTP” to get a new one.', 410, { code: 'expired' });
-    const [salt, right, last] = c.code.split('$'), given = await sha(salt + String(b.code || '').slice(0, 10));
-    if (!same(given, right)) {
-      // The same wrong code again is a repeat after a lost connection, not another try.
-      const n = given === last ? this.one('UPDATE codes SET n = n - 1 WHERE id = ? RETURNING n', id).n : c.n, left = TRIES - n;
-      this.sql.exec('UPDATE codes SET code = ? WHERE id = ? AND code = ?', `${salt}$${right}$${given}`, id, c.code);
-      throw left > 0 ? new Refused(`Incorrect OTP. You have ${left} ${left === 1 ? 'attempt' : 'attempts'} remaining.`, 401, { code: 'wrong', left }) : over();
-    }
-    if (!this.one('DELETE FROM codes WHERE id = ? RETURNING id', id)) throw new Refused('That code was already used. Ask for a new one.', 410, { code: 'expired' });
+    const bySms = !!this.env.SMS_KEY, role = CODE_ROLE(b.role), phone = mobile(b.phone), now = Date.now();
+    await this.useCode(role + phone, b.code);
     const key = token || random(32), device = await sha(key);
     let a = bySms ? this.byPhone(role, phone) : this.typed(phone, device);
     // The number is proven now, so what was ordered on this device before belongs to it.
@@ -316,8 +372,13 @@ export class SiteData extends DurableObject {
   }
   // Signed out everywhere, or everywhere else, which also stops the alerts there.
   signOut(id, keep = '') { this.sql.exec('DELETE FROM sessions WHERE account = ? AND id != ?', id, keep); this.sql.exec("DELETE FROM records WHERE store = 'push' AND json_extract(body, '$.account') = ? AND json_extract(body, '$.session') != ?", id, keep); }
-  // Someone else set this password, so a recovery code made before does not open the account any more.
-  setPassword(id, hash, keep) { this.sql.exec('UPDATE accounts SET hash = ? WHERE id = ?', hash, id); this.signOut(id, keep); if (!keep) this.sql.exec('DELETE FROM codes WHERE id = ?', 'recover ' + id); }
+  // The only place that changes the password of an account, apart from setup() with its code. Nothing else does, and no start or update of the site. `keep` is the session that stays, when the owner changed it with the old one. Otherwise a recovery code made before ends too.
+  // The owner is told, so a change never comes as a surprise.
+  setPassword(a, hash, how, keep) {
+    this.sql.exec('UPDATE accounts SET hash = ? WHERE id = ?', hash, a.id); this.signOut(a.id, keep); this.sql.exec('DELETE FROM codes WHERE id = ?', 'reset ' + a.id);
+    if (!keep) { this.sql.exec('DELETE FROM codes WHERE id = ?', 'recover ' + a.id); this.tell(a.id, `Your password was changed ${how}`, a.role === 'admin' ? '/admin/settings' : '/seller/settings'); }
+    if (ways(this.env).email) email(this.env, a.email, 'Your Sparefixer password was changed', `It was changed ${how}, on ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'long', timeStyle: 'short' })}. If that was not you, open sparefixer.com now and press “Forgot password?”.`).catch(() => {});
+  }
   async accounts(method, id, b, me) {
     const old = id && this.one('SELECT * FROM accounts WHERE id = ?', id);
     if (id && !old) throw new Refused('That account no longer exists', 404);
@@ -326,7 +387,7 @@ export class SiteData extends DurableObject {
       if (id === me.id) throw new Refused('You cannot delete your own account');
       // Its shops stay, and move to the admin.
       for (const s of ['shops', 'products']) for (const x of this.list(s)) if (x.sellerId === id) this.write(s, { ...x, sellerId: me.id });
-      this.signOut(id); this.sql.exec('DELETE FROM accounts WHERE id = ?', id); this.sql.exec("DELETE FROM records WHERE store IN ('profiles', 'mine') AND id = ?", id); this.sql.exec('DELETE FROM unproven WHERE account = ?', id); this.sql.exec('DELETE FROM codes WHERE id = ?', 'recover ' + id); this.note(me.name, `deleted the account of ${old.name}`); return reply({});
+      this.signOut(id); this.sql.exec('DELETE FROM accounts WHERE id = ?', id); this.sql.exec("DELETE FROM records WHERE store IN ('profiles', 'mine') AND id = ?", id); this.sql.exec('DELETE FROM unproven WHERE account = ?', id); this.sql.exec("DELETE FROM codes WHERE id IN ('recover ' || ?, 'reset ' || ?)", id, id); this.note(me.name, `deleted the account of ${old.name}`); return reply({});
     }
     if (method !== 'POST' && !(method === 'PUT' && old)) return reply({ error: 'Not found' }, 404);
     // A customer's number is how they sign in, so the admin can correct the name and close or open the account, and nothing else.
@@ -340,10 +401,12 @@ export class SiteData extends DurableObject {
     const f = cleanAccount(b, old), blocked = b.blocked === true; this.freePhone(f.phone, old);
     if (old?.id === me.id && (f.role !== 'admin' || blocked)) throw new Refused('You cannot block yourself or stop being the admin');
     if (this.one('SELECT id FROM accounts WHERE email = ? AND id != ?', f.email, id || '')) throw new Refused('Another account already uses this email');
-    const hash = b.password ? await scramble(b.password) : null, key = old?.id || 'acc-' + random(8);
+    // The admin's own password changes only with the old one or with “Forgot password?”, never by a form that a browser may fill in.
+    if (b.password && old?.id === me.id) throw new Refused('Change your own password under Website settings');
+    const hash = b.password ? await secret(b.password) : null, key = old?.id || 'acc-' + random(8);
     if (old) this.sql.exec('UPDATE accounts SET email = ?, name = ?, phone = ?, role = ?, blocked = ? WHERE id = ?', f.email, f.name, f.phone, f.role, +blocked, key);
     else this.sql.exec('INSERT INTO accounts VALUES (?, ?, ?, ?, ?, ?, 0, ?)', key, f.email, f.name, f.phone, f.role, hash, Date.now());
-    if (old && hash) this.setPassword(key, hash, me.id === key ? me.session : undefined);
+    if (old && hash) this.setPassword(old, hash, 'by Sparefixer');
     if (blocked) this.signOut(key);
     this.note(me.name, old ? `${blocked && !old.blocked ? 'blocked' : !blocked && old.blocked ? 'unblocked' : hash ? 'set a new password for' : 'edited'} the account of ${f.name}` : `added an account for ${f.name}`);
     return reply({ account: PUBLIC(this.one('SELECT * FROM accounts WHERE id = ?', key)) });

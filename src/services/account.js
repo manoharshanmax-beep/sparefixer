@@ -2,6 +2,11 @@
 // ---- Kinds of accounts ----
 export const ROLES = { customer: 'Customer', seller: 'Spare parts seller', mechanic: 'Mechanic', provider: 'Service provider', centre: 'Authorised service centre', admin: 'Administrator' };
 export const isSeller = (a) => ['seller', 'mechanic', 'provider', 'centre'].includes(a?.role);
+// How hard a password is to guess, from 0 to 4. Only advice: the server asks for 10 characters and nothing else.
+export function strength(p) {
+  const s = String(p).trim(), kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z\d]/].filter((r) => r.test(s)).length, easy = /password|qwerty|12345|54321|abcde|sparefixer|admin|(.)\1{3}/i.test(s) || new Set(s.toLowerCase()).size < 6;
+  return s.length < 10 ? 0 : easy ? 1 : Math.min(4, 1 + (s.length > 11) + (s.length > 15) + (kinds > 2));
+}
 // ---- Profile ----
 export const AGE = [13, 110];
 export const isAge = (v) => (v === '' || v == null || (/^\d{1,3}$/.test(String(v).trim()) && +v >= AGE[0] && +v <= AGE[1]) ? '' : `Enter your age in whole years, from ${AGE[0]} to ${AGE[1]}`);

@@ -1,7 +1,7 @@
 // The sign-in code of a copy without a server: shown on the screen and checked here, by the same rules as on the server.
 import { pick } from './random.js';
 
-const LIFE = 6e5, TRIES = 3, KEY = 'sparefixer:otp', codes = {};
+const LIFE = 3e5, TRIES = 3, KEY = 'sparefixer:otp', codes = {};
 const load = () => { try { return JSON.parse(sessionStorage.getItem(KEY)) || {}; } catch { return {}; } }, save = (all) => { try { sessionStorage.setItem(KEY, JSON.stringify(all)); } catch { /* storage is blocked */ } };
 const no = (message, code, left) => { throw Object.assign(Error(message), { code, left }); };
 export const incorrect = (left) => (left > 0 ? no(`Incorrect OTP. You have ${left} ${left === 1 ? 'attempt' : 'attempts'} remaining.`, 'wrong', left) : no('Too many incorrect attempts. Please log in again.', 'locked', 0));

@@ -3,11 +3,12 @@ import { inSentence } from '../services/text.js';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
-import { Check, CircleAlert, Info, Minus, Plus, Star, X } from 'lucide-react';
+import { Check, CircleAlert, Eye, EyeOff, Info, Minus, Plus, Star, X } from 'lucide-react';
 import { asset } from '../services/catalogue.js';
 import { PHOTOS } from '../data/photos.js';
 import { get } from '../services/storage.js';
 import { typeOf, logoFile } from '../data/types.js';
+import { strength } from '../services/account.js';
 
 const SITE = 'https://sparefixer.com';
 export function useSeo(title, description, extra = {}) {
@@ -135,11 +136,14 @@ export function Stars({ value }) {
 }
 
 // <Field label="Name" name="name" form={form} /> where form comes from useForm()
-export function Field({ label, name, form, hint, as: As = 'input', children, ...rest }) {
-  const err = form.errors[name];
+// A password can be shown, and `strong` adds how hard it is to guess.
+export function Field({ label, name, form, hint, as: As = 'input', children, strong, ...rest }) {
+  const err = form.errors[name], [seen, setSeen] = useState(false), secret = rest.type === 'password', value = form.values[name] ?? '', level = strong && value ? strength(value) : -1;
+  const box = <As name={name} value={value} onChange={(e) => form.set(name, e.target.value)} aria-invalid={!!err} aria-describedby={err ? name + '-err' : undefined} {...rest} {...(secret && seen && { type: 'text', autoCapitalize: 'none', spellCheck: 'false' })}>{children}</As>;
   return (
     <label className="field"><span>{label}</span>
-      <As name={name} value={form.values[name] ?? ''} onChange={(e) => form.set(name, e.target.value)} aria-invalid={!!err} aria-describedby={err ? name + '-err' : undefined} {...rest}>{children}</As>
+      {secret ? <span className="secret">{box}<button type="button" aria-pressed={seen} aria-label={seen ? 'Hide what you typed' : 'Show what you typed'} onClick={() => setSeen(!seen)}>{seen ? <EyeOff size={19} /> : <Eye size={19} />}</button></span> : box}
+      {level >= 0 && <span className="strong" data-level={level} role="status"><i aria-hidden="true" />{['Too short', 'Easy to guess', 'Fair', 'Good', 'Strong'][level]}</span>}
       {err ? <span className="err" id={name + '-err'}>{err}</span> : hint && <small>{hint}</small>}
     </label>
   );
