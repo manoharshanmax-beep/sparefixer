@@ -173,7 +173,7 @@ function Footer() {
         {col('Help', [['/support', 'Customer service'], ['/help', 'Help centre'], ['/faq', 'Common questions'], ['/account/orders', 'Track an order'], ['/shipping', 'Shipping and delivery'], ['/returns', 'Returns and refunds']])}
       </div>
       <div className="foot-lang"><Language /></div>
-      <div className="foot-end"><span>© 2026 Sparefixer. Maker names and logos belong to their owners and are used to identify vehicles and parts.</span><span className="row"><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><a href="https://www.instagram.com/sparefixer/" rel="noopener">Instagram</a></span></div>
+      <div className="foot-end"><span>© {new Date().getFullYear()} Sparefixer. Maker names and logos belong to their owners and are used to identify vehicles and parts.</span><span className="row"><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link><a href="https://www.instagram.com/sparefixer/" rel="noopener">Instagram</a></span></div>
     </div></footer>
   );
 }

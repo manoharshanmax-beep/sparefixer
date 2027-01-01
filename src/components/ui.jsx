@@ -139,7 +139,7 @@ export function Stars({ value }) {
 // A password can be shown, and `strong` adds how hard it is to guess.
 export function Field({ label, name, form, hint, as: As = 'input', children, strong, ...rest }) {
   const err = form.errors[name], [seen, setSeen] = useState(false), secret = rest.type === 'password', value = form.values[name] ?? '', level = strong && value ? strength(value) : -1;
-  const box = <As name={name} value={value} onChange={(e) => form.set(name, e.target.value)} aria-invalid={!!err} aria-describedby={err ? name + '-err' : undefined} {...rest} {...(secret && seen && { type: 'text', autoCapitalize: 'none', spellCheck: 'false' })}>{children}</As>;
+  const box = <As name={name} value={value} onChange={(e) => form.set(name, e.target.value)} aria-invalid={!!err} aria-describedby={err ? name + '-err' : undefined} {...rest} aria-label={secret ? label : rest['aria-label']} {...(secret && seen && { type: 'text', autoCapitalize: 'none', spellCheck: 'false' })}>{children}</As>;
   return (
     <label className="field"><span>{label}</span>
       {secret ? <span className="secret">{box}<button type="button" aria-pressed={seen} aria-label={seen ? 'Hide what you typed' : 'Show what you typed'} onClick={() => setSeen(!seen)}>{seen ? <EyeOff size={19} /> : <Eye size={19} />}</button></span> : box}
